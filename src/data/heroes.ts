@@ -183,7 +183,8 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     codename: 'Touchdown',
     title: 'Capitão Mimético',
     faction: 'skyfall',
-    portraitPath: '/art/heroes/touchdown.jpg',
+    portraitPath: '/art/heroes/touchdown.png',
+    portraitFocus: { x: 39, y: 17, zoom: 1.84 },
     description:
       'Líder nato, coração grande e capitão do time de futebol americano nas horas vagas. Copia habilidades e estilo de luta dos companheiros conforme a afinidade.',
     portraitPlaceholder: {
@@ -258,14 +259,15 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     codename: 'Playlist',
     title: 'Herói Sonoro',
     faction: 'skyfall',
-    portraitPath: '/art/heroes/eddie.jpg',
+    portraitPath: '/art/heroes/eddie.png',
+    portraitFocus: { x: 39, y: 19, zoom: 1.72 },
     description:
       'Carismático, caótico e de bom coração. Herói sonoro com poderes ligados à manipulação e geração de construtos acústicos. Fica sem graça com os flertes da Ember no início, mas retribui quando criam intimidade.',
     portraitPlaceholder: {
       initials: 'EB',
       code: 'SKY-02',
-      accentColor: '#22d3ee',
-      secondaryColor: '#0e7490',
+      accentColor: '#84cc16',
+      secondaryColor: '#166534',
       emblem: 'soundwave',
       roleLabel: 'HERÓI SONORO / SOM',
     },
@@ -327,13 +329,15 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     codename: 'Shinigami Girl',
     title: 'Avatar da Morte',
     faction: 'skyfall',
+    portraitPath: '/art/heroes/sofia.png',
+    portraitFocus: { x: 46, y: 19, zoom: 1.82 },
     description:
       'Avatar do Cavaleiro do Apocalipse da Morte e maior feiticeira da Terra. Domina magia da morte, regeneração e transformação espectral.',
     portraitPlaceholder: {
       initials: 'SV',
       code: 'SKY-03',
-      accentColor: '#f43f5e',
-      secondaryColor: '#9f1239',
+      accentColor: '#c084fc',
+      secondaryColor: '#581c87',
       emblem: 'scythe',
       roleLabel: 'ARCANA / MORTE',
     },
@@ -395,7 +399,8 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     codename: 'Yatagarasu',
     title: 'Infiltradora Anti-Super',
     faction: 'skyfall',
-    portraitPath: '/art/heroes/yuriko.jpg',
+    portraitPath: '/art/heroes/yuriko.png',
+    portraitFocus: { x: 51, y: 18, zoom: 1.9 },
     description:
       'Fria e calculista, heroína ninja com reflexos, agilidade e força acima do ápice humano. Utiliza ataques munidos de composto anti-super que neutraliza poderes. (Boss exclusivo da Campanha Skyfall — recrutável após derrotá-la!)',
     portraitPlaceholder: {
@@ -536,7 +541,8 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     codename: 'Cygni',
     title: 'Controlador de Densidade',
     faction: 'skyfall',
-    portraitPath: '/art/heroes/davey.jpg',
+    portraitPath: '/art/heroes/davey.png',
+    portraitFocus: { x: 48, y: 18, zoom: 1.88 },
     description:
       'Manipula a densidade corporal para endurecer ou atravessar paredes. Davey é um nerd de computador perspicaz — e dentro da sua cabeça mora o irmão Tate, sempre trazendo um segundo ponto de vista.',
     portraitPlaceholder: {
@@ -1556,14 +1562,15 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     codename: 'Reaver',
     title: 'Predador Alienígena Adaptativo',
     faction: 'extra',
-    portraitPath: '/art/heroes/reaver.jpg',
+    portraitPath: '/art/heroes/reaver.png',
+    portraitFocus: { x: 49, y: 18, zoom: 1.88 },
     description:
       'Alienígena que se adapta consumindo formas de vida e agregando DNA. Após ingerir humanos, despertou uma consciência ingênua e busca aprender como se controlar e ser mais humano. Carapaça resistente, cauda com lâmina e instintos de caçador — altíssimo Combate, bom Vigor e Agilidade, mas Carisma e Intelecto bem baixos. (Recrutável apenas após derrotar o Boss Reaver!)',
     portraitPlaceholder: {
       initials: 'RV',
       code: 'EXT-04',
-      accentColor: '#10b981',
-      secondaryColor: '#064e3b',
+      accentColor: '#ef4444',
+      secondaryColor: '#7f1d1d',
       emblem: 'claw',
       roleLabel: 'ALIEN / PREDADOR DNA',
     },
@@ -1977,7 +1984,8 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     codename: 'Ember',
     title: 'Calorimetria & Chamas',
     faction: 'skyfall',
-    portraitPath: '/art/heroes/ember.jpg',
+    portraitPath: '/art/heroes/ember.png',
+    portraitFocus: { x: 50, y: 18, zoom: 1.88 },
     description:
       'Capitã das líderes de torcida, ácida e bruta quando necessário (especialmente com homens). Controla a calorimetria, dando ou tirando calor das coisas — e nos níveis altos cria chamas! Viciada em cigarro (pulmão fraco), carrega traumas da irmã mais velha e tem uma quedinha pelo Eddie Blake.',
     portraitPlaceholder: {
@@ -2096,7 +2104,8 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     codename: 'Shifter',
     title: 'Ninja da Tabela Periódica',
     faction: 'skyfall',
-    portraitPath: '/art/heroes/shifter.jpg',
+    portraitPath: '/art/heroes/shifter.png',
+    portraitFocus: { x: 55, y: 20, zoom: 1.9 },
     description:
       'Vinda de uma família rica da União Europeia, combina treinamento ninja de elite, estudo acadêmico intenso e a habilidade de manipular elementos da tabela periódica para sintetizar objetos e armas em campo.',
     portraitPlaceholder: {

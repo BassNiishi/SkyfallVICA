@@ -1280,28 +1280,41 @@ button:focus-visible,
   );
 }
 
-.cyber-portrait-img {
+.cyber-portrait-bg {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: center 10%;
-  transform: scale(1.22);
-  transform-origin: center 12%;
   display: block;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.cyber-portrait-img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: auto;
+  max-width: none;
+  display: block;
+  z-index: 1;
+  user-select: none;
+  pointer-events: none;
 }
 
 .cyber-portrait-sheen {
   position: absolute;
   inset: 0;
+  z-index: 2;
   background:
     repeating-linear-gradient(
       0deg,
-      rgba(56, 189, 248, 0.04) 0px,
-      rgba(56, 189, 248, 0.04) 1px,
+      rgba(255, 255, 255, 0.04) 0px,
+      rgba(255, 255, 255, 0.04) 1px,
       transparent 1px,
       transparent 4px
     ),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, transparent 32%, rgba(7, 11, 20, 0.38) 100%);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, transparent 26%, transparent 68%, rgba(4, 7, 15, 0.52) 100%);
   pointer-events: none;
 }
 

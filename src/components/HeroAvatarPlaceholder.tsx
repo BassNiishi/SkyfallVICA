@@ -2,7 +2,10 @@ import { useState } from 'react';
 import type { AgentDefinition, EmblemType } from '../game/models/types';
 
 interface HeroAvatarPlaceholderProps {
-  agent: Pick<AgentDefinition, 'name' | 'codename' | 'portraitPlaceholder' | 'portraitPath'>;
+  agent: Pick<
+    AgentDefinition,
+    'name' | 'codename' | 'portraitPlaceholder' | 'portraitPath' | 'portraitFocus'
+  >;
   size?: number;
   showPlaceholderTag?: boolean;
 }
@@ -289,6 +292,11 @@ export function HeroAvatarPlaceholder({
 
   if (agent.portraitPath && !imgFailed) {
     const borderPx = size >= 56 ? 2 : 1.5;
+    const fx = agent.portraitFocus?.x ?? 50;
+    const fy = agent.portraitFocus?.y ?? 20;
+    const zoom = agent.portraitFocus?.zoom ?? 1.8;
+    const safeId = code.replace(/[^a-zA-Z0-9_-]/g, '');
+
     return (
       <div
         className="cyber-portrait-frame"
@@ -296,8 +304,8 @@ export function HeroAvatarPlaceholder({
           width: size,
           height: size,
           padding: borderPx,
-          background: `linear-gradient(135deg, ${accentColor}, #38bdf8 48%, ${secondaryColor})`,
-          filter: `drop-shadow(0 0 ${size >= 56 ? 7 : 4}px ${accentColor}66)`,
+          background: `linear-gradient(135deg, ${accentColor} 0%, #f8fafc 22%, ${accentColor} 52%, ${secondaryColor} 100%)`,
+          filter: `drop-shadow(0 0 ${size >= 56 ? 8 : 5}px ${accentColor}88)`,
           flexShrink: 0,
         }}
         title={`${agent.name} "${agent.codename}" (${code})`}
@@ -305,19 +313,112 @@ export function HeroAvatarPlaceholder({
         <div
           className="cyber-portrait-inner"
           style={{
-            background: `radial-gradient(circle at 50% 25%, ${secondaryColor}bb 0%, #070b14 78%)`,
+            background: `linear-gradient(180deg, #060914 0%, ${secondaryColor}66 65%, #04060d 100%)`,
           }}
         >
+          {/* Fundo Cyberpunk Neon Dinâmico nas cores individuais do herói */}
+          <svg
+            className="cyber-portrait-bg"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <defs>
+              <radialGradient id={`cyber-halo-${safeId}`} cx="50%" cy="46%" r="54%">
+                <stop offset="0%" stopColor={accentColor} stopOpacity="0.62" />
+                <stop offset="48%" stopColor={secondaryColor} stopOpacity="0.34" />
+                <stop offset="100%" stopColor="#040711" stopOpacity="0.96" />
+              </radialGradient>
+              <linearGradient id={`cyber-beam-${safeId}`} x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor={accentColor} stopOpacity="0.78" />
+                <stop offset="100%" stopColor={accentColor} stopOpacity="0" />
+              </linearGradient>
+            </defs>
+
+            <rect width="100" height="100" fill={`url(#cyber-halo-${safeId})`} />
+
+            {/* Horizonte cyberpunk / silhueta de arranha-céus */}
+            <g fill="#050814" fillOpacity="0.88">
+              <rect x="0" y="34" width="13" height="66" />
+              <rect x="11" y="48" width="11" height="52" />
+              <rect x="20" y="60" width="9" height="40" />
+              <rect x="71" y="56" width="10" height="44" />
+              <rect x="79" y="42" width="11" height="58" />
+              <rect x="88" y="28" width="12" height="72" />
+            </g>
+
+            {/* Filetes de neon e janelas iluminadas nas torres */}
+            <g fill={accentColor} opacity="0.72">
+              <rect x="3" y="40" width="2.2" height="2.2" />
+              <rect x="7" y="40" width="2.2" height="2.2" />
+              <rect x="3" y="46" width="2.2" height="2.2" />
+              <rect x="7" y="52" width="2.2" height="2.2" />
+              <rect x="3" y="58" width="2.2" height="2.2" />
+              <rect x="14" y="54" width="2" height="2" />
+              <rect x="18" y="60" width="2" height="2" />
+              <rect x="82" y="48" width="2" height="2" />
+              <rect x="86" y="54" width="2" height="2" />
+              <rect x="91" y="34" width="2.2" height="2.2" />
+              <rect x="95" y="40" width="2.2" height="2.2" />
+              <rect x="91" y="46" width="2.2" height="2.2" />
+              <rect x="95" y="52" width="2.2" height="2.2" />
+              <rect x="91" y="58" width="2.2" height="2.2" />
+            </g>
+
+            {/* Letreiros verticais e feixes neon cyberpunk */}
+            <rect x="10.5" y="36" width="1.4" height="32" fill={`url(#cyber-beam-${safeId})`} />
+            <rect x="88" y="30" width="1.4" height="38" fill={`url(#cyber-beam-${safeId})`} />
+            <line
+              x1="0"
+              y1="82"
+              x2="100"
+              y2="82"
+              stroke={accentColor}
+              strokeOpacity="0.28"
+              strokeWidth="0.9"
+            />
+            <line
+              x1="18"
+              y1="8"
+              x2="18"
+              y2="38"
+              stroke={accentColor}
+              strokeOpacity="0.24"
+              strokeWidth="0.8"
+            />
+            <line
+              x1="82"
+              y1="6"
+              x2="82"
+              y2="34"
+              stroke={accentColor}
+              strokeOpacity="0.24"
+              strokeWidth="0.8"
+            />
+          </svg>
+
+          {/* Recorte transparente do herói centralizado no rosto */}
           <img
             src={agent.portraitPath}
             alt={`Retrato de ${agent.name} (${agent.codename})`}
-            width={size}
-            height={size}
             loading="lazy"
             onError={() => setImgFailed(true)}
             className="cyber-portrait-img"
+            style={{
+              width: `${zoom * 100}%`,
+              transform: `translate(-${fx}%, -${fy}%)`,
+              filter: `drop-shadow(0 0 3px ${accentColor}cc)`,
+            }}
           />
-          <div className="cyber-portrait-sheen" aria-hidden="true" />
+
+          {/* Vinheta neon + scanlines sutis */}
+          <div
+            className="cyber-portrait-sheen"
+            style={{
+              boxShadow: `inset 0 0 ${size >= 56 ? 12 : 8}px ${accentColor}44`,
+            }}
+            aria-hidden="true"
+          />
         </div>
       </div>
     );

@@ -2,6 +2,7 @@ import { openDB, type IDBPDatabase } from 'idb';
 import { generateCampaignBossLineup } from '../data/bosses';
 import { VICA_CALLS } from '../data/calls';
 import { INITIAL_FACILITIES } from '../data/facilities';
+import { ALL_VICA_HEROES } from '../data/heroes';
 import { GAME_CONFIG } from '../game/config/gameConfig';
 import type { CampaignState } from '../game/models/types';
 import { buildShiftCallDefinitions } from '../game/systems/CallScheduler';
@@ -120,9 +121,21 @@ function normalizeLoadedCampaign(loaded: CampaignState): CampaignState {
     loaded.pairAffinities && typeof loaded.pairAffinities === 'object'
       ? loaded.pairAffinities
       : {};
+  const heroDefsById = new Map(ALL_VICA_HEROES.map((hero) => [hero.id, hero]));
+  const syncedAgents = loaded.agents.map((agent) => {
+    const def = heroDefsById.get(agent.id);
+    if (!def) return agent;
+    return {
+      ...agent,
+      portraitPath: def.portraitPath,
+      portraitFocus: def.portraitFocus,
+      portraitPlaceholder: def.portraitPlaceholder,
+    };
+  });
 
   return {
     ...loaded,
+    agents: syncedAgents,
     campaignMode: mode,
     campaignName: loaded.campaignName ?? 'Campanha Skyfall',
     dayPhase: loaded.dayPhase === 'intermission' ? 'intermission' : 'shift',

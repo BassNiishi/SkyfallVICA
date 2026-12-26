@@ -535,11 +535,21 @@ export function IntermissionHub({
                   </p>
 
                   {selectedHero.portraitPath && (
-                    <div className="hero-full-art-box">
+                    <div
+                      className="hero-full-art-box"
+                      style={{
+                        borderColor: `${selectedHero.portraitPlaceholder.accentColor}88`,
+                        background: `radial-gradient(circle at 50% 34%, ${selectedHero.portraitPlaceholder.accentColor}38 0%, ${selectedHero.portraitPlaceholder.secondaryColor}44 45%, #060913 88%)`,
+                        boxShadow: `inset 0 0 26px ${selectedHero.portraitPlaceholder.accentColor}26`,
+                      }}
+                    >
                       <img
                         src={selectedHero.portraitPath}
                         alt={`Arte completa de ${selectedHero.name} (${selectedHero.codename})`}
                         loading="lazy"
+                        style={{
+                          filter: `drop-shadow(0 0 10px ${selectedHero.portraitPlaceholder.accentColor}77)`,
+                        }}
                       />
                     </div>
                   )}

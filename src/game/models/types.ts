@@ -136,6 +136,15 @@ export interface AbilityDefinition {
   mimicStyleTag?: 'sonic_speed' | 'anti_super' | 'death_ward' | 'tactical_command' | 'ice_web' | 'predator';
 }
 
+export interface PortraitFocus {
+  /** Posição horizontal (%) do centro do rosto na imagem original (0–100) */
+  x: number;
+  /** Posição vertical (%) do centro do rosto na imagem original (0–100) */
+  y: number;
+  /** Zoom aplicado no retrato quadrado para dar ênfase ao rosto (padrão 1.8) */
+  zoom?: number;
+}
+
 export interface AgentDefinition {
   id: string;
   name: string;
@@ -145,6 +154,7 @@ export interface AgentDefinition {
   description: string;
   portraitPlaceholder: PortraitPlaceholder;
   portraitPath?: string;
+  portraitFocus?: PortraitFocus;
   /** Atributos iniciais no Nível 0 (Zumbi Específico e Reaver podem ter atributos em 0) */
   baseStats: StatVector;
   /** Categorias de ocorrência pelas quais este herói costuma se voluntariar quando Leal */
