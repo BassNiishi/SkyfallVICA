@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AffinityModal } from '../components/AffinityModal';
-import { BriefingModal } from '../components/BriefingModal';
 import { CallList } from '../components/CallList';
 import { CampaignSelectorModal } from '../components/CampaignSelectorModal';
 import { ComplicationModal } from '../components/ComplicationModal';
@@ -15,6 +14,7 @@ import { SaveSettingsModal } from '../components/SaveSettingsModal';
 import { ShiftRosterSelectorModal } from '../components/ShiftRosterSelectorModal';
 import { TacticalMap } from '../components/TacticalMap';
 import { TextHistoryPanel } from '../components/TextHistoryPanel';
+import { TutorialModal, type TutorialMode } from '../components/TutorialModal';
 import { isAgentSelectable } from '../game/calculations/TeamBuilder';
 import type { SlotAssignment } from '../game/models/types';
 import type { SaveSlotId } from '../storage/campaignStorage';
@@ -76,6 +76,7 @@ export function App() {
     giveBloodToVlad,
     upgradeFacility,
     dismissBriefing,
+    dismissIntermissionTutorial,
     markReportsRead,
     toggleRngAssistance,
     applySecretCode,
@@ -96,6 +97,7 @@ export function App() {
   const [activeReportId, setActiveReportId] = useState<string | null>(null);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showCampaignSelector, setShowCampaignSelector] = useState(false);
+  const [manualTutorialMode, setManualTutorialMode] = useState<TutorialMode | null>(null);
   const [openComplicationCallId, setOpenComplicationCallId] = useState<string | null>(null);
 
   const campaignBosses = useMemo(() => getCampaignBosses(state), [state.campaignBossLineup]);
@@ -312,6 +314,12 @@ export function App() {
             onStepForward={stepForwardSeconds}
             onOpenReports={() => handleOpenReports()}
             onOpenAffinity={() => setShowAffinityModal(true)}
+            onOpenTutorial={() => {
+              if (state.dayPhase === 'shift' && !state.isPaused) {
+                togglePause();
+              }
+              setManualTutorialMode(state.dayPhase === 'intermission' ? 'intermission' : 'shift');
+            }}
             onOpenSettings={() => setShowSettingsModal(true)}
             onReturnToMenu={handleReturnToMenu}
           />
@@ -615,7 +623,41 @@ export function App() {
             </>
           )}
 
-          {!state.briefingSeen && <BriefingModal onStart={dismissBriefing} />}
+          {!state.briefingSeen && (
+            <TutorialModal
+              mode="shift"
+              isFirstTime
+              shiftNumber={state.shiftNumber}
+              allowModeSwitch={false}
+              onClose={dismissBriefing}
+            />
+          )}
+
+          {state.briefingSeen &&
+            state.dayPhase === 'intermission' &&
+            !state.intermissionTutorialSeen && (
+              <TutorialModal
+                mode="intermission"
+                isFirstTime
+                shiftNumber={state.shiftNumber}
+                allowModeSwitch={false}
+                onJumpToIntermissionTab={(tab) => setIntermissionTab(tab)}
+                onClose={dismissIntermissionTutorial}
+              />
+            )}
+
+          {manualTutorialMode && state.briefingSeen && (
+            <TutorialModal
+              mode={manualTutorialMode}
+              isFirstTime={false}
+              shiftNumber={state.shiftNumber}
+              allowModeSwitch
+              onJumpToIntermissionTab={
+                state.dayPhase === 'intermission' ? (tab) => setIntermissionTab(tab) : undefined
+              }
+              onClose={() => setManualTutorialMode(null)}
+            />
+          )}
 
           {showAffinityModal && (
             <AffinityModal

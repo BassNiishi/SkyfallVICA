@@ -325,6 +325,7 @@ export function createInitialCampaign(
     unreadReportIds: [],
     spawnedCallIds: initialCalls.map((c) => c.id),
     briefingSeen: false,
+    intermissionTutorialSeen: false,
     statsSummary: {
       resolved: 0,
       failed: 0,
@@ -1981,9 +1982,9 @@ export function getHeroRecruitmentLockReason(
     }
     if (
       (hero.id === 'agent_mistshot' || hero.id === 'agent_zap') &&
-      !state.defeatedBossIds.includes('boss_videogamer')
+      !state.defeatedBossIds.includes('boss_nexus')
     ) {
-      return `Derrote o Video Gamer na Aeronave Skyfall para desbloquear ${hero.codename}!`;
+      return `Derrote a Nexus A.I na Aeronave Skyfall para desbloquear ${hero.codename}!`;
     }
     if (hero.id === 'agent_singularidade' && !state.defeatedBossIds.includes('boss_conde_vlad')) {
       return 'Derrote Conde Vlad na Aeronave Skyfall (onde Singularidade entra na Fase 2) para liberar Dr. White ("Singularidade")!';
@@ -2666,9 +2667,9 @@ export function applyBossBattleResultAction(
     } else if (state.campaignMode === 'skyfall' && boss.id === 'boss_marshall') {
       unlockNote =
         '🔓 RECRUTAMENTO DESBLOQUEADO: Nay Rosenfold ("Shifter") agora está disponível na aba Recrutamento da Base VICA!';
-    } else if (state.campaignMode === 'supernovas' && boss.id === 'boss_videogamer') {
+    } else if (state.campaignMode === 'supernovas' && boss.id === 'boss_nexus') {
       unlockNote =
-        '🔓 RECRUTAMENTO DESBLOQUEADO: Mist Shot e Zap agora estão disponíveis na aba Recrutamento da Base VICA!';
+        '🔓 RECRUTAMENTO DESBLOQUEADO: Artemis ("Mist Shot") e Zap agora estão disponíveis na aba Recrutamento da Base VICA!';
     }
   }
 

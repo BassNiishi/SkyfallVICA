@@ -1239,6 +1239,8 @@ export interface CampaignState {
   unreadReportIds: string[];
   spawnedCallIds: string[];
   briefingSeen: boolean;
+  /** Se true, o jogador já concluiu/fechou o tutorial do Pós-Turno (Base VICA) */
+  intermissionTutorialSeen?: boolean;
   statsSummary: {
     resolved: number;
     failed: number;

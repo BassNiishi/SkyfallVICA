@@ -215,6 +215,7 @@ export function useCampaign(isInGame: boolean) {
       fresh.speedMultiplier = settings.defaultSpeed;
       fresh.rngAssistanceEnabled = settings.rngAssistanceByDefault;
       fresh.briefingSeen = false;
+      fresh.intermissionTutorialSeen = false;
       setState(fresh);
       setStorageWarning(null);
       await persistNow(fresh, targetSlot);
@@ -485,6 +486,10 @@ export function useCampaign(isInGame: boolean) {
     commitState((prev) => ({ ...prev, briefingSeen: true, isPaused: false }), true);
   }, [commitState]);
 
+  const dismissIntermissionTutorial = useCallback(() => {
+    commitState((prev) => ({ ...prev, intermissionTutorialSeen: true }), true);
+  }, [commitState]);
+
   const markReportsRead = useCallback(
     (reportId?: string) => {
       commitState(
@@ -673,6 +678,7 @@ export function useCampaign(isInGame: boolean) {
     giveBloodToVlad,
     upgradeFacility,
     dismissBriefing,
+    dismissIntermissionTutorial,
     markReportsRead,
     toggleRngAssistance,
     applySecretCode,

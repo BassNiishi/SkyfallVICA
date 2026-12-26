@@ -212,6 +212,7 @@ function normalizeLoadedCampaign(loaded: CampaignState): CampaignState {
         : {},
     isGameOver: Boolean(loaded.isGameOver),
     gameOverReason: loaded.gameOverReason,
+    intermissionTutorialSeen: Boolean(loaded.intermissionTutorialSeen),
     shiftChatter: Array.isArray(loaded.shiftChatter) ? loaded.shiftChatter : [],
   };
 }

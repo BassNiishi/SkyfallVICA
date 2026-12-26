@@ -447,12 +447,13 @@ describe('Fases Dia/Turno vs Entre Turnos — Instalações de Bônus Único, Li
       'Cygni',
     ]);
 
-    // Supernovas: Frostbite (após T1), Kael (após T2), Ruptura (calmar no HR), Mist Shot & Zap (após Video Gamer), Singularidade (após Conde Vlad)
+    // Supernovas: Frostbite (após T1), Kael (após T2), Ruptura (calmar no HR), Mist Shot (Artemis) & Zap (após Nexus A.I), Singularidade (após Conde Vlad)
     let supernovas = enterIntermissionAction({
       ...createInitialCampaign(1000, VICA_CALLS, { mode: 'supernovas' }),
       credits: 12000,
     });
     expect(supernovas.agents).toHaveLength(6);
+    expect(supernovas.intermissionTutorialSeen).toBe(false);
     expect(getCampaignRecruitableHeroes(supernovas).map((h) => h.id)).toEqual([
       'agent_frostbite',
       'agent_kael',
@@ -468,14 +469,20 @@ describe('Fases Dia/Turno vs Entre Turnos — Instalações de Bônus Único, Li
     expect(recruitHeroAction(supernovas, 'agent_ruptura').ok).toBe(false);
     expect(recruitHeroAction({ ...supernovas, rupturaUnlocked: true }, 'agent_ruptura').ok).toBe(true);
     expect(recruitHeroAction(supernovas, 'agent_mistshot').ok).toBe(false);
+    expect(recruitHeroAction(supernovas, 'agent_zap').ok).toBe(false);
     expect(recruitHeroAction(supernovas, 'agent_singularidade').ok).toBe(false);
 
+    // Derrotar Video Gamer NÃO libera mais Mist Shot nem Zap; agora exigem Nexus A.I!
     supernovas = { ...supernovas, defeatedBossIds: ['boss_videogamer'] };
+    expect(recruitHeroAction(supernovas, 'agent_mistshot').ok).toBe(false);
+    expect(recruitHeroAction(supernovas, 'agent_zap').ok).toBe(false);
+
+    supernovas = { ...supernovas, defeatedBossIds: ['boss_nexus'] };
     expect(recruitHeroAction(supernovas, 'agent_mistshot').ok).toBe(true);
     expect(recruitHeroAction(supernovas, 'agent_zap').ok).toBe(true);
     expect(recruitHeroAction(supernovas, 'agent_singularidade').ok).toBe(false);
 
-    supernovas = { ...supernovas, defeatedBossIds: ['boss_videogamer', 'boss_conde_vlad'] };
+    supernovas = { ...supernovas, defeatedBossIds: ['boss_nexus', 'boss_conde_vlad'] };
     expect(recruitHeroAction(supernovas, 'agent_singularidade').ok).toBe(true);
 
     // Os Piores: 5 reforços exclusivos (Cornélio, Espremedor, Remix T2, E.R.V.A.S. T4, Foco Total T5)

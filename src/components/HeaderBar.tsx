@@ -13,6 +13,7 @@ interface HeaderBarProps {
   onStepForward: (sec: number) => void;
   onOpenReports: () => void;
   onOpenAffinity: () => void;
+  onOpenTutorial: () => void;
   onOpenSettings: () => void;
   onReturnToMenu: () => void;
 }
@@ -35,6 +36,7 @@ export function HeaderBar({
   onStepForward,
   onOpenReports,
   onOpenAffinity,
+  onOpenTutorial,
   onOpenSettings,
   onReturnToMenu,
 }: HeaderBarProps) {
@@ -133,6 +135,19 @@ export function HeaderBar({
             💘 Relacionamentos
           </button>
         )}
+
+        <button
+          type="button"
+          className="btn"
+          onClick={onOpenTutorial}
+          title={
+            isIntermission
+              ? 'Abrir Guia da Base VICA (Pós-Turno) e Tutorial de Turno'
+              : 'Abrir Tutorial de Como Jogar o Turno'
+          }
+        >
+          ❓ Tutorial
+        </button>
 
         <button type="button" className="btn" onClick={onOpenReports}>
           📋 Relatórios
