@@ -32,8 +32,12 @@ const FORBIDDEN_ROMANCE_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['agent_tyler', 'agent_onfire'],
   // Reaver é pai biológico de Min-Jun Kael
   ['agent_reaver', 'agent_kael'],
-  // Família Rossi (Nick & Adam são irmãos)
+  // Família Rossi / Blake (Nick, Eddie e Adam são irmãos — Adam é irmão mais novo de Nick e de Eddie!)
   ['agent_nick', 'agent_void'],
+  ['agent_eddie', 'agent_void'],
+  ['agent_ember', 'agent_void'],
+  ['agent_tyler', 'agent_void'],
+  ['agent_onfire', 'agent_void'],
 ];
 
 /** Personagens que por background não iniciam/aceitam romance aleatório */
@@ -80,7 +84,7 @@ export function isExclusiveRomancePair(idA: string, idB: string): boolean {
 export function getCanonicalFamilyBond(
   idA: string,
   idB: string,
-): 'parents_and_child_blake' | 'father_and_son_reaver_kael' | 'siblings' | null {
+): 'parents_and_child_blake' | 'father_and_son_reaver_kael' | 'siblings' | 'uncle_and_nephew' | null {
   const parentsBlake = new Set(['agent_eddie', 'agent_ember']);
   const kidsBlake = new Set(['agent_tyler', 'agent_onfire']);
   if ((parentsBlake.has(idA) && kidsBlake.has(idB)) || (parentsBlake.has(idB) && kidsBlake.has(idA))) {
@@ -95,12 +99,27 @@ export function getCanonicalFamilyBond(
         ['agent_eddie', 'agent_trevor'],
         ['agent_tyler', 'agent_onfire'],
         ['agent_nick', 'agent_void'],
+        ['agent_eddie', 'agent_void'],
       ],
       idA,
       idB,
     )
   ) {
     return 'siblings';
+  }
+  if (
+    matchesPair(
+      [
+        ['agent_void', 'agent_tyler'],
+        ['agent_void', 'agent_onfire'],
+        ['agent_trevor', 'agent_tyler'],
+        ['agent_trevor', 'agent_onfire'],
+      ],
+      idA,
+      idB,
+    )
+  ) {
+    return 'uncle_and_nephew';
   }
   return null;
 }

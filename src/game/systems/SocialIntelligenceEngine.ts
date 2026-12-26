@@ -507,6 +507,9 @@ export function generateHeroBossReplies(
     if (hero.id === 'agent_nick' && boss.id === 'boss_marshall') {
       return `${hero.codename}: "Eu não vou deixar você destruir a cidade em nome da mamãe, pai!"`;
     }
+    if (hero.id === 'agent_void' && boss.id === 'boss_marshall') {
+      return `${hero.codename}: "Eu não sou uma cópia sua nem vou viver na sua sombra ou na do Nick, pai! Mostra o que você tem!"`;
+    }
     if (hero.id === 'agent_trevor' && boss.id === 'boss_yuriko') {
       return `${hero.codename}: "Você conhece as regras de engajamento, Yuriko. Abaixe a lâmina antes que a situação piore."`;
     }
@@ -737,11 +740,18 @@ export function generateBreakSocialScenes(
   trinityDeceased: boolean,
   generalDeparted: boolean,
   randomFn: RandomFn = Math.random,
+  activeShiftHeroIds?: readonly string[],
 ): SocialIntelligenceState {
   const scenes: SocialScene[] = [];
-  const recentTopics = new Set(social.recentTopicKeys.slice(-8));
+  const recentTopics = new Set(social.recentTopicKeys.slice(-16));
   const usedInScenes = new Set<string>();
   const nextTopics = [...social.recentTopicKeys];
+
+  const activeSet = activeShiftHeroIds ? new Set(activeShiftHeroIds) : null;
+  const didGoOnShift = (hero: AgentState): boolean => {
+    if (activeSet) return activeSet.has(hero.id);
+    return (social.emotions[hero.id]?.benchedStreak ?? 0) === 0;
+  };
 
   const canPairInteract = (a: AgentState, b: AgentState): boolean => {
     if (a.id === b.id) return false;
@@ -925,6 +935,11 @@ export function generateBreakSocialScenes(
   if (conflictPair && scenes.length < 3) {
     const [a, b] = conflictPair;
     const pairKey = getPairAffinityKey(a.id, b.id);
+    const aWent = didGoOnShift(a);
+    const bWent = didGoOnShift(b);
+    const bothWent = aWent && bWent;
+    const bothBenched = !aWent && !bWent;
+
     usedInScenes.add(a.id);
     usedInScenes.add(b.id);
     nextTopics.push(`conflict_${pairKey}`);
@@ -932,8 +947,12 @@ export function generateBreakSocialScenes(
       id: `scene_conflict_${pairKey}_t${shiftNumber}`,
       shiftNumber,
       kind: 'observed_conflict',
-      title: `Atrito no Corredor: ${a.codename} vs ${b.codename}`,
-      contextTag: 'Interação Observada • Mediação de Conflito',
+      title: bothBenched
+        ? `Atrito na Sala de Espera: ${a.codename} vs ${b.codename}`
+        : `Atrito no Corredor: ${a.codename} vs ${b.codename}`,
+      contextTag: bothBenched
+        ? 'Interação na Base • Reservas do Turno'
+        : 'Interação Observada • Mediação de Conflito',
       participantIds: [a.id, b.id],
       lines: [
         {
@@ -942,8 +961,14 @@ export function generateBreakSocialScenes(
           accentColor: a.portraitPlaceholder.accentColor,
           text: speakErvasSafe(
             a,
-            `"Se você tivesse seguido o combinado lá fora, ${b.codename}, ninguém precisaria se arriscar dobrado pra consertar sua bagunça!"`,
-            `Ele acha que ${b.codename} colocou todo mundo em perigo sem necessidade!`,
+            bothWent
+              ? `"Se você tivesse seguido o combinado lá fora, ${b.codename}, ninguém precisaria se arriscar dobrado pra consertar sua bagunça!"`
+              : bothBenched
+                ? `"Ficar preso no banco já é ruim o bastante sem ter que aguentar suas provocações na sala de treino, ${b.codename}!"`
+                : `"Você nem saiu da base nesse turno, ${b.codename}, e ainda quer dar palpite em como o pessoal operou lá fora?"`,
+            bothBenched
+              ? `Ele perdeu a paciência com ${b.codename} enquanto os dois esperavam no banco!`
+              : `Ele acha que ${b.codename} passou do limite na discussão!`,
           ),
         },
         {
@@ -952,8 +977,12 @@ export function generateBreakSocialScenes(
           accentColor: b.portraitPlaceholder.accentColor,
           text: speakErvasSafe(
             b,
-            `"Ah, claro! Porque você nunca erra um cálculo, não é, ${a.codename}?"`,
-            'Ele respondeu que estava só tentando fazer o melhor que conseguia!',
+            bothWent
+              ? `"Ah, claro! Porque você nunca erra um cálculo, não é, ${a.codename}?"`
+              : bothBenched
+                ? `"Se você treinasse metade do tempo que passa reclamando da escala, talvez o Operador te chamasse, ${a.codename}!"`
+                : `"Acompanhei tudo pelos monitores da base, ${a.codename} — e dava pra ver daqui que faltou calma!"`,
+            'Ele respondeu na lata defendendo o próprio ponto de vista!',
           ),
         },
       ],
@@ -1136,32 +1165,222 @@ export function generateBreakSocialScenes(
                       text: '"Você provoca o tempo todo atrás da tela, Cyberpunk. Por que foge toda vez que eu chego perto de falar sério?" — Cyberpunk: "E-ei!! Quem disse que eu tô fugindo?! *tela pisca vermelha*"',
                     },
                   ]
-                : [
-              {
-                speakerId: chosenA.id,
-                speakerName: chosenA.codename,
-                accentColor: chosenA.portraitPlaceholder.accentColor,
-                text: speakErvasSafe(
-                  chosenA,
-                  chosenA.id === 'agent_hai'
-                    ? `"Ei ${chosenB.codename}, repara se o jogador lá em cima vai clicar na opção legal ou deixar a gente no vácuo! Haha!"`
-                    : `"Valeu pela cobertura no último turno, ${chosenB.codename}. Esse trabalho fica menos pesado quando dá pra confiar em quem tá do lado."`,
-                  `Ele agradeceu muito ${chosenB.codename} pela parceria e ofereceu um biscoito!`,
-                ),
-              },
-              {
-                speakerId: chosenB.id,
-                speakerName: chosenB.codename,
-                accentColor: chosenB.portraitPlaceholder.accentColor,
-                text: speakErvasSafe(
-                  chosenB,
-                  chosenB.id === 'agent_hai'
-                    ? `"Relaxa ${chosenA.codename}! Se der ruim, eu zero o peso do prédio e a gente ainda ganha XP extra!"`
-                    : `"Tamo no mesmo barco, ${chosenA.codename}. Se o Operador escalar a gente junto de novo, a gente dá conta."`,
-                  'Ele sorriu e disse que sempre vai proteger os colegas!',
-                ),
-              },
-            ];
+                : (() => {
+                    const aWent = didGoOnShift(chosenA);
+                    const bWent = didGoOnShift(chosenB);
+                    const bothBenched = !aWent && !bWent;
+                    const bothWent = aWent && bWent;
+
+                    // Irmãos Void & Eddie ou Void & Nick (sem citar Shauna!)
+                    const isVoidEddie =
+                      (chosenA.id === 'agent_void' && chosenB.id === 'agent_eddie') ||
+                      (chosenA.id === 'agent_eddie' && chosenB.id === 'agent_void');
+                    const isVoidNick =
+                      (chosenA.id === 'agent_void' && chosenB.id === 'agent_nick') ||
+                      (chosenA.id === 'agent_nick' && chosenB.id === 'agent_void');
+
+                    if (isVoidEddie && !recentTopics.has('break_void_eddie')) {
+                      nextTopics.push('break_void_eddie');
+                      return [
+                        {
+                          speakerId: 'agent_void',
+                          speakerName: 'Void',
+                          accentColor: '#a855f7',
+                          text: '"Acha mesmo que pode continuar bancando o irmão mais velho descolado comigo, Eddie? Eu treino o dobro do que você!"',
+                        },
+                        {
+                          speakerId: 'agent_eddie',
+                          speakerName: 'Playlist',
+                          accentColor: '#22c55e',
+                          text: '"Haha, relaxa, maninho! Pode treinar o triplo se quiser — contanto que você não esqueça de respirar de vez em quando."',
+                        },
+                      ];
+                    }
+
+                    if (isVoidNick && !recentTopics.has('break_void_nick')) {
+                      nextTopics.push('break_void_nick');
+                      return [
+                        {
+                          speakerId: 'agent_void',
+                          speakerName: 'Void',
+                          accentColor: '#a855f7',
+                          text: '"Todo mundo na VICA olha pra mim e vê o irmão mais novo do Touchdown. Eu vou provar que sou forte por conta própria, Nick."',
+                        },
+                        {
+                          speakerId: 'agent_nick',
+                          speakerName: 'Touchdown',
+                          accentColor: '#f97316',
+                          text: '"Adam, eu sei melhor do que ninguém o tamanho do seu potencial. Eu não quero que você fique na minha sombra — quero te ver brilhar do meu lado."',
+                        },
+                      ];
+                    }
+
+                    // 1) AMBOS FICARAM NO BANCO (NÃO ESCALADOS): diálogos variados de Base/Reserva que NUNCA fingem que foram ao turno e NUNCA repetem iguais!
+                    if (bothBenched) {
+                      const benchVariants: Array<{
+                        key: string;
+                        lineA: string;
+                        mayaA: string;
+                        lineB: string;
+                        mayaB: string;
+                      }> = [
+                        {
+                          key: 'bench_bond_monitors',
+                          lineA: `"Acompanhando tudo pelos telões da base com você foi menos entediante, ${chosenB.codename}. Pelo menos deu pra estudar o padrão das crises."`,
+                          mayaA: `Ele curtiu assistir o turno da sala de comando com ${chosenB.codename}!`,
+                          lineB: `"Verdade, ${chosenA.codename}. Ficar na reserva dá uma agonia, mas no próximo turno a gente entra descansado e com o dobro de gás!"`,
+                          mayaB: 'Ele concordou que no próximo turno vai mostrar serviço!',
+                        },
+                        {
+                          key: 'bench_bond_sparring',
+                          lineA: `"Bom treino no simulador enquanto o resto do pessoal tava na rua, ${chosenB.codename}. Não dá pra enferrujar só porque ficamos fora da escala."`,
+                          mayaA: `Ele adorou treinar na sala de simulação com ${chosenB.codename}!`,
+                          lineB: `"Concordo, ${chosenA.codename}! Quando o Operador finalmente chamar a gente, ninguém vai dizer que ficamos parados."`,
+                          mayaB: 'Ele tá se sentindo muito mais forte depois do treino!',
+                        },
+                        {
+                          key: 'bench_bond_coffee',
+                          lineA: `"Sobrou só a gente na copa da VICA durante esse turno, ${chosenB.codename}... pelo menos o café tava fresco hoje."`,
+                          mayaA: `Ele dividiu café e biscoito com ${chosenB.codename} na copa!`,
+                          lineB: `"Haha, tem que ver o lado bom de ficar na base, ${chosenA.codename}: ninguém voltou chamuscado hoje. Vamos ver se o Operador escala a gente no próximo."`,
+                          mayaB: 'Ele riu e disse que tá pronto pro próximo chamado!',
+                        },
+                        {
+                          key: 'bench_bond_gear',
+                          lineA: `"Aproveitei a folga forçada pra calibrar o equipamento e trocar ideia com você, ${chosenB.codename}. Valeu pela companhia na reserva."`,
+                          mayaA: `Ele agradeceu ${chosenB.codename} pela parceria na base!`,
+                          lineB: `"Qualquer hora, ${chosenA.codename}. Quem fica de fora num turno geralmente decide o seguinte."`,
+                          mayaB: 'Ele fez joinha todo confiante!',
+                        },
+                      ];
+                      const pickedBench =
+                        benchVariants.find((v) => !recentTopics.has(v.key)) ??
+                        benchVariants[(shiftNumber + chosenA.id.length) % benchVariants.length];
+                      nextTopics.push(pickedBench.key);
+
+                      return [
+                        {
+                          speakerId: chosenA.id,
+                          speakerName: chosenA.codename,
+                          accentColor: chosenA.portraitPlaceholder.accentColor,
+                          text: speakErvasSafe(
+                            chosenA,
+                            chosenA.id === 'agent_hai'
+                              ? `"Ficamos no banco assistindo tudo pelos monitores, ${chosenB.codename}! Ei jogador, coloca a gente pra jogar no próximo turno, vai!"`
+                              : pickedBench.lineA,
+                            pickedBench.mayaA,
+                          ),
+                        },
+                        {
+                          speakerId: chosenB.id,
+                          speakerName: chosenB.codename,
+                          accentColor: chosenB.portraitPlaceholder.accentColor,
+                          text: speakErvasSafe(
+                            chosenB,
+                            chosenB.id === 'agent_hai'
+                              ? `"Relaxa ${chosenA.codename}, enquanto a gente tá no banco ninguém leva dano e o café da base é de graça!"`
+                              : pickedBench.lineB,
+                            pickedBench.mayaB,
+                          ),
+                        },
+                      ];
+                    }
+
+                    // 2) UM FOI AO TURNO E O OUTRO FICOU NA BASE: diálogo coerente de recepção pós-turno!
+                    if (!bothWent) {
+                      const activeHero = aWent ? chosenA : chosenB;
+                      const reserveHero = aWent ? chosenB : chosenA;
+                      const mixedKey = `mixed_bond_${shiftNumber % 3}`;
+                      nextTopics.push(mixedKey);
+                      const mixedSets = [
+                        {
+                          resLine: `"Bem-vindo de volta do turno, ${activeHero.codename}! Vi tudo pelos monitores da base — parecia puxado lá fora."`,
+                          actLine: `"Valeu, ${reserveHero.codename}. Dá um alívio voltar pra base e encontrar gente descansada pronta pra render a gente."`,
+                        },
+                        {
+                          resLine: `"Fiquei de reserva hoje, ${activeHero.codename}, mas já separei água e os relatórios do próximo setor pra você."`,
+                          actLine: `"Salvou minha vida, ${reserveHero.codename}! Se o Operador te escalar comigo no próximo turno, a gente fecha fácil."`,
+                        },
+                        {
+                          resLine: `"Como tava o clima nas ruas hoje, ${activeHero.codename}? Daqui da base parecia um caos total."`,
+                          actLine: `"Foi intenso, ${reserveHero.codename}, mas seguramos a linha. Aproveita que você tá inteiro pro próximo turno!"`,
+                        },
+                      ];
+                      const pickM = mixedSets[shiftNumber % mixedSets.length];
+                      return [
+                        {
+                          speakerId: reserveHero.id,
+                          speakerName: reserveHero.codename,
+                          accentColor: reserveHero.portraitPlaceholder.accentColor,
+                          text: speakErvasSafe(
+                            reserveHero,
+                            pickM.resLine,
+                            `Ele deu boas-vindas pra ${activeHero.codename} que voltou da missão!`,
+                          ),
+                        },
+                        {
+                          speakerId: activeHero.id,
+                          speakerName: activeHero.codename,
+                          accentColor: activeHero.portraitPlaceholder.accentColor,
+                          text: speakErvasSafe(
+                            activeHero,
+                            pickM.actLine,
+                            `Ele contou pra ${reserveHero.codename} como foi intenso lá fora!`,
+                          ),
+                        },
+                      ];
+                    }
+
+                    // 3) AMBOS FORAM AO TURNO: diálogos variados pós-campo (sem repetir a mesma frase todo turno!)
+                    const fieldVariants = [
+                      {
+                        key: 'field_bond_cover',
+                        lineA: `"Valeu pela cobertura no último turno, ${chosenB.codename}. Esse trabalho fica menos pesado quando dá pra confiar em quem tá do lado."`,
+                        lineB: `"Tamo no mesmo barco, ${chosenA.codename}. Se o Operador escalar a gente junto de novo, a gente dá conta."`,
+                      },
+                      {
+                        key: 'field_bond_rhythm',
+                        lineA: `"Nosso tempo de resposta lá fora melhorou muito hoje, ${chosenB.codename}. Dá pra sentir a equipe encaixando de verdade."`,
+                        lineB: `"Concordo, ${chosenA.codename}! Quando a gente não precisa nem explicar o próximo passo no rádio, o serviço flui."`,
+                      },
+                      {
+                        key: 'field_bond_debrief',
+                        lineA: `"Sobrevivemos a mais um turno inteiro nas ruas, ${chosenB.codename}. A adrenalina mal baixou ainda!"`,
+                        lineB: `"Pois é, ${chosenA.codename} — mas com você segurando o outro flanco eu fico bem mais tranquilo."`,
+                      },
+                    ];
+                    const pickedField =
+                      fieldVariants.find((v) => !recentTopics.has(v.key)) ??
+                      fieldVariants[shiftNumber % fieldVariants.length];
+                    nextTopics.push(pickedField.key);
+
+                    return [
+                      {
+                        speakerId: chosenA.id,
+                        speakerName: chosenA.codename,
+                        accentColor: chosenA.portraitPlaceholder.accentColor,
+                        text: speakErvasSafe(
+                          chosenA,
+                          chosenA.id === 'agent_hai'
+                            ? `"Ei ${chosenB.codename}, repara se o jogador lá em cima vai clicar na opção legal ou deixar a gente no vácuo! Haha!"`
+                            : pickedField.lineA,
+                          `Ele agradeceu muito ${chosenB.codename} pela parceria e ofereceu um biscoito!`,
+                        ),
+                      },
+                      {
+                        speakerId: chosenB.id,
+                        speakerName: chosenB.codename,
+                        accentColor: chosenB.portraitPlaceholder.accentColor,
+                        text: speakErvasSafe(
+                          chosenB,
+                          chosenB.id === 'agent_hai'
+                            ? `"Relaxa ${chosenA.codename}! Se der ruim, eu zero o peso do prédio e a gente ainda ganha XP extra!"`
+                            : pickedField.lineB,
+                          'Ele sorriu e disse que sempre vai proteger os colegas!',
+                        ),
+                      },
+                    ];
+                  })();
 
       scenes.push({
         id: `scene_bond_${pairKey}_t${shiftNumber}`,

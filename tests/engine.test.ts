@@ -1355,4 +1355,49 @@ describe('Rádio de Campo ao Vivo, Hai "Dumbell", 4 Opções Reativas e Exclusiv
     expect(freeRom.accepted).toBe(true);
     expect(freeRom.newStage).toBe('dating');
   });
+
+  it('diferencia falas de heróis não escalados no Break Social (sem repetir) e aplica parentesco do Adam Rossi com Nick, Eddie e Marshall', () => {
+    const camp = createInitialCampaign(1000, VICA_CALLS, {
+      mode: 'custom',
+      customHeroIds: ['agent_void', 'agent_eddie', 'agent_nick', 'agent_tyler', 'agent_onfire'],
+    });
+    const voidHero = camp.agents.find((a) => a.id === 'agent_void')!;
+    const eddie = camp.agents.find((a) => a.id === 'agent_eddie')!;
+    const nick = camp.agents.find((a) => a.id === 'agent_nick')!;
+    const tyler = camp.agents.find((a) => a.id === 'agent_tyler')!;
+    const onfire = camp.agents.find((a) => a.id === 'agent_onfire')!;
+
+    // Adam (Void) é irmão mais novo de Nick e de Eddie (e tio de Tyler/Sam) -> bloqueado de romance entre família!
+    expect(evaluateRomanceEligibility(voidHero, eddie).eligible).toBe(false);
+    expect(evaluateRomanceEligibility(voidHero, nick).eligible).toBe(false);
+    expect(evaluateRomanceEligibility(voidHero, tyler).eligible).toBe(false);
+    expect(evaluateRomanceEligibility(voidHero, onfire).eligible).toBe(false);
+
+    // Dois heróis NÃO escalados no turno (activeShiftHeroIds vazio para eles) NÃO falam "cobertura no último turno"
+    // e variam o diálogo se acontecer de novo em turnos seguintes!
+    const benchCamp = createInitialCampaign(1000, VICA_CALLS, {
+      mode: 'custom',
+      customHeroIds: ['agent_pedro', 'agent_headshot', 'agent_latex', 'agent_remix', 'agent_espremedor'],
+    });
+    const benchShift1 = {
+      ...benchCamp,
+      activeShiftHeroIds: ['agent_latex'], // pedro, headshot, remix, espremedor ficaram fora da escala!
+    };
+    const inter1 = enterIntermissionAction(benchShift1, () => 0.0);
+    const bond1 = inter1.social.breakScenes.find((s) => s.kind === 'observed_bonding')!;
+    expect(bond1).toBeDefined();
+    const text1 = bond1.lines.map((l) => l.text).join(' ');
+    expect(text1).not.toContain('Valeu pela cobertura no último turno');
+
+    // Repetindo em um segundo turno sem escalar os mesmos heróis -> texto diferente!
+    const inter2 = enterIntermissionAction(
+      { ...inter1, dayPhase: 'shift', shiftNumber: 2, activeShiftHeroIds: ['agent_latex'] },
+      () => 0.0,
+    );
+    const bond2 = inter2.social.breakScenes.find((s) => s.kind === 'observed_bonding')!;
+    expect(bond2).toBeDefined();
+    const text2 = bond2.lines.map((l) => l.text).join(' ');
+    expect(text2).not.toContain('Valeu pela cobertura no último turno');
+    expect(text2).not.toBe(text1);
+  });
 });

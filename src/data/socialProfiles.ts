@@ -373,6 +373,8 @@ export const VILLAIN_SOCIAL_PROFILES: Record<string, VillainSocialProfile> = {
     specialHeroTaunts: {
       agent_nick:
         'Marshall Rossi: "Nick... olhe pra sua mãe ali na câmara! A doença está levando a Trinity! Tudo que eu construí aqui sob o St. Bernard é pra mantê-la viva!"',
+      agent_void:
+        'Marshall Rossi: "Adam... até você se voltou contra o seu próprio pai? Você carrega o meu sangue gravitacional — saia do caminho!"',
     },
   },
   boss_reaver: {

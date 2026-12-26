@@ -1546,6 +1546,7 @@ export function enterIntermissionAction(
     Boolean(state.trinityDeceased),
     (state.departedHeroIds ?? []).includes('agent_trevor'),
     randomFn,
+    state.activeShiftHeroIds,
   );
 
   return {

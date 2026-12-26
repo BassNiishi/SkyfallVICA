@@ -1275,6 +1275,53 @@ export function generateMemoryDrivenRadioConversation(
     }
   }
 
+  // 7b) Irmãos Rossi/Blake: Adam ("Void") com seus irmãos mais velhos Eddie ("Playlist") ou Nick ("Touchdown")
+  const voidHero = byId.get('agent_void');
+  if (voidHero && eddie) {
+    const topicKey = `radio_void_eddie_brothers`;
+    if (!usedTopics.has(topicKey)) {
+      return {
+        topicKey,
+        entries: [
+          makeEntry(
+            voidHero,
+            '"Não ache que só porque você é meu irmão mais velho eu vou aceitar ficar atrás de você no placar de hoje, Eddie!"',
+            'banter',
+            0,
+          ),
+          makeEntry(
+            eddie,
+            '"Haha, relaxa, maninho! A gravidade pode ser sua, mas o ritmo desse esquadrão ainda é meu — vamos ver quem fecha mais ocorrências!"',
+            'banter',
+            1,
+          ),
+        ],
+      };
+    }
+  }
+  if (voidHero && nick) {
+    const topicKey = `radio_void_nick_brothers`;
+    if (!usedTopics.has(topicKey)) {
+      return {
+        topicKey,
+        entries: [
+          makeEntry(
+            voidHero,
+            '"Para de me vigiar como se eu ainda fosse o caçula indefeso, Nick. Eu consigo segurar qualquer setor sozinho!"',
+            'social',
+            0,
+          ),
+          makeEntry(
+            nick,
+            '"Eu nunca duvidei da sua força, Adam — você é incrível. Só não me pede pra deixar de cuidar do meu irmão mais novo."',
+            'social',
+            1,
+          ),
+        ],
+      };
+    }
+  }
+
   // 8) Conversas impulsionadas por MEMÓRIAS REAIS / MISSÕES RECENTES (Herói → Operador ou Herói ↔ Colega)
   const latestReport = state.reports[0];
   if (latestReport) {
