@@ -119,6 +119,10 @@ export function IntermissionHub({
   const randomRecruitCost = getRandomRecruitCost(state);
   const randomRecruitOdds = getRandomRecruitOdds(state);
   const totalUnspentPoints = state.agents.reduce((acc, a) => acc + a.unspentStatPoints, 0);
+  const injuredCount = state.agents.filter((a) => a.injuryLevel === 1).length;
+  const downedCount = state.agents.filter(
+    (a) => a.injuryLevel >= 2 || a.availabilityStatus === 'downed',
+  ).length;
   const totalFacilityLevels = Object.values(state.facilities).reduce<number>((a, b) => a + b, 0);
   const facBonuses = computeFacilityBonuses(state.facilities);
   const maxIntermissionChats =
@@ -212,6 +216,8 @@ export function IntermissionHub({
             onClick={() => onChangeTab('dossier')}
           >
             📋 Fichas & Relações ({state.agents.length})
+            {downedCount > 0 && <span className="badge badge-rose">☠ {downedCount}</span>}
+            {injuredCount > 0 && <span className="badge badge-amber">🩹 {injuredCount}</span>}
             {totalUnspentPoints > 0 && <span className="badge badge-amber">+{totalUnspentPoints}</span>}
           </button>
 
@@ -436,12 +442,23 @@ export function IntermissionHub({
                 const isSelected = ag.id === selectedHero.id;
                 const loyalty = getLoyaltyTier(ag.satisfaction);
                 const chatted = state.chattedHeroIdsThisIntermission.includes(ag.id);
+                const isDowned = ag.injuryLevel >= 2 || ag.availabilityStatus === 'downed';
+                const isInjured = !isDowned && ag.injuryLevel === 1;
 
                 return (
                   <button
                     key={ag.id}
                     type="button"
                     className={`call-card ${isSelected ? 'selected' : ''}`}
+                    style={
+                      !isSelected
+                        ? isDowned
+                          ? { borderColor: 'rgba(244, 63, 94, 0.6)', background: 'rgba(244, 63, 94, 0.08)' }
+                          : isInjured
+                            ? { borderColor: 'rgba(245, 158, 11, 0.55)', background: 'rgba(245, 158, 11, 0.06)' }
+                            : undefined
+                        : undefined
+                    }
                     onClick={() => setSelectedHeroId(ag.id)}
                   >
                     <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
@@ -455,6 +472,12 @@ export function IntermissionHub({
                           "{ag.codename}" • Nv.{ag.level} • OVR {calculateHeroOvr(ag.stats)}
                         </div>
                         <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
+                          {isDowned && (
+                            <span className="badge badge-rose">☠ Incapacitado</span>
+                          )}
+                          {isInjured && (
+                            <span className="badge badge-amber">🩹 Ferido (-1 stats)</span>
+                          )}
                           <span
                             className={`badge ${
                               loyalty === 'loyal'
@@ -528,9 +551,17 @@ export function IntermissionHub({
                             "{selectedHero.codename}"
                           </span>
                         </h3>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                          {selectedHero.title} • Nível {selectedHero.level} •{' '}
-                          <strong>OVR {calculateHeroOvr(selectedHero.stats)}</strong>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
+                          <span>
+                            {selectedHero.title} • Nível {selectedHero.level} •{' '}
+                            <strong>OVR {calculateHeroOvr(selectedHero.stats)}</strong>
+                          </span>
+                          {(selectedHero.injuryLevel >= 2 || selectedHero.availabilityStatus === 'downed') && (
+                            <span className="badge badge-rose">☠ INCAPACITADO</span>
+                          )}
+                          {selectedHero.injuryLevel === 1 && selectedHero.availabilityStatus !== 'downed' && (
+                            <span className="badge badge-amber">🩹 FERIDO (-1 stats)</span>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -545,6 +576,33 @@ export function IntermissionHub({
                       </button>
                     )}
                   </div>
+
+                  {(selectedHero.injuryLevel >= 2 || selectedHero.availabilityStatus === 'downed') && (
+                    <div
+                      className="banner banner-warning"
+                      style={{
+                        borderColor: 'rgba(244, 63, 94, 0.6)',
+                        background: 'rgba(244, 63, 94, 0.12)',
+                        color: '#fecdd3',
+                      }}
+                    >
+                      <span>
+                        <strong>☠ Agente Incapacitado:</strong> {selectedHero.codename} está fora
+                        de combate e não pode ser escalado até se recuperar (ou ser tratado na Ala
+                        Médica Automatizada).
+                      </span>
+                    </div>
+                  )}
+
+                  {selectedHero.injuryLevel === 1 && selectedHero.availabilityStatus !== 'downed' && (
+                    <div className="banner banner-warning">
+                      <span>
+                        <strong>🩹 Agente Ferido:</strong> {selectedHero.codename} sofre{' '}
+                        <strong>-1 em todos os atributos</strong> em campo. Cure na Ala Médica ou
+                        poupe este herói para evitar que fique incapacitado.
+                      </span>
+                    </div>
+                  )}
 
                   <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
                     {selectedHero.description}
