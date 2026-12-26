@@ -18,7 +18,8 @@ interface SaveSettingsModalProps {
   onExportSave: () => string;
   onImportSave: (json: string) => Promise<{ ok: boolean; error?: string }>;
   onToggleRngAssistance: () => void;
-  onApplySecretCode: (code: string) => { ok: boolean; message: string };
+  onApplySecretCode: (code: string) => { ok: boolean; message: string; appliedCode?: string };
+  onOpenRelationshipEditor?: () => void;
   onClose: () => void;
 }
 
@@ -38,10 +39,12 @@ export function SaveSettingsModal({
   onImportSave,
   onToggleRngAssistance,
   onApplySecretCode,
+  onOpenRelationshipEditor,
   onClose,
 }: SaveSettingsModalProps) {
   const [importText, setImportText] = useState('');
   const [secretCodeInput, setSecretCodeInput] = useState('');
+  const [codeFeedback, setCodeFeedback] = useState<{ ok: boolean; message: string; appliedCode?: string } | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [confirmDeleteSlot, setConfirmDeleteSlot] = useState<SaveSlotId | null>(null);
 
@@ -262,6 +265,7 @@ export function SaveSettingsModal({
               e.preventDefault();
               if (!inGame || !secretCodeInput.trim()) return;
               const res = onApplySecretCode(secretCodeInput);
+              setCodeFeedback(res);
               setStatusMsg(res.message);
               if (res.ok) setSecretCodeInput('');
             }}
@@ -293,6 +297,27 @@ export function SaveSettingsModal({
                 Aplicar
               </button>
             </div>
+            {codeFeedback && (
+              <div
+                className={`banner ${codeFeedback.ok ? 'banner-emerald' : 'banner-warning'}`}
+                style={{ padding: '7px 10px', fontSize: '0.76rem', flexWrap: 'wrap', gap: 8 }}
+                role="status"
+              >
+                <span>{codeFeedback.message}</span>
+                {codeFeedback.appliedCode === 'CUPID' && onOpenRelationshipEditor && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-amber"
+                    onClick={() => {
+                      onClose();
+                      onOpenRelationshipEditor();
+                    }}
+                  >
+                    💘 Abrir Seletor de Relacionamentos →
+                  </button>
+                )}
+              </div>
+            )}
           </form>
         </div>
 

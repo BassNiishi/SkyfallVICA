@@ -729,6 +729,7 @@ export function App() {
           onImportSave={importSave}
           onToggleRngAssistance={toggleRngAssistance}
           onApplySecretCode={applySecretCode}
+          onOpenRelationshipEditor={() => setShowAffinityModal(true)}
           onClose={() => setShowSettingsModal(false)}
         />
       )}

@@ -508,15 +508,21 @@ export function useCampaign(isInGame: boolean) {
   }, [commitState]);
 
   const applySecretCode = useCallback(
-    (rawCode: string): { ok: boolean; message: string } => {
-      const res = applySecretCodeAction(stateRef.current, rawCode);
-      if (!res.ok) {
-        return { ok: false, message: res.message };
+    (rawCode: string): { ok: boolean; message: string; appliedCode?: string } => {
+      // Valida primeiro no estado atual e aplica via updater funcional para evitar qualquer corrida com o clock de 250ms!
+      const preview = applySecretCodeAction(stateRef.current, rawCode);
+      if (!preview.ok) {
+        return { ok: false, message: preview.message };
       }
-      setState(res.state);
-      void persistNow(res.state);
-      showFeedback(res.message);
-      return { ok: true, message: res.message };
+      setState((prev) => {
+        const applied = applySecretCodeAction(prev, rawCode);
+        const nextState = applied.ok ? applied.state : prev;
+        stateRef.current = nextState;
+        void persistNow(nextState);
+        return nextState;
+      });
+      showFeedback(preview.message);
+      return { ok: true, message: preview.message, appliedCode: preview.appliedCode };
     },
     [persistNow, showFeedback],
   );

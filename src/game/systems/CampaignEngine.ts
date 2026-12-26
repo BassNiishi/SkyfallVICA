@@ -2630,8 +2630,13 @@ export function applyBossBattleResultAction(
 export function applySecretCodeAction(
   state: CampaignState,
   rawCode: string,
-): { state: CampaignState; ok: boolean; message: string } {
-  const code = rawCode.trim().toUpperCase();
+): { state: CampaignState; ok: boolean; message: string; appliedCode?: string } {
+  const code = rawCode
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase();
+  const baseSocial = state.social ?? createInitialSocialState(state.agents, state.pairAffinities);
 
   if (code === 'MOTIVES') {
     const nextAgents = state.agents.map((ag) => ({
@@ -2827,15 +2832,16 @@ export function applySecretCodeAction(
     };
   }
 
-  if (code === 'CUPID') {
+  if (code === 'CUPID' || code === 'CUPIDO') {
     return {
       ok: true,
+      appliedCode: 'CUPID',
       message:
-        '✓ Código operacional aplicado: botão "💘 Relacionamentos" liberado para escolher relacionamentos e testar falas entre quaisquer heróis!',
+        '✓ Código operacional aplicado: botão "💘 Relacionamentos" liberado na barra superior e na tela de Afinidade!',
       state: {
         ...state,
         social: {
-          ...state.social,
+          ...baseSocial,
           relationshipEditorUnlocked: true,
         },
       },
