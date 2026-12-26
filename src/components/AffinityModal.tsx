@@ -60,7 +60,7 @@ const STYLE_DESC: Record<string, string> = {
 const ELIG_REASON_LABELS: Record<string, string> = {
   canonical_exclusive: '🔒 Par Exclusivo Canônico',
   organic_compatible: '✨ Compatível para Romance',
-  symbiont_flirt: '👾 Química pelo Simbionte',
+  symbiont_flirt: '💘 Química de Flerte',
   exclusive_locked: '🚫 Bloqueado (Exclusividade Canônica)',
   orientation_mismatch: '🚫 Bloqueado (Orientação)',
   background_incompatible: '🚫 Restrito (Vínculo/Background)',

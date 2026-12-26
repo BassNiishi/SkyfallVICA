@@ -209,16 +209,16 @@ const VOICE_PACKS: Record<string, HeroVoicePack> = {
     dispatchSpark: (p, c) => `"Eu e ${p} dividindo o palco em ${c}? Prometo não ofuscar você... muito!"`,
   },
   agent_cyberpunk: {
-    datingOpen: (p) => `[Avatar sorri corado no monitor] "Ei ${p}... desliguei o modo troll e até acalmei o Simbionte. Eu... realmente gosto muito de você de verdade, sabia?"`,
+    datingOpen: (p) => `[Avatar sorri corado no monitor] "Ei ${p}... desliguei o modo troll e a ironia toda. Eu... realmente gosto muito de você de verdade, sabia?"`,
     datingReply: (p) => `"N-não fala tão carinhoso assim que meu firewall emocional trava inteiro, ${p}! *coração pixelado na tela*"`,
-    sparkOpen: (p) => `"Hihi, ${p}~ Meu Simbionte tá disparando uns alertas bem suspeitos toda vez que você passa na câmera... que tal um chat privado?"`,
+    sparkOpen: (p) => `"Hihi, ${p}~ Não sei o que acontece, mas toda vez que você passa na câmera eu perco a pose... que tal um chat privado?"`,
     sparkReply: (p) => `"E-ei!! Eu tava só provocando, não esperava você corresponder tão sério, ${p}! *avatar se esconde atrás do monitor*"`,
     friendOpen: (p) => `"Já te dei acesso admin nos meus servidores, ${p} — parabéns, você é oficialmente VIP da Cyberpunk!"`,
     friendReply: (p) => `"Haha, parceria hacker 100%, ${p}! Qualquer câmera ou porta trancada, é só me chamar!"`,
     rivalOpen: (p) => `"Vou vazar seus momentos mais vergonhosos do treino no telão da base se continuar me enchendo, ${p}!"`,
     rivalReply: (p) => `"Tsc, que cara chato! Bloqueado no meu chat por 5 minutos, ${p}!"`,
     dispatchDating: (p, c) => `"Já hackeei todas as rotas de ${c} pra você passar sem perigo, ${p} ❤️"`,
-    dispatchSpark: (p, c) => `"Tô de olho em você pelas câmeras de ${c}, ${p}~ Faz bonito pro meu Simbionte!"`,
+    dispatchSpark: (p, c) => `"Tô de olho em você pelas câmeras de ${c}, ${p}~ Faz bonito pra mim!"`,
   },
   agent_void: {
     datingOpen: (p) => `"Eu nunca me ajoelho pra ninguém, ${p} — mas por você eu dobro a gravidade inteira sem pensar duas vezes."`,
@@ -709,7 +709,7 @@ export function buildPairConversation(
     if (stage === 'dating') {
       const sets = [
         [
-          mkLine(cyber, `[Avatar abre uma janela privada] "Tá bom, Tyler... sem piadinha do Simbionte agora. Obrigada por ter paciência com a minha timidez fora da tela."`),
+          mkLine(cyber, `[Avatar abre uma janela privada] "Tá bom, Tyler... sem joguinho nem provocação agora. Obrigada por ter paciência com a minha timidez fora da tela."`),
           mkLine(tyler, `"...Você não precisa se esconder atrás de monitor nenhum comigo, Cyberpunk. Eu gosto de quem você é de verdade."`),
         ],
         [
@@ -727,10 +727,10 @@ export function buildPairConversation(
     if (stage === 'spark' || isBestFriends) {
       return {
         title: '💘 Tela & Espada: Cyberpunk & Tyler Blake',
-        badge: stage === 'spark' ? 'Clima Romântico' : 'Queda do Simbionte',
+        badge: stage === 'spark' ? 'Clima Romântico' : 'Queda Secreta',
         kind: 'flirt',
         lines: [
-          mkLine(cyber, `[Avatar surge no monitor inclinado] "Oi, espadachim mal-humorado~ Meu Simbionte quase deu sobrecarga vendo você lutar hoje..."`),
+          mkLine(cyber, `[Avatar surge no monitor inclinado] "Oi, espadachim mal-humorado~ Quase derrubei o energético vendo você lutar hoje..."`),
           mkLine(tyler, `"Você provoca o tempo todo atrás da tela, Cyberpunk. Por que foge toda vez que eu chego perto de falar sério?" — Cyberpunk: "E-ei!! Quem disse que eu tô fugindo?! *tela pisca vermelha*"`),
         ],
       };

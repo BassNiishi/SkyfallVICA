@@ -417,9 +417,9 @@ export const HERO_SOCIAL_PROFILES: Record<string, HeroSocialProfile> = {
   },
   agent_cyberpunk: {
     agentId: 'agent_cyberpunk',
-    temperament: 'Provocativa por fora graças ao Simbionte, mas tímida e reservada para romance sério',
+    temperament: 'Provocativa e flertadeira por fora, mas tímida e reservada para romance sério',
     communicationStyle: 'Irônica, flertadeira com homens de boa química, recua corada quando fica sério',
-    goals: 'Dominar as redes e controlar os impulsos do Simbionte sem se expor demais',
+    goals: 'Dominar as redes e se proteger emocionalmente sem se expor demais',
     fears: 'Baixar a guarda emocionalmente e se machucar',
     values: 'Liberdade, astúcia e conexão genuína (embora esconda isso)',
     ambition: 64,

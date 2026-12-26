@@ -825,7 +825,7 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     title: 'Hacker Tecnomante Remota',
     faction: 'supernovas',
     description:
-      'Hacker anarquista que atua remotamente via avatar provocativo graças ao seu Simbionte — que lhe dá poderes de invasão digital e eleva seu impulso de flerte, embora no fundo ela seja tímida e reservada para relacionamentos sérios. Tem uma queda especial por Tyler.',
+      'Hacker anarquista que atua remotamente via avatar provocativo. Irônica e flertadeira por trás das telas, mas no fundo tímida e reservada quando o assunto fica sério. Tem uma queda especial por Tyler.',
     portraitPlaceholder: {
       initials: 'CP',
       code: 'SUP-04',

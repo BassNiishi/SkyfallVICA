@@ -1469,7 +1469,7 @@ export function generateBreakSocialScenes(
                       speakerId: 'agent_cyberpunk',
                       speakerName: 'Cyberpunk',
                       accentColor: '#2dd4bf',
-                      text: '[Avatar surge no monitor inclinado] "Oi, espadachim mal-humorado~ Meu Simbionte quase deu sobrecarga vendo você lutar hoje..."',
+                      text: '[Avatar surge no monitor inclinado] "Oi, espadachim mal-humorado~ Quase derrubei o energético vendo você lutar hoje..."',
                     },
                     {
                       speakerId: 'agent_tyler',

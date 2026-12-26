@@ -258,13 +258,13 @@ function buildLiveHeroRadioReaction(
         };
       }
 
-      // Cyberpunk + Simbionte: flerta fácil com homens de boa química (especialmente Tyler), mas fica tímida se ficar sério!
+      // Cyberpunk: flerta fácil com homens de boa química (especialmente Tyler), mas fica tímida se ficar sério!
       if (hero.id === 'agent_cyberpunk' && partnerInRoster.gender === 'male') {
         const isTyler = partnerInRoster.id === 'agent_tyler';
         return {
           reply: isTyler
-            ? '"Hihi, o Tyler todo bravinho deixa meu Simbionte ligado no 220... m-mas ei! Se ele olhar sério pra mim eu desligo a câmera na hora, tá?!"'
-            : `"Haha, culpa do Simbionte, chefia — ${partnerInRoster.codename} até que tem química comigo... só não inventa de falar de namoro sério que eu travo!"`,
+            ? '"Hihi, o Tyler todo bravinho me deixa elétrica atrás dessa tela... m-mas ei! Se ele olhar sério pra mim eu desligo a câmera na hora, tá?!"'
+            : `"Haha, não consigo evitar, chefia — ${partnerInRoster.codename} tem um charme perigoso... só não inventa de falar de namoro sério que eu travo!"`,
           satDelta: 4,
           trustDelta: 3,
           respectDelta: 1,
@@ -1026,7 +1026,7 @@ export function generateMemoryDrivenRadioConversation(
         entries: [
           makeEntry(
             cyber,
-            '"Ei capitãozinho~ Meu Simbionte tá adorando essa sua postura de líder no monitor... que tal um treino privado depois?"',
+            '"Ei capitãozinho~ Tô adorando essa sua postura de líder no monitor... que tal um treino privado depois?"',
             'flirt',
             0,
           ),
@@ -1071,8 +1071,8 @@ export function generateMemoryDrivenRadioConversation(
             makeEntry(
               cyber,
               maleCandidate.id === 'agent_tyler'
-                ? '"Hihi, Tyler todo sério afiando a espada... o Simbionte quase frita meus circuitos olhando pra você~"'
-                : `"Ei ${maleCandidate.codename}, meu Simbionte aprovou sua performance hoje — tô pensando em te mandar uns atalhos VIP..."`,
+                ? '"Hihi, Tyler todo sério afiando a espada... quase frita meus circuitos olhando pra você~"'
+                : `"Ei ${maleCandidate.codename}, adorei a sua performance hoje — tô pensando em te mandar uns atalhos VIP..."`,
               'flirt',
               0,
             ),
