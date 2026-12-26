@@ -745,6 +745,175 @@ export interface CallSector {
   y: number;
 }
 
+export type TrivialMissionFamily =
+  | 'rescue_assistance'
+  | 'superpower_everyday'
+  | 'public_safety'
+  | 'local_mystery'
+  | 'social_mediation'
+  | 'comedic_absurd'
+  | 'community_service'
+  | 'escort_protection'
+  | 'minor_containment'
+  | 'bureaucratic_institutional'
+  | 'mission_aftermath'
+  | 'personal_reputational';
+
+export type TrivialNarrativeIntent =
+  | 'humor'
+  | 'everyday'
+  | 'light_action'
+  | 'rescue'
+  | 'investigation'
+  | 'social_dilemma'
+  | 'interpersonal_conflict'
+  | 'accidental_disaster'
+  | 'community_service'
+  | 'small_mystery'
+  | 'absurd_situation'
+  | 'protection'
+  | 'mediation'
+  | 'containment'
+  | 'technical_help'
+  | 'mission_consequence';
+
+export type TrivialMissionCause =
+  | 'accident'
+  | 'human_error'
+  | 'technical_failure'
+  | 'negligence'
+  | 'misunderstanding'
+  | 'unusual_phenomenon'
+  | 'criminal_action'
+  | 'social_conflict'
+  | 'urgent_need'
+  | 'prior_consequence'
+  | 'help_request'
+  | 'coincidence';
+
+export type TrivialMissionObjective =
+  | 'rescue'
+  | 'locate'
+  | 'protect'
+  | 'investigate'
+  | 'negotiate'
+  | 'contain'
+  | 'recover'
+  | 'transport'
+  | 'evacuate'
+  | 'repair'
+  | 'guide'
+  | 'prevent'
+  | 'mediate'
+  | 'verify'
+  | 'assist';
+
+export type TrivialMissionObstacle =
+  | 'limited_time'
+  | 'incomplete_info'
+  | 'hazardous_environment'
+  | 'panicking_civilians'
+  | 'faulty_equipment'
+  | 'conflicting_interests'
+  | 'restricted_access'
+  | 'weather'
+  | 'uncooperative_witness'
+  | 'discretion_needed'
+  | 'limited_resources'
+  | 'simultaneous_priorities'
+  | 'unforeseen_consequence';
+
+export type TrivialMissionTone =
+  | 'light'
+  | 'funny'
+  | 'tense'
+  | 'emotional'
+  | 'strange'
+  | 'heroic'
+  | 'investigative'
+  | 'everyday'
+  | 'bureaucratic'
+  | 'bittersweet'
+  | 'competitive'
+  | 'inspiring';
+
+export type TrivialResolutionStructure =
+  | 'controlled_force'
+  | 'speed'
+  | 'investigation'
+  | 'negotiation'
+  | 'coordination'
+  | 'technical_rescue'
+  | 'creative_powers'
+  | 'discretion'
+  | 'teamwork'
+  | 'mediation'
+  | 'planning';
+
+export type TrivialAntagonismType =
+  | 'none'
+  | 'environment'
+  | 'malfunction'
+  | 'social_friction'
+  | 'opportunist'
+  | 'creature_or_anomaly';
+
+export interface TrivialMissionMetadata {
+  coreId: string;
+  family: TrivialMissionFamily;
+  intent: TrivialNarrativeIntent;
+  cause: TrivialMissionCause;
+  objective: TrivialMissionObjective;
+  obstacle: TrivialMissionObstacle;
+  tones: TrivialMissionTone[];
+  resolutionStructure: TrivialResolutionStructure;
+  antagonismType: TrivialAntagonismType;
+  requiresCombat: boolean;
+  involvesVillain: boolean;
+  featuredHeroId?: string;
+  sourceReportId?: string;
+  semanticSignature: string;
+  secondaryObjectives: string[];
+  failureConsequences: string[];
+  narrativeHooks: string[];
+}
+
+export interface MissionDiversityRecord {
+  missionId: string;
+  coreId: string;
+  title: string;
+  family: TrivialMissionFamily;
+  intent: TrivialNarrativeIntent;
+  cause: TrivialMissionCause;
+  objective: TrivialMissionObjective;
+  locationType: string;
+  obstacle: TrivialMissionObstacle;
+  antagonismType: TrivialAntagonismType;
+  tones: TrivialMissionTone[];
+  resolutionStructure: TrivialResolutionStructure;
+  requiresCombat: boolean;
+  involvesVillain: boolean;
+  featuredHeroId?: string;
+  semanticSignature: string;
+  shiftNumber: number;
+}
+
+export interface MissionDiversityMemory {
+  recentHistory: MissionDiversityRecord[];
+  repertoireCounts: {
+    families: Record<string, number>;
+    causes: Record<string, number>;
+    objectives: Record<string, number>;
+    obstacles: Record<string, number>;
+    tones: Record<string, number>;
+    resolutionStructures: Record<string, number>;
+    antagonisms: Record<string, number>;
+    featuredHeroIds: Record<string, number>;
+    coreIds: Record<string, number>;
+  };
+  totalGenerated: number;
+}
+
 export interface CallDefinition {
   id: string;
   code: string;
@@ -777,6 +946,8 @@ export interface CallDefinition {
   isPreReaverTrap?: boolean;
   /** Se true, foi gerada proceduralmente pelo Autogerador de Missões */
   isProcedural?: boolean;
+  /** Metadados estruturais e de diversidade quando gerada pelo Motor de Missões Triviais */
+  trivialMeta?: TrivialMissionMetadata;
   /** Se true, só entra quando disparada como Parte 2/3 ou evento especial */
   isFollowUpOnly?: boolean;
   /** Se true, missão exclusiva do arco do Submundo (Turnos 4–6 Supernovas) */
@@ -1025,6 +1196,8 @@ export interface CampaignState {
   battleLogHistory: BossBattleHistoryEntry[];
   /** Camada persistente de Inteligência Social, Memória e Relacionamentos */
   social: SocialIntelligenceState;
+  /** Memória persistente de diversidade do Gerador de Missões Triviais */
+  missionDiversityMemory?: MissionDiversityMemory;
   /** Continuações (Parte 2/3) agendadas para turnos subsequentes */
   scheduledNextShiftCalls: ScheduledFollowUpCall[];
   /** Ordem de Chefões desta campanha (única para Skyfall / Supernovas; aleatória inteligente para Livre/Aleatória/Piores) */

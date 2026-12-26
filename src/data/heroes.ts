@@ -184,7 +184,7 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     title: 'Capitão Mimético',
     faction: 'skyfall',
     portraitPath: '/art/heroes/touchdown.png',
-    portraitFocus: { x: 39, y: 17, zoom: 1.84 },
+    portraitFocus: { x: 37, y: 17, zoom: 1.76 },
     description:
       'Líder nato, coração grande e capitão do time de futebol americano nas horas vagas. Copia habilidades e estilo de luta dos companheiros conforme a afinidade.',
     portraitPlaceholder: {
@@ -260,7 +260,7 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     title: 'Herói Sonoro',
     faction: 'skyfall',
     portraitPath: '/art/heroes/eddie.png',
-    portraitFocus: { x: 39, y: 19, zoom: 1.72 },
+    portraitFocus: { x: 38, y: 19, zoom: 1.72 },
     description:
       'Carismático, caótico e de bom coração. Herói sonoro com poderes ligados à manipulação e geração de construtos acústicos. Fica sem graça com os flertes da Ember no início, mas retribui quando criam intimidade.',
     portraitPlaceholder: {
@@ -330,7 +330,7 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     title: 'Avatar da Morte',
     faction: 'skyfall',
     portraitPath: '/art/heroes/sofia.png',
-    portraitFocus: { x: 46, y: 19, zoom: 1.82 },
+    portraitFocus: { x: 44, y: 19, zoom: 1.82 },
     description:
       'Avatar do Cavaleiro do Apocalipse da Morte e maior feiticeira da Terra. Domina magia da morte, regeneração e transformação espectral.',
     portraitPlaceholder: {
@@ -400,7 +400,7 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     title: 'Infiltradora Anti-Super',
     faction: 'skyfall',
     portraitPath: '/art/heroes/yuriko.png',
-    portraitFocus: { x: 51, y: 18, zoom: 1.9 },
+    portraitFocus: { x: 52, y: 16, zoom: 1.88 },
     description:
       'Fria e calculista, heroína ninja com reflexos, agilidade e força acima do ápice humano. Utiliza ataques munidos de composto anti-super que neutraliza poderes. (Boss exclusivo da Campanha Skyfall — recrutável após derrotá-la!)',
     portraitPlaceholder: {
@@ -474,7 +474,7 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     title: 'Estrategista Veterano',
     faction: 'skyfall',
     portraitPath: '/art/heroes/general.png',
-    portraitFocus: { x: 40, y: 18, zoom: 1.78 },
+    portraitFocus: { x: 40, y: 20, zoom: 1.74 },
     description:
       'O mais experiente da equipe. Sem superpoderes, compensa com treinamento militar de elite, comando de campo e arsenal de apetrechos táticos.',
     portraitPlaceholder: {
@@ -544,7 +544,7 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     title: 'Controlador de Densidade',
     faction: 'skyfall',
     portraitPath: '/art/heroes/davey.png',
-    portraitFocus: { x: 48, y: 18, zoom: 1.88 },
+    portraitFocus: { x: 47, y: 17, zoom: 1.85 },
     description:
       'Manipula a densidade corporal para endurecer ou atravessar paredes. Davey é um nerd de computador perspicaz — e dentro da sua cabeça mora o irmão Tate, sempre trazendo um segundo ponto de vista.',
     portraitPlaceholder: {
@@ -1571,7 +1571,7 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     title: 'Predador Alienígena Adaptativo',
     faction: 'extra',
     portraitPath: '/art/heroes/reaver.png',
-    portraitFocus: { x: 49, y: 18, zoom: 1.88 },
+    portraitFocus: { x: 50, y: 16, zoom: 1.86 },
     description:
       'Alienígena que se adapta consumindo formas de vida e agregando DNA. Após ingerir humanos, despertou uma consciência ingênua e busca aprender como se controlar e ser mais humano. Carapaça resistente, cauda com lâmina e instintos de caçador — altíssimo Combate, bom Vigor e Agilidade, mas Carisma e Intelecto bem baixos. (Recrutável apenas após derrotar o Boss Reaver!)',
     portraitPlaceholder: {
@@ -1936,13 +1936,15 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     codename: 'Dumbell',
     title: 'Manipulador de Massa Sem Limites',
     faction: 'skyfall',
+    portraitPath: '/art/heroes/dumbell.png',
+    portraitFocus: { x: 50, y: 17, zoom: 1.8 },
     description:
       'Manipula indefinidamente a massa de qualquer coisa que tocar (inclusive a si mesmo, pessoas e objetos). Especialista em resgate urbano e selvagem — é super bem-humorado, encara o campo como um playground e vive quebrando a quarta parede comentando o próprio jogo!',
     portraitPlaceholder: {
       initials: 'HN',
       code: 'SKY-07',
-      accentColor: '#06b6d4',
-      secondaryColor: '#155e75',
+      accentColor: '#84cc16',
+      secondaryColor: '#365314',
       emblem: 'mass',
       roleLabel: 'MASSA / RESGATE',
     },
@@ -1995,7 +1997,7 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     title: 'Calorimetria & Chamas',
     faction: 'skyfall',
     portraitPath: '/art/heroes/ember.png',
-    portraitFocus: { x: 50, y: 18, zoom: 1.88 },
+    portraitFocus: { x: 50, y: 17, zoom: 1.86 },
     description:
       'Capitã das líderes de torcida, ácida e bruta quando necessário (especialmente com homens). Controla a calorimetria, dando ou tirando calor das coisas — e nos níveis altos cria chamas! Viciada em cigarro (pulmão fraco), carrega traumas da irmã mais velha e tem uma quedinha pelo Eddie Blake.',
     portraitPlaceholder: {
@@ -2053,13 +2055,15 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     codename: 'Vector',
     title: 'Velocista & Manipulador de Vetores',
     faction: 'skyfall',
+    portraitPath: '/art/heroes/vector.png',
+    portraitFocus: { x: 40, y: 23, zoom: 1.72 },
     description:
       'Velocista com treinamento militar capaz de manipular vetores de força e movimento. Possui atributos absurdos, mas inicialmente atua como espião infiltrado (1% de satisfação: sabota missões, ataca aliados e foge pelo mapa) enquanto sua irmã mais nova é mantida refém. Salve-a no 6º turno com ele na equipe para torná-lo um aliado leal de vez!',
     portraitPlaceholder: {
       initials: 'LM',
       code: 'SKY-09',
-      accentColor: '#e11d48',
-      secondaryColor: '#4c0519',
+      accentColor: '#facc15',
+      secondaryColor: '#713f12',
       emblem: 'vector',
       roleLabel: 'VETORES / ESPIÃO',
     },
@@ -2115,7 +2119,7 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     title: 'Ninja da Tabela Periódica',
     faction: 'skyfall',
     portraitPath: '/art/heroes/shifter.png',
-    portraitFocus: { x: 55, y: 20, zoom: 1.9 },
+    portraitFocus: { x: 55, y: 21, zoom: 1.84 },
     description:
       'Vinda de uma família rica da União Europeia, combina treinamento ninja de elite, estudo acadêmico intenso e a habilidade de manipular elementos da tabela periódica para sintetizar objetos e armas em campo.',
     portraitPlaceholder: {

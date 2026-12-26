@@ -8,6 +8,7 @@ import type { CampaignState } from '../game/models/types';
 import { buildShiftCallDefinitions } from '../game/systems/CallScheduler';
 import { createInitialSocialState } from '../game/systems/SocialIntelligenceEngine';
 import { buildInitialDirectedRelations } from '../game/systems/social/DirectedRelationService';
+import { createEmptyMissionDiversityMemory } from '../game/systems/TrivialMissionEngine';
 
 const DB_NAME = 'vica-dispatch-db';
 const DB_VERSION = 1;
@@ -179,6 +180,10 @@ function normalizeLoadedCampaign(loaded: CampaignState): CampaignState {
             utteranceHistoryByHero: loaded.social.utteranceHistoryByHero ?? {},
           }
         : createInitialSocialState(syncedAgents, pairAffinities),
+    missionDiversityMemory:
+      loaded.missionDiversityMemory && typeof loaded.missionDiversityMemory === 'object'
+        ? loaded.missionDiversityMemory
+        : createEmptyMissionDiversityMemory(),
     scheduledNextShiftCalls: Array.isArray(loaded.scheduledNextShiftCalls)
       ? loaded.scheduledNextShiftCalls
       : [],

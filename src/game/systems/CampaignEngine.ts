@@ -58,7 +58,10 @@ import type {
   SynergyDefinition,
 } from '../models/types';
 import type { BossBattleResult } from './BossBattleEngine';
-import { buildShiftCallDefinitions, getCallsToSpawn } from './CallScheduler';
+import {
+  buildShiftCallDefinitionsWithMemory,
+  getCallsToSpawn,
+} from './CallScheduler';
 import { evaluateComplicationOption, isComplicationOptionAvailable } from './ComplicationResolver';
 import {
   canUpgradeFacility,
@@ -248,12 +251,15 @@ export function createInitialCampaign(
   let agents = syncAgentAffinitiesFromPairs(rawAgents, pairAffinities);
 
   const campaignBossLineup = generateCampaignBossLineup(mode, rng);
-  const currentShiftCallDefs = buildShiftCallDefinitions(callDefs, 1, {
+  const initialCallBuild = buildShiftCallDefinitionsWithMemory(callDefs, 1, {
     campaignMode: mode,
     bossLineup: campaignBossLineup,
     scheduledFollowUps: [],
     randomFn: rng,
+    agents,
+    recentReports: [],
   });
+  const currentShiftCallDefs = initialCallBuild.definitions;
 
   const initialCalls = getCallsToSpawn(currentShiftCallDefs, [], [], 0, 1, 0, 0);
   const activeShiftHeroIds = agents
@@ -288,6 +294,7 @@ export function createInitialCampaign(
     shiftHistoryLog: [],
     battleLogHistory: [],
     social: initialSocial,
+    missionDiversityMemory: initialCallBuild.nextDiversityMemory,
     scheduledNextShiftCalls: [],
     campaignBossLineup,
     pairAffinities,
@@ -2283,12 +2290,16 @@ export function startNextShiftAction(
     (a) => a.startsAsSpy && !a.spyRedeemed && (a.spyShiftsInTeam ?? 0) >= 6,
   );
 
-  const currentShiftCallDefs = buildShiftCallDefinitions(callDefs, nextShift, {
+  const shiftCallBuild = buildShiftCallDefinitionsWithMemory(callDefs, nextShift, {
     campaignMode: prepared.campaignMode,
     bossLineup: nextBossLineup,
     scheduledFollowUps: prepared.scheduledNextShiftCalls,
     randomFn,
+    missionDiversityMemory: prepared.missionDiversityMemory,
+    agents: nextAgentsPre,
+    recentReports: prepared.reports,
   });
+  const currentShiftCallDefs = shiftCallBuild.definitions;
 
   if (
     vectorNeedsSisterRescue &&
@@ -2446,6 +2457,7 @@ export function startNextShiftAction(
     shiftChatter: [...openingChatter].reverse(),
     shiftHistoryLog: [...openingChatter, ...(prepared.shiftHistoryLog ?? [])],
     social: nextSocial,
+    missionDiversityMemory: shiftCallBuild.nextDiversityMemory,
     isFinalAct: false,
     isPaused: false,
     agents: nextAgents,

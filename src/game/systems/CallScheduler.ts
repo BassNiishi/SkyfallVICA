@@ -1,14 +1,21 @@
 import { clamp } from '../calculations/AgentStatsService';
 import { GAME_CONFIG } from '../config/gameConfig';
 import type {
+  AgentState,
   CallDefinition,
   CallInstance,
   CampaignBossSlot,
   CampaignModeId,
+  MissionDiversityMemory,
+  MissionReport,
   ScheduledFollowUpCall,
 } from '../models/types';
-import { generateProceduralCallsForShift } from './MissionGenerator';
+import {
+  generateProceduralCallsForShift,
+  generateProceduralCallsWithMemory,
+} from './MissionGenerator';
 import type { RandomFn } from './ProbabilityResolver';
+import { createEmptyMissionDiversityMemory } from './TrivialMissionEngine';
 
 /**
  * Curva oficial de número de ocorrências por turno:
@@ -39,19 +46,26 @@ export function getTargetCallsForShift(shiftNumber: number): number {
  * 3) Missão de Foreshadowing do Chefão que desbloqueia neste turno (ou no turno pré-Reaver!).
  * 4) Mix de missões scriptadas/catálogo + Autogerador Procedural que escala com o turno (incluindo triviais no começo e requisitos >10 depois).
  */
-export function buildShiftCallDefinitions(
+export interface BuildShiftCallsOptions {
+  campaignMode?: CampaignModeId;
+  bossLineup?: readonly CampaignBossSlot[];
+  scheduledFollowUps?: readonly ScheduledFollowUpCall[];
+  randomFn?: RandomFn;
+  missionDiversityMemory?: MissionDiversityMemory;
+  agents?: readonly AgentState[];
+  recentReports?: readonly MissionReport[];
+}
+
+export function buildShiftCallDefinitionsWithMemory(
   allDefinitions: readonly CallDefinition[],
   shiftNumber: number,
-  options: {
-    campaignMode?: CampaignModeId;
-    bossLineup?: readonly CampaignBossSlot[];
-    scheduledFollowUps?: readonly ScheduledFollowUpCall[];
-    randomFn?: RandomFn;
-  } = {},
-): CallDefinition[] {
+  options: BuildShiftCallsOptions = {},
+): { definitions: CallDefinition[]; nextDiversityMemory: MissionDiversityMemory } {
+  let diversityMemory = options.missionDiversityMemory ?? createEmptyMissionDiversityMemory();
+
   // Listas pequenas customizadas (testes unitários) passam direto
   if (allDefinitions.length <= 3) {
-    return [...allDefinitions];
+    return { definitions: [...allDefinitions], nextDiversityMemory: diversityMemory };
   }
 
   const mode = options.campaignMode ?? 'skyfall';
@@ -74,7 +88,6 @@ export function buildShiftCallDefinitions(
       pickedUnderworld.push({ ...def });
     };
 
-    // 1) Missões scriptadas do Submundo para o turno exato
     const exactUnder = allDefinitions.filter(
       (c) => c.isUnderworldCall && !c.isFollowUpOnly && c.dayNumber === shiftNumber,
     );
@@ -83,7 +96,6 @@ export function buildShiftCallDefinitions(
       pushUnder(def);
     }
 
-    // 2) Se há Boss do Submundo neste turno (Valkor no T6), garantir o foreshadowing dele
     if (bossThisShift) {
       const bossUnder = allDefinitions.find(
         (c) => c.foreshadowBossId === bossThisShift.bossId && c.isUnderworldCall && !c.isFollowUpOnly,
@@ -91,7 +103,6 @@ export function buildShiftCallDefinitions(
       pushUnder(bossUnder);
     }
 
-    // 3) Completar as vagas restantes EXCLUSIVAMENTE com ocorrências procedurais do Submundo!
     const neededUnder = Math.max(0, targetCount - pickedUnderworld.length);
     if (neededUnder > 0) {
       const procUnder = generateProceduralCallsForShift(
@@ -108,10 +119,13 @@ export function buildShiftCallDefinitions(
     }
 
     const spacingSec = 20;
-    return pickedUnderworld.map((def, idx) => ({
-      ...def,
-      spawnAtSec: idx < 2 ? 0 : (idx - 1) * spacingSec,
-    }));
+    return {
+      definitions: pickedUnderworld.map((def, idx) => ({
+        ...def,
+        spawnAtSec: idx < 2 ? 0 : (idx - 1) * spacingSec,
+      })),
+      nextDiversityMemory: diversityMemory,
+    };
   }
 
   // Checar se ESTE turno é o turno de Spider Crisis (turno do Boss Aranha Gigante!)
@@ -124,15 +138,34 @@ export function buildShiftCallDefinitions(
       const usedSpider = new Set(pickedSpider.map((c) => c.id));
       const extraNeeded = Math.max(0, targetCount - pickedSpider.length);
       if (extraNeeded > 0) {
-        const procExtras = generateProceduralCallsForShift(shiftNumber, extraNeeded, usedSpider, rng).map(
-          (c) => ({ ...c, isSpiderCrisis: true, title: `🕷 ${c.title} (Ravenswood)` }),
+        const procExtras = generateProceduralCallsWithMemory(
+          shiftNumber,
+          extraNeeded,
+          usedSpider,
+          rng,
+          'standard',
+          {
+            memory: diversityMemory,
+            agents: options.agents,
+            recentReports: options.recentReports,
+          },
         );
-        pickedSpider.push(...procExtras);
+        diversityMemory = procExtras.nextMemory;
+        pickedSpider.push(
+          ...procExtras.calls.map((c) => ({
+            ...c,
+            isSpiderCrisis: true,
+            title: `🕷 ${c.title} (Ravenswood)`,
+          })),
+        );
       }
-      return pickedSpider.map((def, idx) => ({
-        ...def,
-        spawnAtSec: idx < 2 ? 0 : (idx - 1) * 20,
-      }));
+      return {
+        definitions: pickedSpider.map((def, idx) => ({
+          ...def,
+          spawnAtSec: idx < 2 ? 0 : (idx - 1) * 20,
+        })),
+        nextDiversityMemory: diversityMemory,
+      };
     }
   }
 
@@ -161,7 +194,7 @@ export function buildShiftCallDefinitions(
     addDef(preReaverDef);
   }
 
-  // 3) Se há um Chefão agendado para este turno (T3, T6, T9, T12, T15, T18), garantir a missão de foreshadowing dele!
+  // 3) Se há um Chefão agendado para este turno (T3, T6, T9, T12, T15, T18...), garantir a missão de foreshadowing dele!
   if (bossThisShift) {
     const foreshadowDef = allDefinitions.find(
       (c) =>
@@ -180,7 +213,6 @@ export function buildShiftCallDefinitions(
   const isRandomMode = mode === 'random' || mode === 'custom' || mode === 'os_piores';
 
   if (!isRandomMode) {
-    // Campanhas scriptadas (Skyfall ou Supernovas): prioriza missões do turno exato
     const exactDay = basePool.filter(
       (c) =>
         c.dayNumber === shiftNumber &&
@@ -192,14 +224,26 @@ export function buildShiftCallDefinitions(
     }
   }
 
-  // 5) Garantir 2 a 3 missões geradas proceduralmente (triviais nos turnos iniciais, escaladas acima de 10 nos altos!)
+  // 5) Gerar missões triviais variadas com o Motor Estrutural + Memória de Diversidade!
   const proceduralQuota = Math.min(
     Math.max(0, targetCount - picked.length),
     shiftNumber <= 3 ? 2 : shiftNumber >= 10 ? 4 : 3,
   );
   if (proceduralQuota > 0) {
-    const procCalls = generateProceduralCallsForShift(shiftNumber, proceduralQuota, usedIds, rng);
-    for (const pc of procCalls) {
+    const procBatch = generateProceduralCallsWithMemory(
+      shiftNumber,
+      proceduralQuota,
+      usedIds,
+      rng,
+      'standard',
+      {
+        memory: diversityMemory,
+        agents: options.agents,
+        recentReports: options.recentReports,
+      },
+    );
+    diversityMemory = procBatch.nextMemory;
+    for (const pc of procBatch.calls) {
       if (picked.length >= targetCount) break;
       picked.push(pc);
     }
@@ -232,22 +276,44 @@ export function buildShiftCallDefinitions(
     addDef(def);
   }
 
-  // 7) Se ainda faltar (ex.: Turnos 15–20+ com 10–14 ocorrências!), completar com o Autogerador Procedural!
+  // 7) Se ainda faltar (ex.: Turnos 15–30+ com 10–14 ocorrências!), completar com o Motor Estrutural!
   const remainingNeeded = targetCount - picked.length;
   if (remainingNeeded > 0) {
-    const moreProc = generateProceduralCallsForShift(shiftNumber, remainingNeeded, usedIds, rng);
-    for (const pc of moreProc) {
+    const moreProc = generateProceduralCallsWithMemory(
+      shiftNumber,
+      remainingNeeded,
+      usedIds,
+      rng,
+      'standard',
+      {
+        memory: diversityMemory,
+        agents: options.agents,
+        recentReports: options.recentReports,
+      },
+    );
+    diversityMemory = moreProc.nextMemory;
+    for (const pc of moreProc.calls) {
       if (picked.length >= targetCount) break;
       picked.push(pc);
     }
   }
 
-  // Distribuir os horários de entrada ao longo do turno
   const spacingSec = targetCount >= 10 ? 18 : targetCount >= 8 ? 20 : 22;
-  return picked.map((def, idx) => ({
-    ...def,
-    spawnAtSec: idx < 2 ? 0 : (idx - 1) * spacingSec,
-  }));
+  return {
+    definitions: picked.map((def, idx) => ({
+      ...def,
+      spawnAtSec: idx < 2 ? 0 : (idx - 1) * spacingSec,
+    })),
+    nextDiversityMemory: diversityMemory,
+  };
+}
+
+export function buildShiftCallDefinitions(
+  allDefinitions: readonly CallDefinition[],
+  shiftNumber: number,
+  options: BuildShiftCallsOptions = {},
+): CallDefinition[] {
+  return buildShiftCallDefinitionsWithMemory(allDefinitions, shiftNumber, options).definitions;
 }
 
 /** Compatibilidade retroativa */
