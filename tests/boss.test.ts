@@ -3,6 +3,7 @@ import {
   ALL_VICA_BOSSES,
   ensureInfiniteBossLineup,
   generateCampaignBossLineup,
+  getBossById,
   resolveBossForSlot,
 } from '../src/data/bosses';
 import { VICA_CALLS } from '../src/data/calls';
@@ -300,5 +301,49 @@ describe('Aeronave Skyfall — Chefões por Campanha, Distância de 3 Turnos e A
     // Histórico completo da Boss Fight foi salvo!
     expect(applied.state.battleLogHistory.length).toBe(1);
     expect(applied.state.battleLogHistory[0].lines.length).toBeGreaterThan(3);
+  });
+
+  it('permite que heróis respondam ao vilão conforme personalidade (e que heróis calados possam ficar em silêncio)', () => {
+    const jake = getBossById('boss_jake')!;
+    const sky = createInitialCampaign(1000, VICA_CALLS, { mode: 'skyfall' });
+
+    // Com RNG favorável à fala: Playlist retruca Jake sobre os fones!
+    const vocalBattle = simulateBossBattle(
+      jake,
+      [
+        { agentId: 'agent_eddie', slot: 0 },
+        { agentId: 'agent_nick', slot: 1 },
+      ],
+      sky.agents,
+      {
+        facilities: sky.facilities,
+        pairAffinities: sky.pairAffinities,
+        social: sky.social,
+        dialogueRandomFn: () => 0.1,
+      },
+    );
+    expect(
+      vocalBattle.timeline.some(
+        (e) => e.side === 'hero' && e.kind === 'phase' && e.actorId === 'agent_eddie',
+      ),
+    ).toBe(true);
+
+    // Com herói silencioso (Shinigami Girl) e RNG alto: ela prefere ficar calada sem responder ao vilão!
+    const silentBattle = simulateBossBattle(
+      jake,
+      [{ agentId: 'agent_sofia', slot: 0 }],
+      sky.agents,
+      {
+        facilities: sky.facilities,
+        pairAffinities: sky.pairAffinities,
+        social: sky.social,
+        dialogueRandomFn: () => 0.95,
+      },
+    );
+    expect(
+      silentBattle.timeline.some(
+        (e) => e.side === 'hero' && e.kind === 'phase' && e.actorId === 'agent_sofia',
+      ),
+    ).toBe(false);
   });
 });

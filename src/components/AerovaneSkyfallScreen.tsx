@@ -716,17 +716,33 @@ export function AerovaneSkyfallScreen({
             HISTÓRICO COMPLETO DA BOSS FIGHT — TODAS AS FALAS E AÇÕES ({currentFrame.step}/{battle.totalSteps})
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-            {visibleLog.map((entry) => (
-              <div
-                key={entry.step}
-                className={`combat-log-line log-${entry.side} log-kind-${entry.kind}`}
-              >
-                <span className="mono text-muted" style={{ marginRight: 6 }}>
-                  #{entry.step}
-                </span>
-                {entry.message}
-              </div>
-            ))}
+            {visibleLog.map((entry) => {
+              const speakingHero =
+                entry.side === 'hero' && entry.kind === 'phase'
+                  ? agentMap.get(entry.actorId)
+                  : undefined;
+              return (
+                <div
+                  key={entry.step}
+                  className={`combat-log-line log-${entry.side} log-kind-${entry.kind}`}
+                  style={
+                    speakingHero
+                      ? {
+                          borderLeft: `3px solid ${speakingHero.portraitPlaceholder.accentColor}`,
+                          background: 'rgba(15, 23, 42, 0.85)',
+                          color: '#f8fafc',
+                          fontWeight: 600,
+                        }
+                      : undefined
+                  }
+                >
+                  <span className="mono text-muted" style={{ marginRight: 6 }}>
+                    #{entry.step}
+                  </span>
+                  {entry.message}
+                </div>
+              );
+            })}
           </div>
         </div>
 

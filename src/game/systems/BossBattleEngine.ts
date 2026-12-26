@@ -24,7 +24,10 @@ import {
 import { computeFacilityBonuses } from './FacilityService';
 import type { RandomFn } from './ProbabilityResolver';
 import { getLoyaltyTier, isInsubordinationOverridden } from './SatisfactionService';
-import { generateVillainBossIntroLines } from './SocialIntelligenceEngine';
+import {
+  generateHeroBossReplies,
+  generateVillainBossIntroLines,
+} from './SocialIntelligenceEngine';
 
 export interface BossSquadValidation {
   valid: boolean;
@@ -321,6 +324,8 @@ export function simulateBossBattle(
     social?: SocialIntelligenceState;
     trinityAlreadyDeceased?: boolean;
     randomFn?: RandomFn;
+    /** RNG separado para falas opcionais dos heróis (não altera rolagens de combate!) */
+    dialogueRandomFn?: RandomFn;
   } = {},
 ): BossBattleResult {
   const facilities = options.facilities ?? INITIAL_FACILITIES;
@@ -611,6 +616,19 @@ export function simulateBossBattle(
     }
   }
 
+  // Respostas opcionais dos heróis às provocações do vilão conforme personalidade (alguns preferem ficar calados!)
+  const dialogueRng = options.dialogueRandomFn ?? Math.random;
+  const heroIntroReplies = generateHeroBossReplies(
+    options.social,
+    boss,
+    heroes.map((h) => h.agent),
+    dialogueRng,
+    'intro',
+  );
+  for (const rep of heroIntroReplies) {
+    pushLog(rep.agentId, rep.codename, 'hero', 'phase', rep.message);
+  }
+
   // Diálogo dramático específico: Luta contra Marshall Rossi no subsolo do Colégio St. Bernard (Millewood) sobre Trinity!
   const hasNickVsMarshall =
     boss.id === 'boss_marshall' && heroes.some((h) => h.id === 'agent_nick');
@@ -891,6 +909,17 @@ export function simulateBossBattle(
           'phase',
           `⚡ FASE 2 — FÚRIA CRÍTICA! ${boss.name} elevou a intensidade em ${boss.locationName} (+15% velocidade e +15% dano)!`,
         );
+
+        const phase2Replies = generateHeroBossReplies(
+          options.social,
+          boss,
+          heroes.filter((h) => h.alive).map((h) => h.agent),
+          dialogueRng,
+          'phase2',
+        );
+        for (const rep of phase2Replies) {
+          pushLog(rep.agentId, rep.codename, 'hero', 'phase', rep.message);
+        }
 
         // Evento marcante na luta contra Marshall: a doença vence e Trinity morre durante o confronto!
         if (boss.id === 'boss_marshall' && !options.trinityAlreadyDeceased && !trinityDied) {

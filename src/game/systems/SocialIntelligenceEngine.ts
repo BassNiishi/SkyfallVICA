@@ -451,6 +451,159 @@ export function generateVillainBossIntroLines(
   return lines;
 }
 
+export interface HeroBossReply {
+  agentId: string;
+  codename: string;
+  message: string;
+}
+
+/**
+ * Gera respostas orgânicas (0 a 2) dos heróis às provocações do vilão durante uma Boss Fight,
+ * respeitando a personalidade de cada um — heróis frios/reservados muitas vezes preferem ficar calados!
+ */
+export function generateHeroBossReplies(
+  social: SocialIntelligenceState | undefined,
+  boss: BossDefinition,
+  heroes: readonly AgentState[],
+  randomFn: RandomFn = Math.random,
+  stage: 'intro' | 'phase2' = 'intro',
+): HeroBossReply[] {
+  const vProfile = getVillainSocialProfile(boss.id);
+  const replies: HeroBossReply[] = [];
+
+  // Chance base de querer responder conforme personalidade individual
+  const getSpeakProbability = (hero: AgentState, wasDirectlyTaunted: boolean): number => {
+    const prof = getHeroSocialProfile(hero.id);
+    // Heróis calados/reservados frequentemente ignoram o vilão
+    const silentArchetypes = new Set([
+      'agent_sofia',
+      'agent_yuriko',
+      'agent_kael',
+      'agent_tyler',
+      'agent_vector',
+      'agent_zumbi',
+    ]);
+    let prob = silentArchetypes.has(hero.id)
+      ? 0.24
+      : prof.conflictStyle === 'avoidant'
+        ? 0.32
+        : prof.conflictStyle === 'confrontational' || prof.praiseStyle === 'loves_praise'
+          ? 0.72
+          : 0.52;
+
+    if (wasDirectlyTaunted) prob += 0.28;
+    if (stage === 'phase2') prob *= 0.65;
+    return clamp(prob, 0.1, 0.92);
+  };
+
+  const buildReplyText = (hero: AgentState, isRematch: boolean): string => {
+    // Respostas específicas icônicas por herói x vilão
+    if (hero.id === 'agent_eddie' && boss.id === 'boss_jake') {
+      return `${hero.codename}: "Relaxe, faísca! Esses fones têm isolamento acústico e uma batida bem mais rápida que seus raios!"`;
+    }
+    if (hero.id === 'agent_ember' && boss.id === 'boss_labareda') {
+      return `${hero.codename}: "Pode aumentar o calor o quanto quiser, Ashley — hoje quem apaga esse incêndio sou eu."`;
+    }
+    if (hero.id === 'agent_nick' && boss.id === 'boss_marshall') {
+      return `${hero.codename}: "Eu não vou deixar você destruir a cidade em nome da mamãe, pai!"`;
+    }
+    if (hero.id === 'agent_trevor' && boss.id === 'boss_yuriko') {
+      return `${hero.codename}: "Você conhece as regras de engajamento, Yuriko. Abaixe a lâmina antes que a situação piore."`;
+    }
+
+    if (stage === 'phase2') {
+      const phase2Map: Record<string, string> = {
+        agent_eddie: `${hero.codename}: "Opa, segunda fase do chefe! Segura o refrão que agora o som vai estourar!"`,
+        agent_nick: `${hero.codename}: "Fiquem juntos! Não deixem ${boss.name} quebrar a nossa formação agora!"`,
+        agent_trevor: `${hero.codename}: "Atenção, mudança de padrão do alvo! Reagrupem e mantenham disciplina!"`,
+        agent_ember: `${hero.codename}: "Finalmente tá ficando interessante, ${boss.name}. Vamos ver quem aguenta o calor!"`,
+        agent_hai: `${hero.codename}: "Clássico chefe com Fase 2! Ei jogador, torce aí que agora o negócio ficou sério!"`,
+        agent_void: `${hero.codename}: "Pode liberar o poder que tiver, ${boss.name} — ainda não chega aos meus pés!"`,
+        agent_ervas: `E.R.V.A.S.: "Ernesto Raimundo Venceslau Armando da Silva!" — 🦜 Maya: "Ele disse pra segurar firme que o bicho ficou furioso!"`,
+        agent_remix: `${hero.codename}: "C-cuidado q-que e-ele... a-ah, desvia logo!"`,
+      };
+      if (phase2Map[hero.id]) return phase2Map[hero.id];
+      return `${hero.codename}: "Mantenham a guarda alta — ${boss.name} está indo com tudo agora!"`;
+    }
+
+    const customByHero: Record<string, string> = {
+      agent_eddie: isRematch
+        ? `${hero.codename}: "Olha só quem voltou pro bis! Já deixei sua trilha de derrota no repeat, ${boss.name}!"`
+        : `${hero.codename}: "Belo discurso de vilão, ${boss.name}, nota 6! Agora aumenta o som que a festa começou!"`,
+      agent_nick: isRematch
+        ? `${hero.codename}: "Da última vez eu aprendi seu ritmo, ${boss.name}. Desta vez ninguém vai recuar!"`
+        : `${hero.codename}: "Pode latir o quanto quiser, ${boss.name}. Este esquadrão não abandona ninguém!"`,
+      agent_yuriko: `${hero.codename}: "Você fala demais, ${boss.name}. Isso expõe o tempo do seu ataque."`,
+      agent_sofia: `${hero.codename}: "...O silêncio virá logo para você, ${boss.name}."`,
+      agent_trevor: `${hero.codename}: "Sem conversa fiada com alvo hostil. Esquadrão, executar plano tático!"`,
+      agent_cygni: `Cygni: Davey: "Calculando padrão de ${boss.name}..." — Tate: "Menos papo, Davey, bora atravessar a guarda desse cara!"`,
+      agent_ember: `${hero.codename}: *apaga o cigarro* "Fala menos, ${boss.name}. Vamos ver se você aguenta quando eu subir a temperatura."`,
+      agent_hai: `${hero.codename}: "Adoro um bom monólogo de vilão! Ei, você aí na tela, fica olhando o que eu vou fazer com a massa de ${boss.name}!"`,
+      agent_crow: `${hero.codename}: "Ameaças vazias não alteram a química do combate, ${boss.name}. Iniciando neutralização."`,
+      agent_reaver: `${hero.codename}: "Cheiro de presa barulhenta... Reaver protege o bando contra ${boss.name}!"`,
+      agent_vector: hero.spyRedeemed
+        ? `${hero.codename}: "Seus vetores são lentos demais, ${boss.name}. Isso acaba aqui."`
+        : `${hero.codename}: "Tsc... sai da frente antes que eu perca a paciência, ${boss.name}."`,
+      agent_void: `${hero.codename}: "Você ousa me ameaçar, ${boss.name}? Ajoelhe-se diante da gravidade!"`,
+      agent_tyler: `${hero.codename}: "...Cala a boca e luta, ${boss.name}."`,
+      agent_onfire: `${hero.codename}: "A gente não veio brigar à toa, ${boss.name}, mas não vamos deixar você ferir inocentes!"`,
+      agent_antonella: `${hero.codename}: "Nossa, que roteiro cafona, ${boss.name}! Deixa que eu roubo o palco hoje!"`,
+      agent_cyberpunk: `${hero.codename}: "Haha, já gravei sua cara de assustado pro meu servidor, ${boss.name}!"`,
+      agent_echolight: `${hero.codename}: "Foco no alvo. Vamos encerrar a ameaça de ${boss.name} com precisão."`,
+      agent_frostbite: `${hero.codename}: "Calma aí, ${boss.name}, tá nervoso demais — deixa eu esfriar sua cabeça com umas teias de gelo!"`,
+      agent_zap: `${hero.codename}: "EITA, UM CHEFÃO DE VERDADE!! Posso dar o primeiro choque nele?!"`,
+      agent_mistshot: `${hero.codename}: "Fala parado aí, ${boss.name}... facilita muito pra minha mira."`,
+      agent_kael: `${hero.codename}: "...Não vou deixar você passar daqui."`,
+      agent_cornelio: `${hero.codename}: "Como ousa subestimar meus 30 centímetros de pura imponência, ${boss.name}?! Vai pagar caro!"`,
+      agent_espremedor: `${hero.codename}: "Pode rir se quiser, ${boss.name} — quero ver continuar rindo depois de sentir meus dedões!"`,
+      agent_remix: `${hero.codename}: "V-você v-vai s-se a-arrepender, ${boss.name}, e-eu... a-ah, deixa, v-vamos lutar!"`,
+      agent_ervas: `E.R.V.A.S.: "Ernesto Raimundo Venceslau Armando da Silva!" — 🦜 Maya: "Ele mandou avisar que sua bravata não assusta ninguém, ${boss.name}!"`,
+      agent_focototal: `${hero.codename}: "Tô de olho em você, ${boss.name}! ...Quer dizer, um olho em você e o outro naquela árvore ali!"`,
+      agent_latex: `${hero.codename}: "Ui, ${boss.name}, que tensão toda é essa? Deixa que eu te estico todinho!"`,
+      agent_pedro: `${hero.codename}: "Olha o estrago que você tá fazendo na obra pública, ${boss.name}! Hoje você vai sentir a dor do trabalhador!"`,
+      agent_vladimpala: hero.isSoberForShift
+        ? `${hero.codename}: "Sóbrio e sem paciência. Vou acabar com você rápido, ${boss.name}."`
+        : `${hero.codename}: "*Hic!* Ô ${boss.name}, você tá derrubando minha Skol Beats — agora ficou pessoal!"`,
+      agent_headshot: `${hero.codename}: "Pela última vez, é MINDSET — e já calculei três formas de derrubar ${boss.name}!"`,
+      agent_zumbi: `${hero.codename}: "*Tropeça numa pedra que ricocheteia quase acertando ${boss.name}* '...Uhh?'"`,
+    };
+
+    return (
+      customByHero[hero.id] ??
+      `${hero.codename}: "A VICA não recua diante de ameaças, ${boss.name}!"`
+    );
+  };
+
+  // Ordenar dando prioridade a quem o vilão provocou diretamente (para parecer uma réplica natural!)
+  const ordered = [...heroes].sort((a, b) => {
+    const aTaunted = vProfile.specialHeroTaunts?.[a.id] ? 1 : 0;
+    const bTaunted = vProfile.specialHeroTaunts?.[b.id] ? 1 : 0;
+    return bTaunted - aTaunted;
+  });
+
+  const maxReplies = stage === 'intro' ? 2 : 1;
+  for (const hero of ordered) {
+    if (replies.length >= maxReplies) break;
+    // Evitar duplicar os diálogos dramáticos já scriptados de Marshall/Nick e Labareda/Ember na intro
+    if (stage === 'intro' && boss.id === 'boss_marshall' && hero.id === 'agent_nick') continue;
+    if (stage === 'intro' && boss.id === 'boss_labareda' && hero.id === 'agent_ember') continue;
+
+    const wasTaunted = Boolean(vProfile.specialHeroTaunts?.[hero.id]);
+    const prob = getSpeakProbability(hero, wasTaunted);
+    if (randomFn() < prob) {
+      const rel = social?.villainRelations?.[getVillainRelationKey(hero.id, boss.id)];
+      const isRematch = Boolean(rel && rel.encounters > 0);
+      replies.push({
+        agentId: hero.id,
+        codename: hero.codename,
+        message: buildReplyText(hero, isRematch),
+      });
+    }
+  }
+
+  return replies;
+}
+
 /**
  * Atualiza memória dos vilões e dos heróis após uma Boss Fight.
  */
