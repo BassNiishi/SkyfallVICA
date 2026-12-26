@@ -22,6 +22,7 @@ import type { CallInstance } from '../src/game/models/types';
 import { getTargetCallsForShift } from '../src/game/systems/CallScheduler';
 import {
   advanceCampaignTime,
+  applySecretCodeAction,
   createInitialCampaign,
   dispatchTeamToCall,
   enterIntermissionAction,
@@ -1298,5 +1299,34 @@ describe('Rádio de Campo ao Vivo, Hai "Dumbell", 4 Opções Reativas e Exclusiv
     // No segundo beat, muda de assunto (ex.: Nay & Sofia) sem repetir o diálogo anterior!
     mixCamp = advanceCampaignTime(mixCamp, 27_000, { calls: [], randomFn: () => 0.2 });
     expect(mixCamp.social.recentTopicKeys.some((k) => k.includes('radio_nay_sofia'))).toBe(true);
+  });
+
+  it('aplica códigos secretos repetíveis de teste (MOTIVES, BILLS, RELATIONS) e rejeita códigos inválidos', () => {
+    let camp = createInitialCampaign(1000, VICA_CALLS, { mode: 'os_piores' });
+
+    expect(applySecretCodeAction(camp, 'INVALIDO').ok).toBe(false);
+
+    // MOTIVES: 100% lealdade e satisfação com o Operador (repetível)
+    const m1 = applySecretCodeAction(camp, 'motives');
+    expect(m1.ok).toBe(true);
+    expect(m1.state.agents.every((a) => a.satisfaction === 100)).toBe(true);
+    expect(m1.state.social.operatorRelations[m1.state.agents[0].id].loyalty).toBe(100);
+    expect(applySecretCodeAction(m1.state, 'MOTIVES').ok).toBe(true);
+
+    // BILLS: verba suficiente para comprar todos os upgrades (repetível)
+    const b1 = applySecretCodeAction(m1.state, 'BILLS');
+    expect(b1.ok).toBe(true);
+    expect(b1.state.credits).toBeGreaterThanOrEqual(250_000);
+    const b2 = applySecretCodeAction(b1.state, 'bills');
+    expect(b2.ok).toBe(true);
+    expect(b2.state.credits).toBeGreaterThan(b1.state.credits);
+
+    // RELATIONS: 100% sinergia entre todos os pares da equipe (repetível)
+    const r1 = applySecretCodeAction(b2.state, 'RELATIONS');
+    expect(r1.ok).toBe(true);
+    const a0 = r1.state.agents[0].id;
+    const a1 = r1.state.agents[1].id;
+    expect(getPairAffinity(r1.state.pairAffinities, a0, a1)).toBe(100);
+    expect(applySecretCodeAction(r1.state, 'relations').ok).toBe(true);
   });
 });

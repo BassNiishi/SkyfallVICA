@@ -13,7 +13,7 @@ import {
   sendOperatorRadioMessage,
 } from './FieldRadioEngine';
 import { advancePairRomance, isExclusiveRomancePair } from './RomanceService';
-import { INITIAL_FACILITIES } from '../../data/facilities';
+import { INITIAL_FACILITIES, VICA_FACILITIES } from '../../data/facilities';
 import {
   ALL_VICA_HEROES,
   buildScaledBossRecruitProfile,
@@ -2591,5 +2591,134 @@ export function applyBossBattleResultAction(
       agents: nextAgents,
       reports: [report, ...state.reports].slice(0, 60),
     },
+  };
+}
+
+/**
+ * Códigos operacionais secretos de teste (acessíveis nas Configurações, sem serem revelados na UI).
+ * Todos podem ser reutilizados quantas vezes o testador quiser.
+ */
+export function applySecretCodeAction(
+  state: CampaignState,
+  rawCode: string,
+): { state: CampaignState; ok: boolean; message: string } {
+  const code = rawCode.trim().toUpperCase();
+
+  if (code === 'MOTIVES') {
+    const nextAgents = state.agents.map((ag) => ({
+      ...ag,
+      satisfaction: 100,
+      refusedCallIds: [],
+    }));
+    const nextOpRelations = { ...state.social.operatorRelations };
+    const nextEmotions = { ...state.social.emotions };
+    for (const ag of nextAgents) {
+      nextOpRelations[ag.id] = {
+        leadershipTrust: 100,
+        professionalRespect: 100,
+        loyalty: 100,
+        gratitude: 100,
+        frustration: 0,
+        closeness: 100,
+      };
+      const curEmo = nextEmotions[ag.id];
+      if (curEmo) {
+        nextEmotions[ag.id] = {
+          ...curEmo,
+          mood: 'Inspirado',
+          frustration: 0,
+          stress: 0,
+          motivation: 100,
+          professionalSatisfaction: 100,
+          recognition: 100,
+        };
+      }
+    }
+
+    return {
+      ok: true,
+      message: '✓ Código operacional aplicado: toda a equipe está 100% leal e satisfeita com o Operador.',
+      state: {
+        ...state,
+        agents: nextAgents,
+        social: {
+          ...state.social,
+          operatorRelations: nextOpRelations,
+          emotions: nextEmotions,
+        },
+      },
+    };
+  }
+
+  if (code === 'BILLS') {
+    // Calcula o custo total de TODOS os upgrades de TODAS as instalações (Nv.1 a Nv.5) + folga generosa
+    let totalUpgradeCost = 0;
+    for (const fac of VICA_FACILITIES) {
+      const currentLvl = state.facilities[fac.id] ?? 0;
+      for (const spec of fac.levels) {
+        if (spec.level > currentLvl) {
+          totalUpgradeCost += spec.cost;
+        }
+      }
+    }
+    const grantAmount = Math.max(250_000, totalUpgradeCost + 50_000);
+
+    return {
+      ok: true,
+      message: `✓ Código operacional aplicado: +$${grantAmount.toLocaleString('pt-BR')} adicionados à Verba VICA.`,
+      state: {
+        ...state,
+        credits: state.credits + grantAmount,
+      },
+    };
+  }
+
+  if (code === 'RELATIONS') {
+    let nextPairs = { ...state.pairAffinities };
+    const nextHeroPairs = { ...state.social.heroPairs };
+
+    for (let i = 0; i < state.agents.length; i++) {
+      for (let j = i + 1; j < state.agents.length; j++) {
+        const a = state.agents[i];
+        const b = state.agents[j];
+        const key = a.id < b.id ? `${a.id}::${b.id}` : `${b.id}::${a.id}`;
+        nextPairs = setPairAffinity(nextPairs, a.id, b.id, GAME_CONFIG.affinity.maxPoints);
+        const existing = nextHeroPairs[key];
+        nextHeroPairs[key] = {
+          friendship: 100,
+          trust: 100,
+          respect: 100,
+          rivalry: 0,
+          resentment: 0,
+          admiration: 100,
+          attraction: existing?.attraction ?? 0,
+          romanceStage: existing?.romanceStage,
+          romanceExclusive: existing?.romanceExclusive,
+          romanceStartedShift: existing?.romanceStartedShift,
+        };
+      }
+    }
+
+    const nextAgents = syncAgentAffinitiesFromPairs(state.agents, nextPairs);
+
+    return {
+      ok: true,
+      message: '✓ Código operacional aplicado: todos os pares da equipe atingiram 100% de sinergia!',
+      state: {
+        ...state,
+        pairAffinities: nextPairs,
+        agents: nextAgents,
+        social: {
+          ...state.social,
+          heroPairs: nextHeroPairs,
+        },
+      },
+    };
+  }
+
+  return {
+    state,
+    ok: false,
+    message: 'Código operacional não reconhecido.',
   };
 }

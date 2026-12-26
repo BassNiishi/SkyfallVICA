@@ -77,6 +77,7 @@ export function App() {
     dismissBriefing,
     markReportsRead,
     toggleRngAssistance,
+    applySecretCode,
     startNextShift,
     completeBossBattle,
     dismissBossUnlockBanner,
@@ -717,6 +718,7 @@ export function App() {
           onExportSave={exportSave}
           onImportSave={importSave}
           onToggleRngAssistance={toggleRngAssistance}
+          onApplySecretCode={applySecretCode}
           onClose={() => setShowSettingsModal(false)}
         />
       )}

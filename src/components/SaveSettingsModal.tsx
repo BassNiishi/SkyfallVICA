@@ -18,6 +18,7 @@ interface SaveSettingsModalProps {
   onExportSave: () => string;
   onImportSave: (json: string) => Promise<{ ok: boolean; error?: string }>;
   onToggleRngAssistance: () => void;
+  onApplySecretCode: (code: string) => { ok: boolean; message: string };
   onClose: () => void;
 }
 
@@ -36,9 +37,11 @@ export function SaveSettingsModal({
   onExportSave,
   onImportSave,
   onToggleRngAssistance,
+  onApplySecretCode,
   onClose,
 }: SaveSettingsModalProps) {
   const [importText, setImportText] = useState('');
+  const [secretCodeInput, setSecretCodeInput] = useState('');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [confirmDeleteSlot, setConfirmDeleteSlot] = useState<SaveSlotId | null>(null);
 
@@ -249,6 +252,48 @@ export function SaveSettingsModal({
               {settings.reducedMotion ? 'Ativada' : 'Desativada'}
             </button>
           </div>
+
+          <div className="divider" />
+
+          {/* Terminal discreto de códigos operacionais (sem revelar os códigos!) */}
+          <form
+            style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!inGame || !secretCodeInput.trim()) return;
+              const res = onApplySecretCode(secretCodeInput);
+              setStatusMsg(res.message);
+              if (res.ok) setSecretCodeInput('');
+            }}
+          >
+            <div>
+              <strong>Terminal Operacional VICA</strong>
+              <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+                {inGame
+                  ? 'Insira um código de autorização de teste, se possuir.'
+                  : 'Inicie ou carregue uma campanha para utilizar códigos de autorização.'}
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              <input
+                type="text"
+                className="radio-text-input"
+                value={secretCodeInput}
+                disabled={!inGame}
+                onChange={(e) => setSecretCodeInput(e.target.value)}
+                placeholder="Digite o código..."
+                autoComplete="off"
+                aria-label="Código operacional VICA"
+              />
+              <button
+                type="submit"
+                className="btn btn-sm btn-primary"
+                disabled={!inGame || !secretCodeInput.trim()}
+              >
+                Aplicar
+              </button>
+            </div>
+          </form>
         </div>
 
         {/* Exportar / Importar */}

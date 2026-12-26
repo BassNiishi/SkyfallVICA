@@ -6,6 +6,7 @@ import type { BossBattleResult } from '../game/systems/BossBattleEngine';
 import {
   advanceCampaignTime,
   applyBossBattleResultAction,
+  applySecretCodeAction,
   createInitialCampaign,
   dispatchTeamToCall,
   enterIntermissionAction,
@@ -490,6 +491,20 @@ export function useCampaign(isInGame: boolean) {
     );
   }, [commitState]);
 
+  const applySecretCode = useCallback(
+    (rawCode: string): { ok: boolean; message: string } => {
+      const res = applySecretCodeAction(stateRef.current, rawCode);
+      if (!res.ok) {
+        return { ok: false, message: res.message };
+      }
+      setState(res.state);
+      void persistNow(res.state);
+      showFeedback(res.message);
+      return { ok: true, message: res.message };
+    },
+    [persistNow, showFeedback],
+  );
+
   const startNextShift = useCallback(
     (selectedHeroIds?: string[]) => {
       commitState(
@@ -589,6 +604,7 @@ export function useCampaign(isInGame: boolean) {
     dismissBriefing,
     markReportsRead,
     toggleRngAssistance,
+    applySecretCode,
     startNextShift,
     completeBossBattle,
     dismissBossUnlockBanner,
