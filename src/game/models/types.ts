@@ -268,6 +268,196 @@ export interface BossBattleHistoryEntry {
 // =========================================================================
 export type RomanceStage = 'none' | 'spark' | 'dating';
 
+/** Estágios graduais de evolução afetiva/romântica (não obrigatórios nem lineares) */
+export type RomanceLifecyclePhase =
+  | 'unknown'
+  | 'curious'
+  | 'approaching'
+  | 'close_bond'
+  | 'romantic_interest'
+  | 'flirting'
+  | 'date_invited'
+  | 'dating_casual'
+  | 'committed'
+  | 'strained';
+
+/** Classificação dinâmica de rivalidade */
+export type RivalryKind = 'none' | 'healthy' | 'competitive' | 'hostile';
+
+/** 12 Intenções Comunicativas decididas ANTES de gerar qualquer fala */
+export type CommunicativeIntent =
+  | 'provoke'
+  | 'joke'
+  | 'console'
+  | 'show_interest'
+  | 'deflect'
+  | 'disagree'
+  | 'seek_attention'
+  | 'share_experience'
+  | 'show_insecurity'
+  | 'everyday_smalltalk'
+  | 'idle_remark'
+  | 'silent_observe';
+
+export type VerbosityStyle = 'laconic' | 'concise' | 'expressive' | 'rambling';
+export type HumorStyle =
+  | 'none'
+  | 'dry_sarcasm'
+  | 'playful'
+  | 'self_deprecating'
+  | 'meta_4th_wall'
+  | 'chaotic'
+  | 'inappropriate';
+export type AffectionStyle =
+  | 'direct_warm'
+  | 'teasing'
+  | 'protective_quiet'
+  | 'awkward_shy'
+  | 'tsundere_denial'
+  | 'action_over_words';
+export type IrritationStyle =
+  | 'cold_cut'
+  | 'explosive'
+  | 'passive_silence'
+  | 'sarcastic_jab'
+  | 'defensive_rant'
+  | 'avoid_change_subject';
+export type DisagreementStyle =
+  | 'blunt_logic'
+  | 'defiant'
+  | 'diplomatic_reframe'
+  | 'dismissive_joke'
+  | 'silent_withdrawal';
+
+/** DNA Comunicativo executável de cada personagem (lido diretamente pelo motor de diálogos) */
+export interface HeroCommunicationDNA {
+  verbosity: VerbosityStyle;
+  humorStyle: HumorStyle;
+  affectionStyle: AffectionStyle;
+  irritationStyle: IrritationStyle;
+  disagreementStyle: DisagreementStyle;
+  /** 0..100: disposição para iniciar conversas espontâneas vs ficar observando */
+  initiationDrive: number;
+  /** 0..100: receio de rejeição ao tomar iniciativa romântica */
+  rejectionFear: number;
+  /** Interesses e hábitos cotidianos reais (evita que toda conversa seja sobre missões!) */
+  everydayInterests: readonly string[];
+  /** Aberturas/expressões típicas do vocabulário do herói */
+  speechOpeners: readonly string[];
+  /** Apelidos carinhosos/íntimos que o herói só usa em alta intimidade ou romance */
+  petNames: readonly string[];
+}
+
+/** Relação DIRECIONAL (A → B ≠ B → A) com 10 dimensões independentes (0..100) */
+export interface DirectedHeroRelation {
+  friendship: number; // 0..100
+  trust: number; // 0..100
+  respect: number; // 0..100
+  synergy: number; // 0..100
+  intimacy: number; // 0..100
+  admiration: number; // 0..100
+  attraction: number; // 0..100
+  rivalry: number; // 0..100
+  resentment: number; // 0..100
+  jealousy: number; // 0..100
+  romancePhase?: RomanceLifecyclePhase;
+  rivalryKind?: RivalryKind;
+  lastInteractedShift?: number;
+  rejectedOnceShift?: number;
+}
+
+/** Subtexto emocional derivado das memórias (influencia tom/intenção SEM recitar o log) */
+export interface BehavioralSubtext {
+  undercurrent:
+    | 'resentful_quiet'
+    | 'wounded_pride'
+    | 'protective_guilt'
+    | 'unspoken_jealousy'
+    | 'lingering_grief'
+    | 'quiet_gratitude'
+    | 'restless_boredom'
+    | 'guarded_distrust'
+    | 'relaxed_ease';
+  intensity: number; // 0..100
+  avoidedHeroIds: string[];
+  implicitNote?: string;
+}
+
+/** Registro individual anti-repetição por herói */
+export interface HeroUtteranceRecord {
+  intent: CommunicativeIntent;
+  structureFamily: string;
+  topicDomain: string;
+  lexicalKey: string;
+  shiftNumber: number;
+}
+
+export type ConversationClimate =
+  | 'relaxed'
+  | 'playful'
+  | 'warm'
+  | 'awkward'
+  | 'tense'
+  | 'guarded'
+  | 'chaotic';
+
+export type ConversationTopicDomain =
+  | 'everyday'
+  | 'teasing'
+  | 'personal'
+  | 'relationship'
+  | 'base_life'
+  | 'rivalry'
+  | 'mission_echo';
+
+export interface ConversationTurn {
+  speakerId: string;
+  speakerName: string;
+  accentColor: string;
+  intent: CommunicativeIntent;
+  text: string;
+  addressedToId?: string;
+  expectsReply: boolean;
+  isSilence?: boolean;
+}
+
+/** Estado persistente durante cada cena social ou sequência no rádio */
+export interface ConversationState {
+  id: string;
+  participants: string[];
+  currentTopic: string;
+  topicDomain: ConversationTopicDomain;
+  emotionalClimate: ConversationClimate;
+  turns: ConversationTurn[];
+  participantIntents: Record<string, CommunicativeIntent>;
+  engagement: Record<string, 'engaged' | 'observing' | 'disinterested' | 'avoiding'>;
+  sharedReferences: string[];
+  pendingTopics: string[];
+  topicShifts: number;
+  lastUpdatedClockMs?: number;
+}
+
+export type VolunteerMotivation =
+  | 'wants_to_accompany'
+  | 'wants_to_protect'
+  | 'high_synergy_partner'
+  | 'rival_challenge'
+  | 'prove_worth'
+  | 'romantic_partner';
+
+export interface AutonomousVolunteerProposal {
+  missionId: string;
+  heroId: string;
+  targetHeroId: string;
+  selectionType: 'autonomous_volunteer';
+  volunteerReason: VolunteerMotivation;
+  locked: boolean;
+  initiatedBy: string;
+  quote: string;
+  canAutoCommit: boolean;
+  blockedReason?: string;
+}
+
 export type RelationshipPresetKind =
   | 'neutral'
   | 'rivalry'
@@ -381,11 +571,33 @@ export interface SocialScene {
   chosenOptionId?: string;
   resolutionLines?: SocialSceneLine[];
   outcomeSummary?: string;
+  /** Estado persistente da conversa (assunto, clima, intenções, engajamento, mudanças de assunto) */
+  conversationState?: ConversationState;
+  /** Categoria narrativa da cena (permite cenas autônomas sem exigir alteração de afinidade) */
+  sceneCategory?:
+    | 'everyday'
+    | 'friendship'
+    | 'romance_initiative'
+    | 'date'
+    | 'rivalry'
+    | 'conflict'
+    | 'story'
+    | 'benched';
+  /** Se verdadeiro, observar a cena não precisa gerar alteração artificial de afinidade */
+  noRelationshipImpact?: boolean;
+  /** Metadados opcionais para iniciativas românticas/encontros autônomos */
+  romanticMeta?: {
+    initiatorId: string;
+    recipientId: string;
+    kind: 'confession' | 'date_invite' | 'date_event' | 'relationship_tension';
+  };
 }
 
 export interface SocialIntelligenceState {
   /** Relacionamento multidimensional por chave "heroA::heroB" */
   heroPairs: Record<string, HeroPairRelation>;
+  /** Relações DIRECIONAIS (A -> B ≠ B -> A) com 10 dimensões independentes (chave "fromId->toId") */
+  directedRelations?: Record<string, DirectedHeroRelation>;
   /** Relação de cada herói com o Operador (chave heroId) */
   operatorRelations: Record<string, OperatorRelation>;
   /** Percepção coletiva da equipe por herói */
@@ -400,6 +612,10 @@ export interface SocialIntelligenceState {
   breakScenes: SocialScene[];
   /** IDs de tópicos recentes para evitar repetição artificial */
   recentTopicKeys: string[];
+  /** Histórico anti-repetição de falas/intenções/estruturas por herói */
+  utteranceHistoryByHero?: Record<string, HeroUtteranceRecord[]>;
+  /** Estado persistente da conversa ativa no Rádio de Campo durante o turno */
+  activeRadioConversation?: ConversationState | null;
   /** Código secreto NOBOUNDS: remove todos os limitadores de relacionamento romântico */
   noRomanceBounds?: boolean;
   /** Código secreto CUPID: libera o botão Seletor & Testador de Relacionamentos na UI */
@@ -607,6 +823,13 @@ export interface CampaignBossSlot {
 export interface SlotAssignment {
   agentId: string;
   slot: number;
+  /** 'manual' (padrão) ou 'autonomous_volunteer' (voluntário espontâneo comprometido) */
+  selectionType?: 'manual' | 'autonomous_volunteer';
+  volunteerReason?: VolunteerMotivation;
+  /** Voluntário aceito fica comprometido e bloqueado para remoção pelo Operador */
+  locked?: boolean;
+  initiatedBy?: string;
+  volunteerQuote?: string;
 }
 
 export interface ActiveModifierSummary {

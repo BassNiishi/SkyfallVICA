@@ -67,6 +67,7 @@ export function App() {
     talkToHero,
     sendRadioMessage,
     resolveSocialScene,
+    advanceSocialScene,
     trainHeroStatLab,
     spendStatPoint,
     healAgent,
@@ -170,12 +171,14 @@ export function App() {
 
   const handleToggleAgentSelection = (agentId: string) => {
     if (!selectedCall || selectedCall.status !== 'open') return;
-    const exists = assignments.some((a) => a.agentId === agentId);
-    if (exists) {
+    const existing = assignments.find((a) => a.agentId === agentId);
+    if (existing) {
+      // Voluntário comprometido (locked: true) não pode ser removido pelo Operador!
+      if (existing.locked) return;
       const next = assignments
         .filter((a) => a.agentId !== agentId)
         .sort((a, b) => a.slot - b.slot)
-        .map((item, idx) => ({ agentId: item.agentId, slot: idx }));
+        .map((item, idx) => ({ ...item, slot: idx }));
       setAssignments(next);
       return;
     }
@@ -391,6 +394,7 @@ export function App() {
               onHealAgent={healAgent}
               onTalkToHero={talkToHero}
               onResolveSocialScene={resolveSocialScene}
+              onAdvanceSocialScene={advanceSocialScene}
               onUpgradeFacility={upgradeFacility}
               onRecruitHero={recruitHero}
               onRecruitRandomHero={recruitRandomHero}
@@ -583,6 +587,7 @@ export function App() {
                         dispatches={state.dispatches}
                         facilities={state.facilities}
                         pairAffinities={state.pairAffinities}
+                        social={state.social}
                         deployedHeroIdsThisShift={state.deployedHeroIdsThisShift}
                         activeShiftHeroIds={state.activeShiftHeroIds}
                         assignments={assignments}

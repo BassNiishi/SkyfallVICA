@@ -24,6 +24,20 @@ import {
   isExclusiveRomancePair,
 } from './RomanceService';
 import { buildPairConversation } from './PairDialogueBuilder';
+import {
+  buildInitialDirectedRelations,
+  classifyRivalryKind,
+  getDirectedKey,
+  getDirectedRelation,
+  updateDirectedRelation,
+} from './social/DirectedRelationService';
+import {
+  advanceConversationOneTurn,
+  createOrganicConversation,
+} from './social/ConversationDirector';
+import { planSocialInitiative } from './social/IntentPlanner';
+import { evaluateAutonomousRomanticScene } from './social/RomanticAutonomyEngine';
+import { applySignatureVoice } from './social/UtteranceRealizer';
 
 export function getVillainRelationKey(heroId: string, bossId: string): string {
   return `${heroId}::${bossId}`;
@@ -132,8 +146,11 @@ export function createInitialSocialState(
     }
   }
 
+  const directedRelations = buildInitialDirectedRelations(agents, heroPairs, pairAffinities);
+
   return {
     heroPairs,
+    directedRelations,
     operatorRelations,
     teamPerceptions,
     villainRelations: {},
@@ -141,6 +158,8 @@ export function createInitialSocialState(
     memories: [],
     breakScenes: [],
     recentTopicKeys: [],
+    utteranceHistoryByHero: {},
+    activeRadioConversation: null,
   };
 }
 
@@ -187,9 +206,25 @@ export function ensureAgentInSocialState(
     }
   }
 
+  const directedRelations = {
+    ...(social.directedRelations ?? {}),
+  };
+  for (const mate of roster) {
+    if (mate.id === agent.id) continue;
+    const kAB = getDirectedKey(agent.id, mate.id);
+    const kBA = getDirectedKey(mate.id, agent.id);
+    if (!directedRelations[kAB]) {
+      directedRelations[kAB] = getDirectedRelation(social, agent.id, mate.id, 12);
+    }
+    if (!directedRelations[kBA]) {
+      directedRelations[kBA] = getDirectedRelation(social, mate.id, agent.id, 12);
+    }
+  }
+
   return {
     ...social,
     heroPairs,
+    directedRelations,
     operatorRelations,
     teamPerceptions,
     emotions,
@@ -425,7 +460,7 @@ export function processMissionOutcomeSocial(
     });
   }
 
-  return {
+  let nextDirectedState: SocialIntelligenceState = {
     ...social,
     heroPairs,
     operatorRelations,
@@ -433,6 +468,94 @@ export function processMissionOutcomeSocial(
     emotions,
     memories,
   };
+
+  // Atualizar relações direcionais (A → B e B → A de forma individualizada conforme personalidade e resultado!)
+  for (let i = 0; i < participatingIds.length; i++) {
+    for (let j = 0; j < participatingIds.length; j++) {
+      if (i === j) continue;
+      const fromId = participatingIds[i];
+      const toId = participatingIds[j];
+      const fromHero = agentMap.get(fromId);
+      const toHero = agentMap.get(toId);
+      if (!fromHero || !toHero) continue;
+
+      const profFrom = getHeroSocialProfile(fromId);
+      const curDir = getDirectedRelation(nextDirectedState, fromId, toId);
+      const rivKind = classifyRivalryKind(curDir);
+      const toWasIntruder = intruderSet.has(toId);
+      const fromWasInjured = injuredSet.has(fromId);
+
+      if (toWasIntruder) {
+        nextDirectedState = updateDirectedRelation(
+          nextDirectedState,
+          fromId,
+          toId,
+          { trust: -12, resentment: 16, rivalry: 8, synergy: -6 },
+          { shiftNumber, agents },
+        );
+      } else if (outcome === 'resolved') {
+        // Rivalidade hostil não vira amizade/sinergia automaticamente por uma missão só
+        if (rivKind === 'hostile') {
+          nextDirectedState = updateDirectedRelation(
+            nextDirectedState,
+            fromId,
+            toId,
+            { respect: 4, resentment: -3 },
+            { shiftNumber, agents },
+          );
+        } else {
+          const noBounds = Boolean(social.noRomanceBounds);
+          const elig = evaluateRomanceEligibility(fromHero, toHero, noBounds);
+          const attrDelta = elig.eligible
+            ? elig.exclusive
+              ? 8
+              : curDir.friendship >= 40 || curDir.admiration >= 45
+                ? 6
+                : 3
+            : 0;
+          const rivalryShift =
+            rivKind === 'healthy' || rivKind === 'competitive'
+              ? profFrom.ambition >= 70
+                ? 3
+                : -2
+              : 0;
+          nextDirectedState = updateDirectedRelation(
+            nextDirectedState,
+            fromId,
+            toId,
+            {
+              friendship: profFrom.conflictStyle === 'diplomatic' ? 5 : 3,
+              trust: 5,
+              respect: 4,
+              synergy: 6,
+              intimacy: curDir.friendship >= 45 ? 4 : 2,
+              attraction: attrDelta,
+              rivalry: rivalryShift,
+              resentment: -3,
+            },
+            { shiftNumber, agents },
+          );
+        }
+      } else {
+        // Fracasso interpretado individualmente: confrontadores culpam colega, diplomáticos sentem empatia
+        const blameResent =
+          profFrom.conflictStyle === 'confrontational' || fromWasInjured ? 9 : 3;
+        nextDirectedState = updateDirectedRelation(
+          nextDirectedState,
+          fromId,
+          toId,
+          {
+            trust: -4,
+            resentment: blameResent,
+            rivalry: profFrom.ambition >= 70 ? 5 : 2,
+          },
+          { shiftNumber, agents },
+        );
+      }
+    }
+  }
+
+  return nextDirectedState;
 }
 
 /**
@@ -1037,10 +1160,128 @@ export function generateBreakSocialScenes(
     });
   }
 
-  // 4. Cenário C: Aproximação espontânea / Conversa cotidiana (garante vida social orgânica!)
+  // 3b. Iniciativa romântica autônoma, Encontro de casal ou Tensão amorosa real (Seção 5)
+  let workingSocial: SocialIntelligenceState = social;
   if (scenes.length < 2 && agents.length >= 2) {
+    const romScene = evaluateAutonomousRomanticScene(
+      workingSocial,
+      agents,
+      shiftNumber,
+      usedInScenes,
+      randomFn,
+    );
+    if (romScene) {
+      workingSocial = romScene.social;
+      for (const pid of romScene.scene.participantIds) {
+        usedInScenes.add(pid);
+      }
+      const pKey = getPairAffinityKey(romScene.initiator.id, romScene.recipient.id);
+      nextTopics.push(
+        romScene.kind === 'date_event'
+          ? `rom_date_${pKey}`
+          : romScene.kind === 'relationship_tension'
+            ? `rom_tension_${pKey}`
+            : `rom_init_${romScene.initiator.id}_${romScene.recipient.id}`,
+      );
+      scenes.push(romScene.scene);
+    }
+  }
+
+  // 4. Cenário C: Aproximação espontânea / Conversa cotidiana com Estado Persistente (`ConversationState`)
+  if (scenes.length < 2 && agents.length >= 2) {
+    const organicPlan = planSocialInitiative(
+      workingSocial,
+      agents,
+      shiftNumber,
+      usedInScenes,
+      randomFn,
+    );
     const candidates = agents.filter((a) => !usedInScenes.has(a.id));
-    if (candidates.length >= 2) {
+    const useOrganicConversation =
+      organicPlan !== null &&
+      (organicPlan.motive === 'everyday_chat' ||
+        organicPlan.motive === 'curiosity_low_aff' ||
+        organicPlan.motive === 'rival_banter' ||
+        organicPlan.motive === 'hostile_friction' ||
+        organicPlan.motive === 'comfort_isolated' ||
+        organicPlan.motive === 'synergy_checkin' ||
+        organicPlan.motive === 'reunion_gap' ||
+        (organicPlan.motive === 'seek_close_friend' && randomFn() < 0.7)) &&
+      // Mantém coerência especial quando ambos os escolhidos ficaram no banco!
+      (didGoOnShift(organicPlan.initiator) || didGoOnShift(organicPlan.target));
+
+    if (useOrganicConversation && organicPlan) {
+      const built = createOrganicConversation(
+        workingSocial,
+        agents,
+        organicPlan,
+        shiftNumber,
+        randomFn,
+      );
+      workingSocial = built.social;
+      const conv = built.conversation;
+      const pKey = getPairAffinityKey(organicPlan.initiator.id, organicPlan.target.id);
+      nextTopics.push(`init_pair_${pKey}`);
+      for (const pid of conv.participants) usedInScenes.add(pid);
+
+      const categoryMap = {
+        everyday: 'everyday' as const,
+        teasing: 'friendship' as const,
+        personal: 'friendship' as const,
+        relationship: 'romance_initiative' as const,
+        base_life: 'everyday' as const,
+        rivalry: 'rivalry' as const,
+        mission_echo: 'everyday' as const,
+      };
+
+      const isCasualEveryday =
+        organicPlan.motive === 'everyday_chat' ||
+        organicPlan.motive === 'curiosity_low_aff' ||
+        organicPlan.motive === 'reunion_gap';
+
+      scenes.push({
+        id: `scene_org_${conv.id}`,
+        shiftNumber,
+        kind:
+          organicPlan.motive === 'hostile_friction' ? 'observed_conflict' : 'observed_bonding',
+        sceneCategory: categoryMap[conv.topicDomain],
+        title:
+          organicPlan.motive === 'rival_banter'
+            ? `⚡ Provocação na Base: ${organicPlan.initiator.codename} & ${organicPlan.target.codename}`
+            : organicPlan.motive === 'hostile_friction'
+              ? `💢 Clima Tenso: ${organicPlan.initiator.codename} vs ${organicPlan.target.codename}`
+              : `☕ Vida na Base: ${organicPlan.initiator.codename} & ${organicPlan.target.codename}`,
+        contextTag: `Assunto: ${conv.currentTopic} • Clima: ${conv.emotionalClimate}`,
+        participantIds: conv.participants,
+        lines: conv.turns.map((t) => ({
+          speakerId: t.speakerId,
+          speakerName: t.speakerName,
+          accentColor: t.accentColor,
+          text: t.text,
+          isInternalThought: t.isSilence,
+        })),
+        conversationState: conv,
+        noRelationshipImpact: isCasualEveryday,
+        options: [
+          {
+            id: 'opt_org_observe',
+            label: 'Apenas observar de longe — deixar eles viverem a rotina sem interferir.',
+            intent: 'ignore',
+          },
+          {
+            id: 'opt_org_join_warm',
+            label: '"É bom ver vocês respirando um pouco fora das sirenes."',
+            intent: 'praise',
+          },
+          {
+            id: 'opt_org_firm',
+            label: '"Foco no próximo turno — não percam o ritmo na base."',
+            intent: 'firm',
+          },
+        ],
+        resolved: false,
+      });
+    } else if (candidates.length >= 2) {
       // Prioriza casais ativos (dating/spark) ou duplas de alta afinidade que ainda não conversaram recentemente!
       const noBounds = Boolean(social.noRomanceBounds);
       const validPairs: Array<{ a: AgentState; b: AgentState; weight: number }> = [];
@@ -1497,9 +1738,60 @@ export function generateBreakSocialScenes(
   }
 
   return {
-    ...social,
+    ...workingSocial,
     breakScenes: scenes.slice(0, 3),
     recentTopicKeys: nextTopics.slice(-14),
+  };
+}
+
+/**
+ * Permite que o jogador continue observando uma conversa ativa no Break Social
+ * (os personagens evoluem o assunto, mudam de tema ou ficam em silêncio de forma autônoma!).
+ */
+export function advanceBreakSceneConversation(
+  social: SocialIntelligenceState,
+  agents: readonly AgentState[],
+  sceneId: string,
+  randomFn: RandomFn = Math.random,
+): { social: SocialIntelligenceState; ok: boolean } {
+  const idx = social.breakScenes.findIndex((s) => s.id === sceneId);
+  if (idx === -1) return { social, ok: false };
+  const scene = social.breakScenes[idx];
+  if (!scene.conversationState || scene.resolved || scene.conversationState.turns.length >= 6) {
+    return { social, ok: false };
+  }
+
+  const stepped = advanceConversationOneTurn(
+    social,
+    agents,
+    scene.conversationState,
+    scene.shiftNumber,
+    randomFn,
+  );
+  if (!stepped) return { social, ok: false };
+
+  const updatedScene: SocialScene = {
+    ...scene,
+    conversationState: stepped.conversation,
+    contextTag: `Assunto: ${stepped.conversation.currentTopic} • Clima: ${stepped.conversation.emotionalClimate}`,
+    lines: [
+      ...scene.lines,
+      {
+        speakerId: stepped.turn.speakerId,
+        speakerName: stepped.turn.speakerName,
+        accentColor: stepped.turn.accentColor,
+        text: stepped.turn.text,
+        isInternalThought: stepped.turn.isSilence,
+      },
+    ],
+  };
+
+  return {
+    ok: true,
+    social: {
+      ...stepped.social,
+      breakScenes: stepped.social.breakScenes.map((s, i) => (i === idx ? updatedScene : s)),
+    },
   };
 }
 
@@ -1555,24 +1847,38 @@ export function resolveSocialSceneChoice(
 
     if (option.intent === 'praise') {
       if (profile.praiseStyle === 'tsundere') {
-        satDelta = 9;
-        opRel.closeness = clamp(opRel.closeness + 6, 0, 100);
-        reply =
+        satDelta = 7;
+        opRel.closeness = clamp(opRel.closeness + 5, 0, 100);
+        reply = applySignatureVoice(
+          hero,
           hero.id === 'agent_cornelio'
-            ? '"H-hmph! Não ache que elogios baratos funcionam comigo... mas vou lembrar disso!"'
-            : '"Tsc... não precisa fazer discurso bonito. Só continua mandando missão decente."';
+            ? '"H-hmph! Não ache que elogios baratos funcionam comigo... mas continue falando assim!"'
+            : '"Tsc... não precisa fazer discurso bonito. Só continua fazendo sua parte."',
+          'Ele tentou disfarçar, mas gostou muito!',
+        );
       } else if (profile.praiseStyle === 'skeptical') {
-        satDelta = 3;
+        satDelta = 2;
         opRel.professionalRespect = clamp(opRel.professionalRespect + 4, 0, 100);
-        reply = '"Palavras são fáceis, operador. Resultados no próximo turno valem mais."';
+        reply = applySignatureVoice(
+          hero,
+          profile.dna.verbosity === 'laconic'
+            ? '"Anotado. Resultados valem mais que palavras."'
+            : '"Palavras são fáceis, operador. Veremos como isso se sustenta no próximo turno."',
+          'Ele manteve a postura séria, mas anotou o elogio.',
+        );
       } else {
-        satDelta = 8;
-        opRel.gratitude = clamp(opRel.gratitude + 8, 0, 100);
-        emo.recognition = clamp(emo.recognition + 10, 0, 100);
-        reply =
-          hero.id === 'agent_ervas'
-            ? '"Ernesto Raimundo Venceslau Armando da Silva." — 🦜 Papagaia: "Ele ficou todo orgulhoso!"'
-            : '"Obrigado por enxergar nosso esforço, operador. Isso faz diferença."';
+        satDelta = 6;
+        opRel.gratitude = clamp(opRel.gratitude + 6, 0, 100);
+        emo.recognition = clamp(emo.recognition + 8, 0, 100);
+        reply = applySignatureVoice(
+          hero,
+          profile.dna.verbosity === 'laconic'
+            ? `"...Agradeço, operador."`
+            : profile.dna.humorStyle === 'meta_4th_wall'
+              ? `"Aê! Elogio aprovado pela produção — minha moral agradece!"`
+              : `"Valeu por enxergar a gente além dos relatórios, operador. Isso ajuda de verdade."`,
+          'Ele ficou todo orgulhoso!',
+        );
       }
     } else if (option.intent === 'take_responsibility') {
       if (profile.conflictStyle === 'confrontational') {
@@ -1627,12 +1933,12 @@ export function resolveSocialSceneChoice(
         reply = '"Entendido, operador. Vou focar no trabalho."';
       }
     } else {
-      // ignore / observe
-      satDelta = scene.kind === 'observed_bonding' ? 4 : -1;
+      // ignore / observe — autonomia: nem toda observação precisa alterar afinidade ou moral!
+      satDelta = scene.noRelationshipImpact ? 0 : scene.kind === 'observed_bonding' ? 2 : -1;
       reply =
         scene.kind === 'observed_bonding'
-          ? '"(A conversa fluiu naturalmente sem pressão da chefia.)"'
-          : '"(A tensão diminuiu um pouco sozinha, mas a lembrança ainda ficou no ar.)"';
+          ? '"(Eles seguiram conversando naturalmente sem pressão da central.)"'
+          : '"(O clima esfriou um pouco sozinho, mas o subtexto ainda ficou no ar.)"';
     }
 
     satDeltas[hero.id] = satDelta;
@@ -1667,8 +1973,10 @@ export function resolveSocialSceneChoice(
       rel.rivalry = clamp(rel.rivalry + 6, 0, 100);
       pairDelta = -2;
     } else if (option.intent === 'ignore' && scene.kind === 'observed_bonding') {
-      rel.friendship = clamp(rel.friendship + 5, 0, 100);
-      pairDelta = 5;
+      if (!scene.noRelationshipImpact) {
+        rel.friendship = clamp(rel.friendship + 3, 0, 100);
+        pairDelta = 3;
+      }
     }
 
     heroPairs[key] = rel;

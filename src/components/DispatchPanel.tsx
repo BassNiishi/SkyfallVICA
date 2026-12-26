@@ -16,7 +16,12 @@ import {
   type DispatchRecord,
   type FacilityLevels,
   type SlotAssignment,
+  type SocialIntelligenceState,
 } from '../game/models/types';
+import {
+  commitAutonomousVolunteerToAssignments,
+  evaluateMissionVolunteers,
+} from '../game/systems/social/AutonomousVolunteerService';
 import { HeroAvatarPlaceholder } from './HeroAvatarPlaceholder';
 import { RadarChart } from './RadarChart';
 
@@ -26,6 +31,7 @@ interface DispatchPanelProps {
   dispatches: DispatchRecord[];
   facilities: FacilityLevels;
   pairAffinities: Record<string, number>;
+  social?: SocialIntelligenceState;
   deployedHeroIdsThisShift: readonly string[];
   activeShiftHeroIds?: readonly string[];
   assignments: SlotAssignment[];
@@ -43,6 +49,7 @@ export function DispatchPanel({
   dispatches,
   facilities,
   pairAffinities,
+  social,
   deployedHeroIdsThisShift,
   activeShiftHeroIds,
   assignments,
@@ -103,6 +110,18 @@ export function DispatchPanel({
     ? shiftAgents.filter((a) => a.volunteeredCallId === call.id)
     : [];
 
+  // Voluntários autônomos motivados por relacionamentos (casal, proteção, sinergia ou rivalidade!)
+  const autonomousProposals = isOpen
+    ? evaluateMissionVolunteers(
+        call,
+        assignments,
+        shiftAgents,
+        social,
+        deployedHeroIdsThisShift,
+        facilities,
+      )
+    : [];
+
   const handleMoveSlot = (slotIdx: number, delta: -1 | 1) => {
     const targetSlot = slotIdx + delta;
     if (targetSlot < 0 || targetSlot >= call.maxSlots) return;
@@ -117,18 +136,34 @@ export function DispatchPanel({
   };
 
   const handleRemoveAgent = (agentId: string) => {
+    const existing = assignments.find((a) => a.agentId === agentId);
+    if (existing?.locked) return;
     const filtered = assignments
       .filter((a) => a.agentId !== agentId)
       .sort((a, b) => a.slot - b.slot)
-      .map((item, idx) => ({ agentId: item.agentId, slot: idx }));
+      .map((item, idx) => ({ ...item, slot: idx }));
     onChangeAssignments(filtered);
   };
 
   const handleAssignHeroToSlot = (slotIdx: number, agentId: string) => {
+    const existingInSlot = assignments.find((a) => a.slot === slotIdx);
+    if (existingInSlot?.locked) return;
+    const existingAgent = assignments.find((a) => a.agentId === agentId);
+    if (existingAgent?.locked) return;
     const withoutAgent = assignments.filter((a) => a.agentId !== agentId && a.slot !== slotIdx);
-    const next = [...withoutAgent, { agentId, slot: slotIdx }].sort((a, b) => a.slot - b.slot);
+    const next = [...withoutAgent, { agentId, slot: slotIdx, selectionType: 'manual' as const }].sort(
+      (a, b) => a.slot - b.slot,
+    );
     onChangeAssignments(next);
     setOpenPickerSlot(null);
+  };
+
+  const handleClearUnlocked = () => {
+    const keptLocked = assignments
+      .filter((a) => a.locked)
+      .sort((a, b) => a.slot - b.slot)
+      .map((item, idx) => ({ ...item, slot: idx }));
+    onChangeAssignments(keptLocked);
   };
 
   return (
@@ -183,6 +218,69 @@ export function DispatchPanel({
         >
           <strong>✋ Auto-Oferecimento:</strong>{' '}
           {volunteersForThisCall.map((v) => v.codename).join(', ')} pediu para assumir esta missão!
+        </div>
+      )}
+
+      {autonomousProposals.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {autonomousProposals.map((prop) => {
+            const hero = agentMap.get(prop.heroId);
+            if (!hero) return null;
+            const reasonBadge =
+              prop.volunteerReason === 'romantic_partner'
+                ? '❤️ Acompanhar Parceiro'
+                : prop.volunteerReason === 'wants_to_protect'
+                  ? '🛡️ Proteger Colega'
+                  : prop.volunteerReason === 'rival_challenge'
+                    ? '⚡ Desafio de Rival'
+                    : prop.volunteerReason === 'high_synergy_partner'
+                      ? '💎 Sinergia de Dupla'
+                      : '✋ Quer Acompanhar';
+            return (
+              <div
+                key={`${prop.heroId}_${prop.targetHeroId}`}
+                className="ability-mini"
+                style={{
+                  borderLeftColor: hero.portraitPlaceholder.accentColor,
+                  background: 'rgba(56, 189, 248, 0.08)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <HeroAvatarPlaceholder agent={hero} size={26} />
+                    <strong style={{ color: hero.portraitPlaceholder.accentColor }}>
+                      {hero.codename}
+                    </strong>
+                    <span className="badge badge-violet">{reasonBadge}</span>
+                  </div>
+                  {prop.canAutoCommit ? (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-emerald"
+                      onClick={() => {
+                        const res = commitAutonomousVolunteerToAssignments(
+                          assignments,
+                          prop,
+                          call.maxSlots,
+                        );
+                        if (res.ok) onChangeAssignments(res.assignments);
+                      }}
+                    >
+                      🔒 Aceitar Voluntário
+                    </button>
+                  ) : (
+                    <span className="badge badge-muted">{prop.blockedReason ?? 'Sem vaga'}</span>
+                  )}
+                </div>
+                <div style={{ fontSize: '0.76rem', color: 'var(--text-primary)', fontStyle: 'italic' }}>
+                  {prop.quote}
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -242,11 +340,11 @@ export function DispatchPanel({
             <span style={{ fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.04em' }}>
               FORMAÇÃO DA EQUIPE ({assignments.length}/{call.maxSlots} SLOTS)
             </span>
-            {assignments.length > 0 && (
+            {assignments.some((a) => !a.locked) && (
               <button
                 type="button"
                 className="btn btn-sm"
-                onClick={() => onChangeAssignments([])}
+                onClick={handleClearUnlocked}
               >
                 Limpar
               </button>
@@ -275,8 +373,12 @@ export function DispatchPanel({
                     tabIndex={0}
                     aria-expanded={isPickerOpen}
                     aria-label={`${SLOT_NAMES[slotIdx] ?? `Slot ${slotIdx + 1}`}: clique para escolher herói`}
-                    onClick={() => setOpenPickerSlot(isPickerOpen ? null : slotIdx)}
+                    onClick={() => {
+                      if (assigned?.locked) return;
+                      setOpenPickerSlot(isPickerOpen ? null : slotIdx);
+                    }}
                     onKeyDown={(e) => {
+                      if (assigned?.locked) return;
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
                         setOpenPickerSlot(isPickerOpen ? null : slotIdx);
@@ -294,8 +396,16 @@ export function DispatchPanel({
                                 "{agent.codename}"
                               </span>
                             </div>
-                            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                              {SLOT_NAMES[slotIdx] ?? `Slot ${slotIdx + 1}`} • clique para trocar
+                            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                              <span>
+                                {SLOT_NAMES[slotIdx] ?? `Slot ${slotIdx + 1}`}
+                                {assigned?.locked ? '' : ' • clique para trocar'}
+                              </span>
+                              {assigned?.locked && (
+                                <span className="badge badge-amber" title={assigned.volunteerQuote}>
+                                  🔒 Voluntário Comprometido
+                                </span>
+                              )}
                             </div>
                           </div>
                         </>
@@ -331,7 +441,7 @@ export function DispatchPanel({
                           ↓
                         </button>
                       )}
-                      {agent && (
+                      {agent && !assigned?.locked && (
                         <button
                           type="button"
                           className="btn btn-sm btn-danger"
@@ -341,13 +451,15 @@ export function DispatchPanel({
                           ✕
                         </button>
                       )}
-                      <span
-                        className="mono text-muted"
-                        style={{ fontSize: '0.75rem', paddingLeft: 4 }}
-                        aria-hidden="true"
-                      >
-                        {isPickerOpen ? '▲' : '▼'}
-                      </span>
+                      {!assigned?.locked && (
+                        <span
+                          className="mono text-muted"
+                          style={{ fontSize: '0.75rem', paddingLeft: 4 }}
+                          aria-hidden="true"
+                        >
+                          {isPickerOpen ? '▲' : '▼'}
+                        </span>
+                      )}
                     </div>
                   </div>
 

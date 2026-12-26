@@ -1,4 +1,3 @@
-import { getHeroSocialProfile } from '../../data/socialProfiles';
 import { clamp } from '../calculations/AgentStatsService';
 import type {
   AgentState,
@@ -25,6 +24,15 @@ import {
 } from './RomanceService';
 import { buildPairConversation } from './PairDialogueBuilder';
 import { applySatisfactionDelta } from './SatisfactionService';
+import { createOrganicConversation } from './social/ConversationDirector';
+import { classifyRivalryKind, getDirectedRelation } from './social/DirectedRelationService';
+import { planCommunicativeIntent, planSocialInitiative } from './social/IntentPlanner';
+import { getHeroUtteranceHistory, recordHeroUtterance } from './social/RepetitionGuard';
+import { interpretHeroSubtext } from './social/SubtextInterpreter';
+import {
+  interpretOperatorMessageForHero,
+  realizeSocialUtterance,
+} from './social/UtteranceRealizer';
 
 export type RadioMessageIntent =
   | 'praise'
@@ -128,6 +136,11 @@ interface HeroRadioReaction {
   affinityPartnerId?: string;
   affinityDelta?: number;
   romanceAttractionDelta?: number;
+  recordUtterance?: {
+    intent: import('../models/types').CommunicativeIntent;
+    structureFamily: string;
+    lexicalKey: string;
+  };
 }
 
 function buildLiveHeroRadioReaction(
@@ -137,15 +150,9 @@ function buildLiveHeroRadioReaction(
   state: CampaignState,
   mentionedTeammate?: AgentState,
 ): HeroRadioReaction {
-  const profile = getHeroSocialProfile(hero.id);
   const activeMission = getHeroCurrentMissionTitle(hero, state.calls, state);
-  const recentReport = state.reports[0];
-  const heroInLastReport =
-    recentReport?.agentEntries.some((entry) => entry.agentId === hero.id) ?? false;
-  const emo = state.social?.emotions?.[hero.id];
-  const mood = emo?.mood ?? 'Focado';
-  const variationIdx = (state.shiftChatter.length + rawMessage.length + hero.id.length) % 3;
-  const heroMem = state.social?.memories?.find((m) => m.participants.includes(hero.id));
+  const subtext = interpretHeroSubtext(state.social, hero, state.agents, mentionedTeammate?.id);
+  const history = getHeroUtteranceHistory(state.social, hero.id);
 
   // Caso especial: Vector espião antes da redenção
   if (hero.startsAsSpy && !hero.spyRedeemed) {
@@ -366,211 +373,8 @@ function buildLiveHeroRadioReaction(
     }
   }
 
-  // Reação a elogio / incentivo
-  if (intent === 'praise') {
-    if (profile.praiseStyle === 'tsundere') {
-      return {
-        reply: applyCharacterSpeechQuirk(
-          hero,
-          hero.id === 'agent_cornelio'
-            ? '"H-hmph! Claro que eu sou excelente, não precisava confirmar no rádio... mas continue elogiando!"'
-            : activeMission
-              ? `"Tsc... economiza os aplausos até eu terminar ${activeMission}. Mas valeu."`
-              : '"Não precisa puxar meu saco no rádio... só me manda pra onde importa."',
-          'Ele fingiu que não ligou pro elogio, mas tá sorrindo de orelha a orelha!',
-        ),
-        satDelta: 5,
-        trustDelta: 4,
-        respectDelta: 3,
-        kind: 'banter',
-        affinityPartnerId: mentionedTeammate?.id,
-        affinityDelta: mentionedTeammate ? 3 : 0,
-      };
-    }
-    if (profile.praiseStyle === 'skeptical') {
-      return {
-        reply: applyCharacterSpeechQuirk(
-          hero,
-          activeMission
-            ? `"Reconhecimento anotado. Mantendo foco total em ${activeMission}."`
-            : '"Palavras não vencem ocorrências, operador — mas agradeço a leitura precisa."',
-          'Ele agradeceu mantendo a postura séria!',
-        ),
-        satDelta: 3,
-        trustDelta: 3,
-        respectDelta: 4,
-        kind: 'banter',
-        affinityPartnerId: mentionedTeammate?.id,
-        affinityDelta: mentionedTeammate ? 3 : 0,
-      };
-    }
-    return {
-      reply: applyCharacterSpeechQuirk(
-        hero,
-        activeMission
-          ? `"Valeu pela moral no rádio, operador! Vou dar tudo em ${activeMission}!"`
-          : heroInLastReport && recentReport?.outcome === 'resolved'
-            ? `"Aquele resultado em "${recentReport.callTitle}" deu um gás absurdo! Manda a próxima!"`
-            : `"Ouvir isso da central renova o fôlego na hora! Tô pronto pro que vier!"`,
-        'Ele ficou super animado com seu elogio no rádio!',
-      ),
-      satDelta: 5,
-      trustDelta: 5,
-      respectDelta: 3,
-      kind: 'banter',
-      affinityPartnerId: mentionedTeammate?.id,
-      affinityDelta: mentionedTeammate ? 4 : 0,
-    };
-  }
-
-  // Reação a cobrança dura / ordem rígida
-  if (intent === 'harsh_order') {
-    if (profile.conflictStyle === 'confrontational') {
-      return {
-        reply: applyCharacterSpeechQuirk(
-          hero,
-          activeMission
-            ? `"Eu sei exatamente o que estou fazendo em ${activeMission}. Me deixa trabalhar sem gritar no meu ouvido."`
-            : '"Baixa a bola, operador. Eu não respondo bem a bronca gratuita no rádio."',
-          'Ele fechou a cara — não gostou nada desse tom rígido!',
-        ),
-        satDelta: -5,
-        trustDelta: -4,
-        respectDelta: -2,
-        kind: 'conflict',
-      };
-    }
-    if (hero.id === 'agent_trevor' || hero.id === 'agent_yuriko' || hero.id === 'agent_crow') {
-      return {
-        reply: '"Cobrança firme e objetiva. É assim que uma central deve operar. Copiado."',
-        satDelta: 2,
-        trustDelta: 2,
-        respectDelta: 5,
-        kind: 'banter',
-      };
-    }
-    return {
-      reply: applyCharacterSpeechQuirk(
-        hero,
-        '"Entendido... vou apertar o passo aqui, operador. Não precisa pesar tanto o clima."',
-        'Ele ficou meio tenso com a cobrança, mas disse que vai se esforçar!',
-      ),
-      satDelta: -3,
-      trustDelta: -2,
-      respectDelta: 1,
-      kind: 'banter',
-    };
-  }
-
-  // Reação a preocupação com saúde / ferimento
-  if (intent === 'health_concern') {
-    if (hero.injuryLevel > 0) {
-      return {
-        reply: applyCharacterSpeechQuirk(
-          hero,
-          '"Ainda tô sentindo o baque do ferimento, não vou mentir... obrigado por perguntar antes de me jogar em outra fogueira."',
-          'Ele tá dolorido ainda, mas agradeceu muito você se importar!',
-        ),
-        satDelta: 5,
-        trustDelta: 6,
-        respectDelta: 3,
-        kind: 'social',
-      };
-    }
-    return {
-      reply: applyCharacterSpeechQuirk(
-        hero,
-        hero.id === 'agent_nick' && state.trinityDeceased
-          ? '"Fisicamente tô inteiro, operador... a cabeça ainda pesa pela minha mãe, mas falar com você ajuda a manter o foco."'
-          : `"Inteiro e pronto aqui (humor: ${mood.toLowerCase()}). Valeu por checar o canal!"`,
-        'Ele tá inteirão e agradeceu você conferir como ele tá!',
-      ),
-      satDelta: 4,
-      trustDelta: 4,
-      respectDelta: 2,
-      kind: 'social',
-    };
-  }
-
-  // Reação a pedido de status / plano tático
-  if (intent === 'check_status' || intent === 'tactical_plan') {
-    if (hero.availabilityStatus === 'wandering') {
-      return {
-        reply: applyCharacterSpeechQuirk(
-          hero,
-          '"Tô dando uma volta pra esfriar a cabeça... volto pro canal quando eu achar que dá."',
-          'Ele ainda tá passeando pela cidade e desconversou!',
-        ),
-        satDelta: 1,
-        trustDelta: 1,
-        respectDelta: 0,
-        kind: 'wander',
-      };
-    }
-    if (activeMission) {
-      return {
-        reply: applyCharacterSpeechQuirk(
-          hero,
-          `"Em ação em ${activeMission}. Condições sob controle — ${mentionedTeammate ? `coordenando direto com ${mentionedTeammate.codename}!` : 'seguindo o seu direcionamento no rádio!'}"`,
-          `Ele disse que tá segurando firme em ${activeMission}!`,
-        ),
-        satDelta: 2,
-        trustDelta: 3,
-        respectDelta: 4,
-        kind: 'dispatch',
-        affinityPartnerId: mentionedTeammate?.id,
-        affinityDelta: mentionedTeammate ? 3 : 0,
-      };
-    }
-    if (hero.availabilityStatus === 'resting') {
-      return {
-        reply: applyCharacterSpeechQuirk(
-          hero,
-          '"Recuperando o fôlego do último despacho na base. Assim que o cronômetro zerar, pode me mandar de volta."',
-          'Ele tá tomando água e recuperando o fôlego pra próxima!',
-        ),
-        satDelta: 2,
-        trustDelta: 2,
-        respectDelta: 2,
-        kind: 'banter',
-      };
-    }
-    const openCalls = state.calls.filter((c) => c.status === 'open');
-    const nextCallHint = openCalls[0]
-      ? `Tô de olho em "${openCalls[0].title}" — se precisar, me escala!`
-      : 'Canal limpo na base, aguardando a próxima ocorrência.';
-    return {
-      reply: applyCharacterSpeechQuirk(
-        hero,
-        `"Posição pronta na base. ${nextCallHint}"`,
-        `Ele tá de prontidão! ${nextCallHint}`,
-      ),
-      satDelta: 2,
-      trustDelta: 2,
-      respectDelta: 3,
-      kind: 'banter',
-    };
-  }
-
-  // Empatia / desculpas
-  if (intent === 'apology_empathy') {
-    return {
-      reply: applyCharacterSpeechQuirk(
-        hero,
-        heroInLastReport && recentReport?.outcome !== 'resolved'
-          ? `"Aquela falha em "${recentReport.callTitle}" ainda tá entalada, mas ouvir você assumir o peso junto faz diferença."`
-          : '"Valeu por falar aberto assim no rádio, operador. A gente segue junto nesse turno."',
-        'Ele ficou bem mais leve depois de ouvir você!',
-      ),
-      satDelta: 5,
-      trustDelta: 6,
-      respectDelta: 4,
-      kind: 'social',
-    };
-  }
-
-  // Resposta contextual geral mencionando colega (incluindo laços familiares canônicos!) ou memória real
-  if (mentionedTeammate) {
+  // Caso especial: menção explícita a colega (incluindo laços familiares canônicos!)
+  if (mentionedTeammate && intent !== 'romance_flirt') {
     const familyBond = getCanonicalFamilyBond(hero.id, mentionedTeammate.id);
     if (familyBond === 'parents_and_child_blake') {
       const isKid = hero.id === 'agent_tyler' || hero.id === 'agent_onfire';
@@ -601,52 +405,71 @@ function buildLiveHeroRadioReaction(
       };
     }
 
+    const relToMate = getDirectedRelation(state.social, hero.id, mentionedTeammate.id);
+    const chosenIntent = planCommunicativeIntent(
+      hero,
+      mentionedTeammate,
+      relToMate,
+      subtext,
+      state.social?.activeRadioConversation ?? undefined,
+      history,
+      Math.random,
+      false,
+    );
+    const realized = realizeSocialUtterance({
+      speaker: hero,
+      target: mentionedTeammate,
+      intent: chosenIntent,
+      relSpeakerToTarget: relToMate,
+      subtext,
+      history,
+      shiftNumber: state.shiftNumber,
+      seed: rawMessage.length,
+    });
     const compat = computePairPersonalityCompatibility(
       hero.id,
       mentionedTeammate.id,
       state.social?.heroPairs?.[getPairAffinityKey(hero.id, mentionedTeammate.id)],
     );
     return {
-      reply: applyCharacterSpeechQuirk(
-        hero,
-        compat.score >= 64
-          ? `"Pode deixar que eu cubro ${mentionedTeammate.codename} lá fora — nossa sintonia tá cada vez melhor."`
-          : `"Com ${mentionedTeammate.codename}? A gente pensa bem diferente, mas se você coordenar bem, dá pra fazer funcionar."`,
-        `Ele olhou pra ${mentionedTeammate.codename} e fez joinha!`,
-      ),
+      reply: realized.text,
       satDelta: 2,
       trustDelta: 2,
-      respectDelta: 2,
-      kind: 'banter',
+      respectDelta: 1,
+      kind: chosenIntent === 'provoke' || chosenIntent === 'disagree' ? 'conflict' : 'social',
       affinityPartnerId: mentionedTeammate.id,
-      affinityDelta: compat.score >= 64 ? 4 : 2,
+      affinityDelta: compat.score >= 64 ? 3 : 1,
+      recordUtterance: {
+        intent: realized.intent,
+        structureFamily: realized.structureFamily,
+        lexicalKey: realized.lexicalKey,
+      },
     };
   }
 
-  // Referenciar memória real ou última missão para evitar respostas genéricas repetitivas!
-  const memorySnippets = [
-    heroMem
-      ? `"Ainda tô pensando no que rolou (${heroMem.summary.slice(0, 72)}...). Mas pode contar comigo agora, operador."`
-      : null,
-    heroInLastReport && recentReport
-      ? `"Depois de '${recentReport.callTitle}', já peguei o ritmo deste turno. Qual é a próxima jogada?"`
-      : null,
-    activeMission
-      ? `"Recebido no canal! Tô focado aqui em ${activeMission} — te aviso assim que fechar."`
-      : `"Na escuta, operador (humor: ${mood.toLowerCase()}). Se precisar de mim em alguma ocorrência, é só mandar."`,
-  ].filter((s): s is string => Boolean(s));
+  // Interpretação completa e não-padronizada da fala do Operador (DNA × Subtexto × Relação com Operador × Anti-Repetição!)
+  const opInterp = interpretOperatorMessageForHero({
+    hero,
+    operatorIntent: intent,
+    rawMessage,
+    opRel: state.social?.operatorRelations?.[hero.id],
+    subtext,
+    history,
+    activeMissionTitle: activeMission,
+    shiftNumber: state.shiftNumber,
+  });
 
   return {
-    reply: applyCharacterSpeechQuirk(
-      hero,
-      memorySnippets[variationIdx % memorySnippets.length] ??
-        `"Na escuta, operador — tô atento ao painel."`,
-      'Ele ouviu seu recado no rádio e deu sinal de positivo!',
-    ),
-    satDelta: 2,
-    trustDelta: 2,
-    respectDelta: 1,
-    kind: 'banter',
+    reply: opInterp.utterance.text,
+    satDelta: opInterp.satDelta,
+    trustDelta: opInterp.trustDelta,
+    respectDelta: opInterp.respectDelta,
+    kind: opInterp.kind,
+    recordUtterance: {
+      intent: opInterp.utterance.intent,
+      structureFamily: opInterp.utterance.structureFamily,
+      lexicalKey: opInterp.utterance.lexicalKey,
+    },
   };
 }
 
@@ -731,6 +554,16 @@ export function sendOperatorRadioMessage(
     const otherMentioned = findMentionedHero(trimmed, state.agents, hero.id);
     const reaction = buildLiveHeroRadioReaction(hero, intent, trimmed, state, otherMentioned);
 
+    if (reaction.recordUtterance) {
+      nextSocial = recordHeroUtterance(nextSocial, hero.id, {
+        intent: reaction.recordUtterance.intent,
+        structureFamily: reaction.recordUtterance.structureFamily,
+        topicDomain: intent === 'romance_flirt' ? 'relationship' : 'everyday',
+        lexicalKey: reaction.recordUtterance.lexicalKey,
+        shiftNumber: state.shiftNumber,
+      });
+    }
+
     nextEntries.push({
       id: `hero_radio_${hero.id}_${state.clockMs}_${Math.floor(Math.random() * 10000)}`,
       shiftNumber: state.shiftNumber,
@@ -752,7 +585,17 @@ export function sendOperatorRadioMessage(
     ) {
       const yurikoOnDuty = onDutyAgents.find((a) => a.id === 'agent_yuriko');
       if (yurikoOnDuty) {
-        nextEntries.push({
+        if (reaction.recordUtterance) {
+      nextSocial = recordHeroUtterance(nextSocial, hero.id, {
+        intent: reaction.recordUtterance.intent,
+        structureFamily: reaction.recordUtterance.structureFamily,
+        topicDomain: intent === 'romance_flirt' ? 'relationship' : 'everyday',
+        lexicalKey: reaction.recordUtterance.lexicalKey,
+        shiftNumber: state.shiftNumber,
+      });
+    }
+
+    nextEntries.push({
           id: `yuriko_jealous_${state.clockMs}_${Math.floor(Math.random() * 10000)}`,
           shiftNumber: state.shiftNumber,
           timestampMs: state.clockMs,
@@ -810,7 +653,17 @@ export function sendOperatorRadioMessage(
             );
             nextSocial = romRes.social;
             if (romRes.accepted && romRes.newStage === 'dating' && romRes.previousStage !== 'dating') {
-              nextEntries.push({
+              if (reaction.recordUtterance) {
+      nextSocial = recordHeroUtterance(nextSocial, hero.id, {
+        intent: reaction.recordUtterance.intent,
+        structureFamily: reaction.recordUtterance.structureFamily,
+        topicDomain: intent === 'romance_flirt' ? 'relationship' : 'everyday',
+        lexicalKey: reaction.recordUtterance.lexicalKey,
+        shiftNumber: state.shiftNumber,
+      });
+    }
+
+    nextEntries.push({
                 id: `rom_radio_${hero.id}_${partner.id}_${state.clockMs}`,
                 shiftNumber: state.shiftNumber,
                 timestampMs: state.clockMs,
@@ -876,6 +729,24 @@ export function buildEventReactiveRadioEntry(
           const rel = social?.heroPairs?.[key];
           const aff = getPairAffinity(pairAffinities, a.id, b.id);
           const stage = computeRomanceStage(a, b, rel, aff, noBounds);
+          const dirAB = getDirectedRelation(social, a.id, b.id, aff);
+          const dirBA = getDirectedRelation(social, b.id, a.id, aff);
+          const isHostile =
+            classifyRivalryKind(dirAB) === 'hostile' || classifyRivalryKind(dirBA) === 'hostile';
+
+          if (isHostile) {
+            return {
+              id,
+              shiftNumber,
+              timestampMs: clockMs,
+              agentId: a.id,
+              codename: `💢 ${a.codename} vs ${b.codename}`,
+              accentColor: '#f43f5e',
+              text: `${a.codename}: "Tinha mesmo que me colocar com ${b.codename} em ${event.callTitle}, operador?" — ${b.codename}: "Fica no seu canto que eu resolvo o meu lado."`,
+              kind: 'conflict',
+            };
+          }
+
           if (stage === 'none' && !isExclusiveRomancePair(a.id, b.id)) continue;
 
           const conv = buildPairConversation(a, b, {
@@ -1383,98 +1254,54 @@ export function generateMemoryDrivenRadioConversation(
     }
   }
 
-  // 8) Conversas impulsionadas por MEMÓRIAS REAIS / MISSÕES RECENTES (Herói → Operador ou Herói ↔ Colega)
-  const latestReport = state.reports[0];
-  if (latestReport) {
-    const topicKey = `radio_report_${latestReport.id}`;
-    if (!usedTopics.has(topicKey)) {
-      const participantsOnDuty = latestReport.agentEntries
-        .map((e) => byId.get(e.agentId))
-        .filter((a): a is AgentState => Boolean(a));
-
-      if (participantsOnDuty.length >= 2) {
-        const [a, b] = participantsOnDuty;
+  // 8) Conversas espontâneas cotidianas, provocações de rivalidade ou comentários soltos (NUNCA recita mem.summary literalmente!)
+  if (onDuty.length >= 2 && state.social) {
+    const plan = planSocialInitiative(state.social, onDuty, state.shiftNumber, new Set(), randomFn);
+    if (plan) {
+      const topicKey = `radio_org_${plan.initiator.id}_${plan.target.id}_${plan.motive}_s${Math.floor(clockMs / 35000)}`;
+      if (!usedTopics.has(topicKey)) {
+        const built = createOrganicConversation(
+          state.social,
+          onDuty,
+          plan,
+          state.shiftNumber,
+          randomFn,
+        );
         return {
           topicKey,
-          entries: [
-            makeEntry(
-              a,
-              applyCharacterSpeechQuirk(
-                a,
-                latestReport.outcome === 'resolved'
-                  ? `"Ei ${b.codename}, aquela virada em '${latestReport.callTitle}' foi absurda! A gente mandou muito bem juntos."`
-                  : `"${b.codename}, ainda tô remoendo '${latestReport.callTitle}'... o que você acha que faltou pra gente fechar aquilo?"`,
-                `Ele puxou papo com ${b.codename} sobre '${latestReport.callTitle}'!`,
-              ),
-              'social',
-              0,
-            ),
-            makeEntry(
-              b,
-              applyCharacterSpeechQuirk(
-                b,
-                latestReport.outcome === 'resolved'
-                  ? `"Com a sua cobertura em '${latestReport.callTitle}' ficou fácil, ${a.codename}. Operador, pode escalar a gente junto de novo!"`
-                  : `"Acontece sob pressão, ${a.codename}. Na próxima a gente entra mais sincronizado — né, operador?"`,
-                `Ele respondeu animado pra ${a.codename} no rádio!`,
-              ),
-              'social',
-              1,
-            ),
-          ],
-        };
-      }
-
-      if (participantsOnDuty.length === 1) {
-        const solo = participantsOnDuty[0];
-        return {
-          topicKey,
-          entries: [
-            makeEntry(
-              solo,
-              solo.id === 'agent_hai'
-                ? `"Ei operador! Depois de '${latestReport.callTitle}', me responde no chat aí — você achou que eu mandei bem ou tá só esperando o próximo alarme?"`
-                : applyCharacterSpeechQuirk(
-                    solo,
-                    latestReport.outcome === 'resolved'
-                      ? `"Operador, saindo de '${latestReport.callTitle}' com a adrenalina lá em cima! Algum ajuste que você quer que eu faça pro resto do turno?"`
-                      : `"Operador, desculpa por '${latestReport.callTitle}'... me dá um toque no rádio se ainda confia em mim pra próxima."`,
-                    `Ele te chamou no rádio pra falar sobre '${latestReport.callTitle}'!`,
-                  ),
-              'social',
-              0,
-            ),
-          ],
+          entries: built.conversation.turns.map((turn, idx) => {
+            const ag = byId.get(turn.speakerId) ?? plan.initiator;
+            const kind: ShiftChatterEntry['kind'] =
+              turn.intent === 'provoke' || turn.intent === 'disagree'
+                ? 'conflict'
+                : turn.intent === 'show_interest'
+                  ? 'romance'
+                  : 'social';
+            return makeEntry(ag, turn.text, kind, idx);
+          }),
         };
       }
     }
   }
 
-  // 9) Memória narrativa persistente de turnos anteriores (evita 100% repetição!)
-  const mem = (state.social?.memories ?? []).find(
-    (m) =>
-      !usedTopics.has(`radio_mem_${m.id}`) &&
-      m.participants.some((pid) => byId.has(pid)),
-  );
-  if (mem) {
-    const speaker = mem.participants
-      .map((pid) => byId.get(pid))
-      .find((a): a is AgentState => Boolean(a));
-    if (speaker) {
+  // 9) Comentário solto autônomo (sem esperar resposta) ou silêncio observador no canal
+  const soloSpeaker = onDuty[Math.floor(randomFn() * onDuty.length)];
+  if (soloSpeaker && state.social) {
+    const soloKey = `radio_idle_${soloSpeaker.id}_t${state.shiftNumber}_${Math.floor(clockMs / 40000)}`;
+    if (!usedTopics.has(soloKey)) {
+      const sub = interpretHeroSubtext(state.social, soloSpeaker, onDuty);
+      const hist = getHeroUtteranceHistory(state.social, soloSpeaker.id);
+      const utt = realizeSocialUtterance({
+        speaker: soloSpeaker,
+        intent: randomFn() < 0.72 ? 'idle_remark' : 'silent_observe',
+        subtext: sub,
+        history: hist,
+        shiftNumber: state.shiftNumber,
+        seed: Math.floor(clockMs / 1000),
+      });
       return {
-        topicKey: `radio_mem_${mem.id}`,
-        entries: [
-          makeEntry(
-            speaker,
-            applyCharacterSpeechQuirk(
-              speaker,
-              `"Operador, sabe o que não sai da minha cabeça desde o Turno ${String(mem.shiftNumber).padStart(2, '0')}? (${mem.summary.slice(0, 88)}). O que você pensa sobre isso agora?"`,
-              `Ele lembrou do Turno ${mem.shiftNumber} e quis conversar com você no rádio!`,
-            ),
-            'social',
-            0,
-          ),
-        ],
+        topicKey: soloKey,
+        entries: [makeEntry(soloSpeaker, utt.text, 'banter', 0)],
       };
     }
   }

@@ -13,6 +13,7 @@ import {
 } from '../models/types';
 import { getPairAffinity, getPairAffinityKey } from '../systems/ProgressionService';
 import { computePairPersonalityCompatibility } from '../systems/RomanceService';
+import { classifyRivalryKind, getDirectedRelation } from '../systems/social/DirectedRelationService';
 import { checkCondition, clamp, createZeroStats } from './AgentStatsService';
 
 export interface SynergyEvaluationResult {
@@ -144,7 +145,14 @@ export function evaluateSynergies(
       const pairKey = getPairAffinityKey(idA, idB);
       const pts = getPairAffinity(pairAffinities, idA, idB);
       const rel = social?.heroPairs?.[pairKey];
+      const dirAB = getDirectedRelation(social, idA, idB, pts);
+      const dirBA = getDirectedRelation(social, idB, idA, pts);
+      const isHostileRivalry =
+        classifyRivalryKind(dirAB) === 'hostile' || classifyRivalryKind(dirBA) === 'hostile';
       const compat = computePairPersonalityCompatibility(idA, idB, rel);
+
+      // Rivalidade hostil (ressentimento alto + baixa confiança) bloqueia sinergia positiva!
+      if (!isNegativeConflict && isHostileRivalry) continue;
 
       // Conflitos negativos (ex.: Void vs Zap) só atuam enquanto ainda NÃO construíram sinergia (< 35)
       if (isNegativeConflict) {
@@ -230,6 +238,27 @@ export function evaluateSynergies(
       if (coveredPairs.has(pairKey)) continue;
 
       const pts = getPairAffinity(pairAffinities, idA, idB);
+      const dirAB = getDirectedRelation(social, idA, idB, pts);
+      const dirBA = getDirectedRelation(social, idB, idA, pts);
+      const isHostileRivalry =
+        classifyRivalryKind(dirAB) === 'hostile' || classifyRivalryKind(dirBA) === 'hostile';
+      if (isHostileRivalry) {
+        const agA = agentMap?.get(idA);
+        const agB = agentMap?.get(idB);
+        const pairLabel =
+          agA && agB ? `${agA.codename} vs ${agB.codename}` : 'Atrito em Campo';
+        bonusChance -= 0.04;
+        activeSynergies.push({
+          id: `hostile_friction_${idA}_${idB}`,
+          name: `Atrito Hostil: ${pairLabel}`,
+          description: 'Rivalidade hostil e ressentimento atrapalham a cooperação (-4% chance; sem sinergia positiva).',
+          bonusChance: -0.04,
+          bonusMode: 'chance',
+          compatibilityLabel: 'Rivalidade Hostil',
+        });
+        continue;
+      }
+
       const level = getSynergyLevelFromPoints(pts);
       if (level === 0) continue;
 

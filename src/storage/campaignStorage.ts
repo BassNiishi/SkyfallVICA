@@ -7,6 +7,7 @@ import { GAME_CONFIG } from '../game/config/gameConfig';
 import type { CampaignState } from '../game/models/types';
 import { buildShiftCallDefinitions } from '../game/systems/CallScheduler';
 import { createInitialSocialState } from '../game/systems/SocialIntelligenceEngine';
+import { buildInitialDirectedRelations } from '../game/systems/social/DirectedRelationService';
 
 const DB_NAME = 'vica-dispatch-db';
 const DB_VERSION = 1;
@@ -169,8 +170,14 @@ function normalizeLoadedCampaign(loaded: CampaignState): CampaignState {
     battleLogHistory: Array.isArray(loaded.battleLogHistory) ? loaded.battleLogHistory : [],
     social:
       loaded.social && typeof loaded.social === 'object'
-        ? loaded.social
-        : createInitialSocialState(loaded.agents, pairAffinities),
+        ? {
+            ...loaded.social,
+            directedRelations:
+              loaded.social.directedRelations ??
+              buildInitialDirectedRelations(syncedAgents, loaded.social.heroPairs ?? {}, pairAffinities),
+            utteranceHistoryByHero: loaded.social.utteranceHistoryByHero ?? {},
+          }
+        : createInitialSocialState(syncedAgents, pairAffinities),
     scheduledNextShiftCalls: Array.isArray(loaded.scheduledNextShiftCalls)
       ? loaded.scheduledNextShiftCalls
       : [],

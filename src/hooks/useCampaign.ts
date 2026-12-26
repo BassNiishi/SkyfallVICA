@@ -5,6 +5,7 @@ import { VICA_SYNERGIES } from '../data/synergies';
 import type { BossBattleResult } from '../game/systems/BossBattleEngine';
 import {
   advanceCampaignTime,
+  advanceSocialSceneAction,
   applyBossBattleResultAction,
   applySecretCodeAction,
   createInitialCampaign,
@@ -367,6 +368,17 @@ export function useCampaign(isInGame: boolean) {
     [persistNow, showFeedback],
   );
 
+  const advanceSocialScene = useCallback(
+    (sceneId: string) => {
+      const res = advanceSocialSceneAction(stateRef.current, sceneId);
+      if (!res.ok) return false;
+      setState(res.state);
+      void persistNow(res.state);
+      return true;
+    },
+    [persistNow],
+  );
+
   const trainHeroStatLab = useCallback(
     (agentId: string) => {
       const res = trainHeroStatLabAction(stateRef.current, agentId);
@@ -645,6 +657,7 @@ export function useCampaign(isInGame: boolean) {
     talkToHero,
     sendRadioMessage,
     resolveSocialScene,
+    advanceSocialScene,
     trainHeroStatLab,
     selectShiftRoster,
     spendStatPoint,

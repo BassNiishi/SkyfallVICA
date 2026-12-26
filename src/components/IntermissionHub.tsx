@@ -66,6 +66,7 @@ interface IntermissionHubProps {
     error?: string;
   };
   onResolveSocialScene: (sceneId: string, optionId: string) => { ok: boolean; error?: string };
+  onAdvanceSocialScene?: (sceneId: string) => boolean;
   onUpgradeFacility: (facilityId: FacilityId) => void;
   onRecruitHero: (heroId: string) => void;
   onRecruitRandomHero: () => {
@@ -89,6 +90,7 @@ export function IntermissionHub({
   onHealAgent,
   onTalkToHero,
   onResolveSocialScene,
+  onAdvanceSocialScene,
   onUpgradeFacility,
   onRecruitHero,
   onRecruitRandomHero,
@@ -340,8 +342,28 @@ export function IntermissionHub({
 
                     {!scene.resolved ? (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        {scene.conversationState &&
+                          scene.conversationState.turns.length < 6 &&
+                          onAdvanceSocialScene && (
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                              <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                                💬 Conversa em andamento ({scene.conversationState.turns.length} falas
+                                {scene.conversationState.topicShifts > 0
+                                  ? ` • ${scene.conversationState.topicShifts} mudança(s) de assunto`
+                                  : ''}
+                                )
+                              </span>
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-emerald"
+                                onClick={() => onAdvanceSocialScene(scene.id)}
+                              >
+                                👂 Continuar ouvindo
+                              </button>
+                            </div>
+                          )}
                         <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
-                          Como o Operador reage? (As consequências dependem da personalidade de cada herói!)
+                          Como o Operador reage? (Você também pode apenas observar sem interferir!)
                         </span>
                         {scene.options.map((opt) => (
                           <button

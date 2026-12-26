@@ -86,6 +86,7 @@ import {
   applySatisfactionDelta,
 } from './SatisfactionService';
 import {
+  advanceBreakSceneConversation,
   createInitialSocialState,
   ensureAgentInSocialState,
   generateBreakSocialScenes,
@@ -94,6 +95,7 @@ import {
   processShiftSelectionSocial,
   resolveSocialSceneChoice,
 } from './SocialIntelligenceEngine';
+import { getDirectedKey } from './social/DirectedRelationService';
 
 export interface EngineOptions {
   calls?: readonly CallDefinition[];
@@ -1650,6 +1652,22 @@ export function resolveSocialSceneAction(
   };
 }
 
+export function advanceSocialSceneAction(
+  state: CampaignState,
+  sceneId: string,
+): { state: CampaignState; ok: boolean } {
+  if (state.dayPhase !== 'intermission') return { state, ok: false };
+  const res = advanceBreakSceneConversation(state.social, state.agents, sceneId);
+  if (!res.ok) return { state, ok: false };
+  return {
+    ok: true,
+    state: {
+      ...state,
+      social: res.social,
+    },
+  };
+}
+
 /**
  * Conversa com um herói na Base VICA entre turnos.
  * 100% consciente da equipe atual: só gera afinidade entre heróis que REALMENTE estão no elenco!
@@ -2687,6 +2705,7 @@ export function applySecretCodeAction(
   if (code === 'RELATIONS') {
     let nextPairs = { ...state.pairAffinities };
     const nextHeroPairs = { ...state.social.heroPairs };
+    const nextDirected = { ...(state.social.directedRelations ?? {}) };
     const noBounds = Boolean(state.social.noRomanceBounds);
 
     for (let i = 0; i < state.agents.length; i++) {
@@ -2725,6 +2744,29 @@ export function applySecretCodeAction(
           candidateRel.romanceStartedShift = state.shiftNumber;
         }
         nextHeroPairs[key] = candidateRel;
+
+        const dirTemplate = {
+          friendship: 100,
+          trust: 100,
+          respect: 100,
+          synergy: 100,
+          intimacy: 90,
+          admiration: 100,
+          attraction: boostedAttraction,
+          rivalry: 0,
+          resentment: 0,
+          jealousy: 0,
+          romancePhase:
+            nextStage === 'dating'
+              ? ('committed' as const)
+              : nextStage === 'spark'
+                ? ('flirting' as const)
+                : ('close_bond' as const),
+          rivalryKind: 'none' as const,
+          lastInteractedShift: state.shiftNumber,
+        };
+        nextDirected[getDirectedKey(a.id, b.id)] = { ...dirTemplate };
+        nextDirected[getDirectedKey(b.id, a.id)] = { ...dirTemplate };
       }
     }
 
@@ -2741,6 +2783,7 @@ export function applySecretCodeAction(
         social: {
           ...state.social,
           heroPairs: nextHeroPairs,
+          directedRelations: nextDirected,
         },
       },
     };
@@ -2938,6 +2981,37 @@ export function setHeroPairRelationshipAction(
 
   const nextPairs = setPairAffinity(state.pairAffinities, heroA.id, heroB.id, nextAff);
   const nextAgents = syncAgentAffinitiesFromPairs(state.agents, nextPairs);
+  const syncedDirectedEntry = {
+    friendship: nextRel.friendship,
+    trust: nextRel.trust,
+    respect: nextRel.respect,
+    synergy: preset === 'rivalry' ? 20 : nextAff,
+    intimacy:
+      preset === 'dating'
+        ? 92
+        : preset === 'spark'
+          ? 62
+          : preset === 'best_friends'
+            ? 88
+            : preset === 'rivalry'
+              ? 10
+              : 18,
+    admiration: nextRel.admiration,
+    attraction: nextRel.attraction,
+    rivalry: nextRel.rivalry,
+    resentment: nextRel.resentment,
+    jealousy: 0,
+    romancePhase:
+      preset === 'dating'
+        ? ('committed' as const)
+        : preset === 'spark'
+          ? ('flirting' as const)
+          : preset === 'best_friends'
+            ? ('close_bond' as const)
+            : ('unknown' as const),
+    rivalryKind: preset === 'rivalry' ? ('hostile' as const) : ('none' as const),
+    lastInteractedShift: state.shiftNumber,
+  };
 
   return {
     ok: true,
@@ -2951,6 +3025,11 @@ export function setHeroPairRelationshipAction(
         heroPairs: {
           ...state.social.heroPairs,
           [key]: nextRel,
+        },
+        directedRelations: {
+          ...(state.social.directedRelations ?? {}),
+          [getDirectedKey(heroA.id, heroB.id)]: { ...syncedDirectedEntry },
+          [getDirectedKey(heroB.id, heroA.id)]: { ...syncedDirectedEntry },
         },
       },
     },
