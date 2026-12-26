@@ -194,6 +194,7 @@ describe('Gerador Estrutural de Missões Triviais — Testes de Aceitação (30+
       expect(hero!.portraitFocus!.zoom).toBeGreaterThanOrEqual(1.5);
     }
 
+    expect(ALL_VICA_HEROES.find((h) => h.id === 'agent_latex')!.portraitPlaceholder.accentColor).toBe('#111116');
     expect(ALL_VICA_HEROES.find((h) => h.id === 'agent_vladimpala')!.portraitPlaceholder.accentColor).toBe('#dc143c');
     expect(ALL_VICA_HEROES.find((h) => h.id === 'agent_zumbi')!.portraitPlaceholder.accentColor).toBe('#6b8e23');
   });

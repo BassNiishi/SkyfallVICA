@@ -312,6 +312,11 @@ export function HeroAvatarPlaceholder({
     const fy = agent.portraitFocus?.y ?? 20;
     const zoom = agent.portraitFocus?.zoom ?? 1.8;
     const safeId = code.replace(/[^a-zA-Z0-9_-]/g, '');
+    const isDarkTheme = accentColor.toLowerCase() === '#111116' || accentColor.toLowerCase() === '#000000';
+    const glowColor = isDarkTheme ? '#a1a1aa' : accentColor;
+    const frameBg = isDarkTheme
+      ? 'linear-gradient(135deg, #09090b 0%, #e4e4e7 24%, #18181b 55%, #000000 100%)'
+      : `linear-gradient(135deg, ${accentColor} 0%, #f8fafc 22%, ${accentColor} 52%, ${secondaryColor} 100%)`;
 
     return (
       <div
@@ -320,8 +325,8 @@ export function HeroAvatarPlaceholder({
           width: size,
           height: size,
           padding: borderPx,
-          background: `linear-gradient(135deg, ${accentColor} 0%, #f8fafc 22%, ${accentColor} 52%, ${secondaryColor} 100%)`,
-          filter: `drop-shadow(0 0 ${size >= 56 ? 8 : 5}px ${accentColor}88)`,
+          background: frameBg,
+          filter: `drop-shadow(0 0 ${size >= 56 ? 8 : 5}px ${glowColor}88)`,
           flexShrink: 0,
         }}
         title={`${agent.name} "${agent.codename}" (${code})`}

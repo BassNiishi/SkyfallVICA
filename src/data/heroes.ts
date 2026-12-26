@@ -1038,8 +1038,8 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     portraitPlaceholder: {
       initials: 'RV',
       code: 'PIO-01',
-      accentColor: '#a855f7',
-      secondaryColor: '#2e1065',
+      accentColor: '#111116',
+      secondaryColor: '#020203',
       emblem: 'latex',
       roleLabel: 'ELÁSTICO / POLÊMICO',
     },
