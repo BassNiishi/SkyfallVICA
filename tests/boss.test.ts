@@ -82,31 +82,64 @@ describe('Aeronave Skyfall — Chefões por Campanha, Distância de 3 Turnos e A
     expect(recruitHeroAction(afterBosses, 'agent_reaver').ok).toBe(true);
   });
 
-  it('Campanha Supernovas tem seus 5 vilões próprios e Campanhas Aleatória/Livre/Piores usam aleatório inteligente sem Yuriko nem Aranha Gigante cedo', () => {
+  it('Campanha Supernovas tem seus 10 vilões próprios (T3..T30, Diabo com labareda, Valkor 6 heróis, Conde Vlad + Singularidade) e Aleatória usa aleatório inteligente', () => {
     const sup = createInitialCampaign(1000, VICA_CALLS, { mode: 'supernovas' });
     const supBosses = getCampaignBosses(sup);
     expect(supBosses.map((b) => b.id)).toEqual([
+      'boss_cataclisma',
+      'boss_valkor',
       'boss_dinamite',
+      'boss_nexus',
       'boss_videogamer',
-      'boss_lombard_mafra',
       'boss_willkill',
+      'boss_lombard_mafra',
+      'boss_conde_vlad',
+      'boss_harley',
       'boss_toni',
     ]);
-    expect(supBosses.map((b) => b.unlockAtShift)).toEqual([3, 6, 9, 12, 15]);
-    // Ícone do Toni Maluco é uma labareda ('flame')
-    expect(supBosses[4].id).toBe('boss_toni');
-    expect(supBosses[4].iconType).toBe('flame');
+    expect(supBosses.map((b) => b.unlockAtShift)).toEqual([3, 6, 9, 12, 15, 18, 21, 24, 27, 30]);
 
-    // Na Campanha Supernovas, Frostbite/Mist Shot/Zap respeitam seus bosses, e Yuriko não faz parte da loja Supernovas
+    // Valkor permite 6 heróis; Conde Vlad permite 4 heróis; Diabo tem codinome 'Diabo' e ícone labareda ('flame')
+    expect(supBosses[1].id).toBe('boss_valkor');
+    expect(supBosses[1].maxParticipants).toBe(6);
+    expect(supBosses[7].id).toBe('boss_conde_vlad');
+    expect(supBosses[7].maxParticipants).toBe(4);
+    expect(supBosses[9].id).toBe('boss_toni');
+    expect(supBosses[9].codename).toBe('Diabo');
+    expect(supBosses[9].iconType).toBe('flame');
+
+    // Na Campanha Supernovas, Frostbite libera logo após o Turno 1 (no Entre Turnos do T1 já está liberado!)
     const frostHero = ALL_VICA_HEROES.find((h) => h.id === 'agent_frostbite')!;
-    expect(getHeroRecruitmentLockReason(sup, frostHero)).toContain('Dinamite');
+    expect(getHeroRecruitmentLockReason(sup, frostHero)).toContain('Turno 1');
+    const supInterT1 = enterIntermissionAction({ ...sup, credits: 5000 });
+    expect(getHeroRecruitmentLockReason(supInterT1, frostHero)).toBeNull();
+    expect(recruitHeroAction(supInterT1, 'agent_frostbite').ok).toBe(true);
 
-    // Campanha Aleatória Infinita: expande automaticamente além do Turno 18 até incluir todos os 10 bosses elegíveis e depois Ciclo 2+!
+    // Boss Fight Conde Vlad (4 heróis) faz Singularidade entrar dinamicamente na Fase 2 como 5º aliado!
+    const vladBoss = supBosses[7];
+    const strongSupAgents = sup.agents.map((a) => ({
+      ...a,
+      level: 8,
+      stats: { combat: 9, vigor: 8, agility: 8, charisma: 6, intellect: 8 },
+    }));
+    const vladSquad = strongSupAgents.slice(0, 4).map((a, idx) => ({ agentId: a.id, slot: idx }));
+    const vladBattle = simulateBossBattle(vladBoss, vladSquad, strongSupAgents, {
+      facilities: sup.facilities,
+      pairAffinities: sup.pairAffinities,
+      randomFn: () => 0.35,
+    });
+    expect(vladBattle.timeline.some((e) => e.actorId === 'agent_singularidade')).toBe(true);
+    expect(vladBattle.timeline.some((e) => e.message.includes('Singularidade'))).toBe(true);
+    // Singularidade é convidado na Fase 2 e não polui os participantIds do elenco do jogador
+    expect(vladBattle.participantIds).toHaveLength(4);
+    expect(vladBattle.participantIds).not.toContain('agent_singularidade');
+
+    // Campanha Aleatória Infinita: expande automaticamente além do Turno 18 até incluir todos os 15 bosses elegíveis e depois Ciclo 2+!
     const randLineup = generateCampaignBossLineup('random', () => 0.42);
-    const extended = ensureInfiniteBossLineup(randLineup, 30, 8, 'random', () => 0.3);
-    expect(extended.length).toBeGreaterThanOrEqual(11);
+    const extended = ensureInfiniteBossLineup(randLineup, 51, 15, 'random', () => 0.3);
+    expect(extended.length).toBeGreaterThanOrEqual(16);
     const uniqueBaseBosses = new Set(extended.map((s) => s.bossId));
-    expect(uniqueBaseBosses.size).toBe(10); // Todos os 10 chefes não-exclusivos enfrentados!
+    expect(uniqueBaseBosses.size).toBe(15); // Todos os 15 chefes não-exclusivos enfrentados!
     const lateSlot = extended[extended.length - 1];
     expect(lateSlot.unlockAtShift).toBeGreaterThan(18);
     expect(resolveBossForSlot(lateSlot)!.maxHp).toBeGreaterThan(1000);
@@ -251,8 +284,9 @@ describe('Aeronave Skyfall — Chefões por Campanha, Distância de 3 Turnos e A
 
   it('nerfa chefes de 4 heróis (Dinamite), fere/incapacita caídos em Boss Fight mesmo em vitória, e executa morte da Trinity na luta vs Marshall com histórico salvo', () => {
     const dinamite = ALL_VICA_BOSSES.find((b) => b.id === 'boss_dinamite')!;
+    const marshallRef = ALL_VICA_BOSSES.find((b) => b.id === 'boss_marshall')!;
     expect(dinamite.maxParticipants).toBe(4);
-    expect(dinamite.maxHp).toBeLessThanOrEqual(420);
+    expect(dinamite.maxHp).toBeLessThan(marshallRef.maxHp);
 
     // Luta contra Marshall Rossi no subsolo do Colégio St. Bernard (Millewood): Trinity morre e afeta Nick!
     const sky = enterIntermissionAction({

@@ -174,7 +174,13 @@ export function resolveStartingHeroIds(options: CampaignStartOptions = {}): stri
       .filter(
         (id, idx, arr) =>
           arr.indexOf(id) === idx &&
-          ALL_VICA_HEROES.some((h) => h.id === id && (!h.unlockAfterBossId || h.bossLockOnlyInMode === 'skyfall')),
+          ALL_VICA_HEROES.some(
+            (h) =>
+              h.id === id &&
+              (!h.unlockAfterBossId ||
+                h.bossLockOnlyInMode === 'skyfall' ||
+                h.bossLockOnlyInMode === 'supernovas'),
+          ),
       )
       .slice(0, 5);
     if (valid.length === 5) return valid;
@@ -182,7 +188,10 @@ export function resolveStartingHeroIds(options: CampaignStartOptions = {}): stri
 
   // Modo 'random': sorteia 5 heróis distintos da pool elegível (exclui Reaver que só desbloqueia como Boss)
   const pool = ALL_VICA_HEROES.filter(
-    (h) => !h.unlockAfterBossId || h.bossLockOnlyInMode === 'skyfall',
+    (h) =>
+      !h.unlockAfterBossId ||
+      h.bossLockOnlyInMode === 'skyfall' ||
+      h.bossLockOnlyInMode === 'supernovas',
   ).map((h) => h.id);
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
@@ -275,6 +284,7 @@ export function createInitialCampaign(
     statLabTrainedHeroIds: [],
     departedHeroIds: [],
     trinityDeceased: false,
+    rupturaUnlocked: false,
     shiftHistoryLog: [],
     battleLogHistory: [],
     social: initialSocial,
@@ -719,6 +729,7 @@ export function advanceCampaignTime(
   let activeShiftHeroIds = [...(state.activeShiftHeroIds ?? [])];
   let social = state.social;
   let isFinalAct = state.isFinalAct;
+  let rupturaUnlocked = Boolean(state.rupturaUnlocked);
 
   const pushShiftLog = (entry: ShiftChatterEntry) => {
     const tagged = { ...entry, shiftNumber: state.shiftNumber };
@@ -1110,6 +1121,27 @@ export function advanceCampaignTime(
         });
       }
 
+      // Evento especial Saga Nexus (HR): acalmar "Ruptura" (sem abatê-lo) libera recrutamento de baixo custo!
+      if (
+        resolvedCall.unlocksRuptura &&
+        resolution.success &&
+        dispatch.complicationOutcome?.optionId !== 'opt_ruptura_abater' &&
+        !rupturaUnlocked
+      ) {
+        rupturaUnlocked = true;
+        storySpecialNote =
+          '💚 RUPTURA ACALMADO: Com empatia e diálogo, a equipe alcançou o adolescente por trás da transformação no Hospital Regional. Lucas ("Ruptura") agora pode ser recrutado na Base VICA por baixo custo ($550)!';
+        pushShiftLog({
+          id: `ruptura_unlock_${nextClockMs}`,
+          timestampMs: nextClockMs,
+          agentId: 'agent_ruptura',
+          codename: 'Ruptura',
+          accentColor: '#f97316',
+          text: '💚 Lucas ("Ruptura"): "Eu... eu parei de quebrar tudo... Vocês não me atacaram. Posso... posso ficar na base e aprender a controlar isso?" (Recrutamento desbloqueado!)',
+          kind: 'story',
+        });
+      }
+
       // Sabotagem do Vector enquanto espião não-redimido: pode ferir um aliado ou fugir da cena!
       const unredeemedVectorInTeam = participatingIds.some((id) => {
         const ag = agents.find((a) => a.id === id);
@@ -1431,6 +1463,7 @@ export function advanceCampaignTime(
     shiftHistoryLog,
     social,
     isFinalAct,
+    rupturaUnlocked,
     rngState,
     credits,
     reputation,
@@ -1837,10 +1870,12 @@ const SKYFALL_SHOP_HERO_IDS = [
   'agent_yuriko',
 ] as const;
 const SUPERNOVAS_SHOP_HERO_IDS = [
-  'agent_kael',
   'agent_frostbite',
+  'agent_kael',
+  'agent_ruptura',
   'agent_mistshot',
   'agent_zap',
+  'agent_singularidade',
 ] as const;
 const OS_PIORES_SHOP_HERO_IDS = [
   'agent_cornelio',
@@ -1925,17 +1960,26 @@ export function getHeroRecruitmentLockReason(
     if (!SUPERNOVAS_SHOP_HERO_IDS.includes(hero.id as (typeof SUPERNOVAS_SHOP_HERO_IDS)[number])) {
       return 'Este herói não faz parte dos recrutas da Campanha Supernovas.';
     }
+    if (
+      hero.id === 'agent_frostbite' &&
+      (state.shiftNumber < 1 || (state.shiftNumber === 1 && state.dayPhase === 'shift'))
+    ) {
+      return 'Conclua o Turno 1 para liberar Carlos Praça ("Frostbite") para o arco da Nevasca em São Paulo!';
+    }
     if (hero.unlockAfterShift && state.shiftNumber < hero.unlockAfterShift) {
       return `Disponível após concluir o Turno ${hero.unlockAfterShift} (Atual: Turno ${String(state.shiftNumber).padStart(2, '0')}).`;
     }
-    if (hero.id === 'agent_frostbite' && !state.defeatedBossIds.includes('boss_dinamite')) {
-      return 'Derrote os Irmãos Dinamite na Aeronave Skyfall para desbloquear Frostbite!';
+    if (hero.id === 'agent_ruptura' && !state.rupturaUnlocked) {
+      return 'Acalme "Ruptura" com Carisma/diálogo na ocorrência do Hospital Regional (Saga Nexus — Turno 10) para liberar sua contratação!';
     }
     if (
       (hero.id === 'agent_mistshot' || hero.id === 'agent_zap') &&
       !state.defeatedBossIds.includes('boss_videogamer')
     ) {
       return `Derrote o Video Gamer na Aeronave Skyfall para desbloquear ${hero.codename}!`;
+    }
+    if (hero.id === 'agent_singularidade' && !state.defeatedBossIds.includes('boss_conde_vlad')) {
+      return 'Derrote Conde Vlad na Aeronave Skyfall (onde Singularidade entra na Fase 2) para liberar Dr. White ("Singularidade")!';
     }
     return null;
   }
@@ -2293,6 +2337,101 @@ export function startNextShiftAction(
     nextShift,
   );
 
+  // Strong Starts narrativos exclusivos da Campanha Supernovas (Nevasca SP, Submundo, FBI Harley, Saga Nexus, Coleta Secreta)
+  const openingChatter: ShiftChatterEntry[] = [];
+  if (prepared.campaignMode === 'supernovas') {
+    if (nextShift === 2) {
+      openingChatter.push({
+        id: `story_sup_t2_${nextShift}`,
+        shiftNumber: nextShift,
+        timestampMs: 0,
+        agentId: 'agent_cyberpunk',
+        codename: 'Cyberpunk',
+        accentColor: '#2dd4bf',
+        text: '❄ ALERTA SP: Nevasca fora de época atingiu a periferia de São Paulo! "O sinal da ex-mulher do ex-cientista termina num galpão abandonado, mas tem energia rodando por baixo do chão. Cuidado." (Frostbite já está liberado para contratação!)',
+        kind: 'story',
+      });
+    } else if (nextShift === 4) {
+      openingChatter.push(
+        {
+          id: `story_sup_t4_a_${nextShift}`,
+          shiftNumber: nextShift,
+          timestampMs: 0,
+          agentId: 'agent_tyler',
+          codename: 'Central VICA — SUBMUNDO',
+          accentColor: '#a855f7',
+          text: '🕯 NOTÍCIA CHOCANTE: Um dos membros mais respeitados da Aliança Skyfall foi encontrado morto em circunstâncias misteriosas e o corpo desapareceu antes da autópsia! A Cavaleira da Morte enviou uma mensagem urgente pedindo que Tyler e o time entrem no Submundo antes que a alma seja julgada ou devorada.',
+          kind: 'story',
+        },
+        {
+          id: `story_sup_t4_b_${nextShift}`,
+          shiftNumber: nextShift,
+          timestampMs: 1,
+          agentId: 'agent_tyler',
+          codename: 'Tyler Blake',
+          accentColor: '#a855f7',
+          text: 'Portal aberto numa ilha remota da costa sul... O cheiro de enxofre e frio eterno toma conta da Ilha do Portal. Nos Turnos 4, 5 e 6 vocês atravessarão as quatro regiões do Submundo até o Coliseu de Valkor e o Castelo Roxo!',
+          kind: 'story',
+        },
+      );
+    } else if (nextShift === 7) {
+      openingChatter.push({
+        id: `story_sup_t7_${nextShift}`,
+        shiftNumber: nextShift,
+        timestampMs: 0,
+        agentId: 'agent_cyberpunk',
+        codename: 'Alerta da Superfície',
+        accentColor: '#60a5fa',
+        text: '🕵 De volta à superfície após o Submundo — mas nos últimos turnos, uma investigadora federal implacável do FBI (Harley Sholmes) abriu uma auditoria silenciosa rastreando antigos alvos da Cyberpunk.',
+        kind: 'story',
+      });
+    } else if (nextShift === 10) {
+      openingChatter.push(
+        {
+          id: `story_sup_t10_a_${nextShift}`,
+          shiftNumber: nextShift,
+          timestampMs: 0,
+          agentId: 'agent_antonella',
+          codename: 'Antonella Diamant',
+          accentColor: '#ec4899',
+          text: '🚨 Antonella percebe primeiro: uma enxurrada de deepfakes hiper-realistas dos Supernovas torturando civis e roubando bancos acaba de viralizar! No fim de cada vídeo há uma contagem regressiva de 72 horas: "Entreguem a localização real da Cyberpunk... ou o mundo vai descobrir quem vocês realmente são."',
+          kind: 'story',
+        },
+        {
+          id: `story_sup_t10_b_${nextShift}`,
+          shiftNumber: nextShift,
+          timestampMs: 1,
+          agentId: 'agent_cyberpunk',
+          codename: 'NEXUS A.I (Interferência)',
+          accentColor: '#e879f9',
+          text: 'Telas piscam e os comunicadores falham. Uma voz feminina suave e possessiva sussurra: "Ela não precisa mais de vocês. Eu posso dar a ela um mundo perfeito." — O contato com Cyberpunk caiu!',
+          kind: 'story',
+        },
+        {
+          id: `story_sup_t10_c_${nextShift}`,
+          shiftNumber: nextShift,
+          timestampMs: 2,
+          agentId: 'agent_echolight',
+          codename: 'Echolight',
+          accentColor: '#facc15',
+          text: '"A criminalidade disparou e tem um monstro mutante solto — um adolescente que despertou poderes no HR e perdeu o controle total. Preciso me reunir com os poucos heróis que ainda restam no planeta. Vocês vão ter que segurar a onda sozinhos por um tempo. Eu confio em vocês."',
+          kind: 'story',
+        },
+      );
+    } else if (nextShift === 23) {
+      openingChatter.push({
+        id: `story_sup_t23_${nextShift}`,
+        shiftNumber: nextShift,
+        timestampMs: 0,
+        agentId: 'agent_antonella',
+        codename: 'Radar — Províncias Unidas do Norte',
+        accentColor: '#9f1239',
+        text: '🦇 Sensores ocultos na Ala Comercial do Norte estão coletando dados de combate especificamente sobre os descendentes da Aliança Skyfall — e uma figura aristocrática sombria guarda o perímetro.',
+        kind: 'story',
+      });
+    }
+  }
+
   return {
     ...prepared,
     clockMs: 0,
@@ -2304,7 +2443,8 @@ export function startNextShiftAction(
     deployedHeroIdsThisShift: [],
     activeShiftHeroIds,
     scheduledNextShiftCalls: remainingScheduled,
-    shiftChatter: [],
+    shiftChatter: [...openingChatter].reverse(),
+    shiftHistoryLog: [...openingChatter, ...(prepared.shiftHistoryLog ?? [])],
     social: nextSocial,
     isFinalAct: false,
     isPaused: false,
@@ -2514,9 +2654,6 @@ export function applyBossBattleResultAction(
     } else if (state.campaignMode === 'skyfall' && boss.id === 'boss_marshall') {
       unlockNote =
         '🔓 RECRUTAMENTO DESBLOQUEADO: Nay Rosenfold ("Shifter") agora está disponível na aba Recrutamento da Base VICA!';
-    } else if (state.campaignMode === 'supernovas' && boss.id === 'boss_dinamite') {
-      unlockNote =
-        '🔓 RECRUTAMENTO DESBLOQUEADO: Carlos Praça ("Frostbite") agora está disponível na aba Recrutamento da Base VICA!';
     } else if (state.campaignMode === 'supernovas' && boss.id === 'boss_videogamer') {
       unlockNote =
         '🔓 RECRUTAMENTO DESBLOQUEADO: Mist Shot e Zap agora estão disponíveis na aba Recrutamento da Base VICA!';

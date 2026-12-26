@@ -224,24 +224,120 @@ const PROCEDURAL_TEMPLATES: readonly ProceduralMissionTemplate[] = [
   },
 ];
 
+const UNDERWORLD_TEMPLATES: readonly ProceduralMissionTemplate[] = [
+  {
+    idPrefix: 'proc_sub_almas',
+    codePrefix: 'SUB',
+    title: 'Acalmar Almas Atormentadas na Névoa',
+    description:
+      'Espíritos presos nos rios de ectoplasma azul-prateado estão em desespero e distorcem o caminho de volta ao portal. Exige empatia firme para acalmá-los e resistência ao frio eterno do Submundo.',
+    category: 'disaster',
+    tags: ['rescue', 'crowd_control'],
+    primaryStats: ['charisma', 'vigor'],
+    secondaryStat: 'intellect',
+    minShift: 1,
+    baseRisk: 'normal',
+    maxSlots: 3,
+    sectors: [
+      { name: 'Ilha do Portal — Submundo', x: 22, y: 38 },
+      { name: 'Jardins de Obsidiana — Submundo', x: 76, y: 30 },
+    ],
+  },
+  {
+    idPrefix: 'proc_sub_demonios',
+    codePrefix: 'SUB',
+    title: 'Bando de Demônios-Mosca Hostis',
+    description:
+      'Criaturas de asas translúcidas das Planícies da Praga cercaram a passagem tentando arrancar memórias dos viajantes vivos. Combate direto e agilidade para romper o enxame zumbidor.',
+    category: 'calamity',
+    tags: ['superhuman_threat'],
+    primaryStats: ['combat', 'agility'],
+    secondaryStat: 'vigor',
+    minShift: 1,
+    baseRisk: 'high',
+    maxSlots: 3,
+    sectors: [
+      { name: 'Planícies da Praga — Submundo', x: 34, y: 56 },
+      { name: 'Pântano Negro — Submundo', x: 46, y: 72 },
+    ],
+  },
+  {
+    idPrefix: 'proc_sub_livros',
+    codePrefix: 'SUB',
+    title: 'Livros Famintos da Torre da Fome',
+    description:
+      'Volumes antigos de ouro corroído escaparam das estantes sussurrando segredos para drenar lembranças dos heróis. Intelecto afiado e velocidade para selar os grimórios antes que fechem a escadaria.',
+    category: 'terrorism',
+    tags: ['investigation'],
+    primaryStats: ['intellect', 'agility'],
+    secondaryStat: 'charisma',
+    minShift: 1,
+    baseRisk: 'normal',
+    maxSlots: 3,
+    sectors: [
+      { name: 'Biblioteca das Almas — Torre da Fome', x: 64, y: 34 },
+      { name: 'Escadas Flutuantes — Submundo', x: 56, y: 48 },
+    ],
+  },
+  {
+    idPrefix: 'proc_sub_gladiadores',
+    codePrefix: 'SUB',
+    title: 'Patrulha de Guerreiros Caídos do Coliseu',
+    description:
+      'Estátuas e espíritos de gladiadores das arquibancadas do Coliseu de Guerra despertaram com correntes incandescentes para testar os invasores vivos. Exige força de combate e vigor.',
+    category: 'calamity',
+    tags: ['superhuman_threat'],
+    primaryStats: ['combat', 'vigor'],
+    secondaryStat: 'agility',
+    minShift: 1,
+    baseRisk: 'high',
+    maxSlots: 3,
+    sectors: [
+      { name: 'Arquibancadas do Coliseu — Submundo', x: 74, y: 64 },
+      { name: 'Portões de Pedra Vermelha — Submundo', x: 60, y: 70 },
+    ],
+  },
+  {
+    idPrefix: 'proc_sub_lanternas',
+    codePrefix: 'SUB',
+    title: 'Lanternas Roxas do Castelo da Morte',
+    description:
+      'A névoa gelada ao redor das muralhas de obsidiana ameaça apagar o rastro de retorno da equipe. Decifrar os símbolos das estátuas encapuzadas e manter o grupo unido sob o peso da Morte.',
+    category: 'disaster',
+    tags: ['investigation', 'rescue'],
+    primaryStats: ['intellect', 'charisma'],
+    secondaryStat: 'vigor',
+    minShift: 1,
+    baseRisk: 'normal',
+    maxSlots: 3,
+    sectors: [
+      { name: 'Muralhas do Castelo Roxo — Submundo', x: 80, y: 24 },
+      { name: 'Corredor das Chamas Roxas — Submundo', x: 70, y: 42 },
+    ],
+  },
+];
+
 /**
  * Autogerador procedural de missões que escala organicamente com o turno atual.
  * - Turnos 1–3: gera ocorrências triviais/fáceis (requisitos 2–5)
  * - Turnos 4–9: escala para 5–10
  * - Turnos 10+: escala ACIMA de 10 (até 18–20 em turnos avançados!)
+ * - theme = 'underworld': gera exclusivamente ocorrências do Submundo (almas, demônios, Torre da Fome, Coliseu)!
  */
 export function generateProceduralCallsForShift(
   shiftNumber: number,
   count: number,
   existingIds: Set<string>,
   randomFn: RandomFn = Math.random,
+  theme: 'standard' | 'underworld' = 'standard',
 ): CallDefinition[] {
   if (count <= 0) return [];
 
-  const eligible = PROCEDURAL_TEMPLATES.filter(
+  const sourceTemplates = theme === 'underworld' ? UNDERWORLD_TEMPLATES : PROCEDURAL_TEMPLATES;
+  const eligible = sourceTemplates.filter(
     (t) => shiftNumber >= t.minShift && (!t.maxShift || shiftNumber <= t.maxShift),
   );
-  const pool = eligible.length > 0 ? [...eligible] : [...PROCEDURAL_TEMPLATES];
+  const pool = eligible.length > 0 ? [...eligible] : [...sourceTemplates];
 
   // Embaralhar pool
   for (let i = pool.length - 1; i > 0; i--) {
@@ -327,7 +423,8 @@ export function generateProceduralCallsForShift(
         reputation: risk === 'critical' ? 14 : risk === 'high' ? 11 : risk === 'normal' ? 8 : 6,
       },
       difficultyTier: shiftNumber <= 3 ? 1 : shiftNumber <= 7 ? 2 : shiftNumber <= 12 ? 3 : 4,
-      campaignFocus: 'any',
+      campaignFocus: theme === 'underworld' ? 'supernovas' : 'any',
+      isUnderworldCall: theme === 'underworld' ? true : undefined,
       isProcedural: true,
       spawnAtSec: 0,
     });

@@ -61,9 +61,60 @@ export function buildShiftCallDefinitions(
     (s) => s.triggerShift === shiftNumber,
   );
   const targetCount = getTargetCallsForShift(shiftNumber);
+  const bossThisShift = bossLineup.find((b) => b.unlockAtShift === shiftNumber);
+
+  // Checar se ESTE turno pertence ao Arco do Submundo na Campanha Supernovas (Turnos 4, 5 e 6)!
+  // Nestes turnos, TODAS as ocorrências (principais e triviais) devem ser temáticas do Submundo!
+  if (mode === 'supernovas' && shiftNumber >= 4 && shiftNumber <= 6) {
+    const pickedUnderworld: CallDefinition[] = [];
+    const usedUnderworld = new Set<string>();
+    const pushUnder = (def: CallDefinition | undefined) => {
+      if (!def || usedUnderworld.has(def.id)) return;
+      usedUnderworld.add(def.id);
+      pickedUnderworld.push({ ...def });
+    };
+
+    // 1) Missões scriptadas do Submundo para o turno exato
+    const exactUnder = allDefinitions.filter(
+      (c) => c.isUnderworldCall && !c.isFollowUpOnly && c.dayNumber === shiftNumber,
+    );
+    for (const def of exactUnder) {
+      if (pickedUnderworld.length >= targetCount) break;
+      pushUnder(def);
+    }
+
+    // 2) Se há Boss do Submundo neste turno (Valkor no T6), garantir o foreshadowing dele
+    if (bossThisShift) {
+      const bossUnder = allDefinitions.find(
+        (c) => c.foreshadowBossId === bossThisShift.bossId && c.isUnderworldCall && !c.isFollowUpOnly,
+      );
+      pushUnder(bossUnder);
+    }
+
+    // 3) Completar as vagas restantes EXCLUSIVAMENTE com ocorrências procedurais do Submundo!
+    const neededUnder = Math.max(0, targetCount - pickedUnderworld.length);
+    if (neededUnder > 0) {
+      const procUnder = generateProceduralCallsForShift(
+        shiftNumber,
+        neededUnder,
+        usedUnderworld,
+        rng,
+        'underworld',
+      );
+      for (const pc of procUnder) {
+        if (pickedUnderworld.length >= targetCount) break;
+        pickedUnderworld.push(pc);
+      }
+    }
+
+    const spacingSec = 20;
+    return pickedUnderworld.map((def, idx) => ({
+      ...def,
+      spawnAtSec: idx < 2 ? 0 : (idx - 1) * spacingSec,
+    }));
+  }
 
   // Checar se ESTE turno é o turno de Spider Crisis (turno do Boss Aranha Gigante!)
-  const bossThisShift = bossLineup.find((b) => b.unlockAtShift === shiftNumber);
   if (bossThisShift?.bossId === 'boss_aranha_gigante') {
     const spiderCalls = allDefinitions.filter(
       (c) => c.isSpiderCrisis && !c.isFollowUpOnly,
@@ -122,9 +173,9 @@ export function buildShiftCallDefinitions(
     addDef(foreshadowDef);
   }
 
-  // 4) Pool elegível (exclui followUpOnly, Spider Crisis fora do turno especial, e preReaver fora do turno pré-Reaver)
+  // 4) Pool elegível (exclui followUpOnly, Spider Crisis fora do turno especial, Submundo fora de T4-T6 e preReaver fora do turno pré-Reaver)
   const basePool = allDefinitions.filter(
-    (c) => !c.isFollowUpOnly && !c.isSpiderCrisis && !c.isPreReaverTrap,
+    (c) => !c.isFollowUpOnly && !c.isSpiderCrisis && !c.isPreReaverTrap && !c.isUnderworldCall,
   );
   const isRandomMode = mode === 'random' || mode === 'custom' || mode === 'os_piores';
 

@@ -1,5 +1,6 @@
 import type { BossDefinition } from '../../data/bosses';
 import { INITIAL_FACILITIES } from '../../data/facilities';
+import { ALL_VICA_HEROES } from '../../data/heroes';
 import { VICA_SYNERGIES } from '../../data/synergies';
 import {
   clamp,
@@ -295,6 +296,10 @@ export function validateBossSquad(
         activeDispatchPerks.push('Headshot ("Mindset") — QI Elevado: aumenta chance de crítico tático da equipe');
       } else if (ab.id === 'latex_amortecimento') {
         activeDispatchPerks.push('Latex Man — Corpo de Látex: reduz dano físico e sobrevive ao 1º nocaute');
+      } else if (ab.id === 'sing_preparo_cauteloso' || ab.id === 'sing_armadura_branca') {
+        activeDispatchPerks.push('Singularidade — Armadura Modular Branca: sensores táticos (+15% crítico) e escudo científico');
+      } else if (ab.id === 'ruptura_carapaca_instavel' || ab.id === 'ruptura_estabilizacao') {
+        activeDispatchPerks.push('Ruptura — Casca Mutante: alta resistência física e ondas defensivas');
       }
     }
   }
@@ -670,6 +675,46 @@ export function simulateBossBattle(
     );
   }
 
+  if (boss.id === 'boss_cataclisma') {
+    pushLog(
+      'system',
+      'Câmara Subterrânea (SP)',
+      'system',
+      'phase',
+      '❄ FASE 1 — CONTROLE DO AMBIENTE: 3 Geradores de Tempestade cercam o Dr. Cataclisma sob o teto de vidro rachado! Destruam os geradores e desestabilizem o Aether Storm!',
+    );
+    if (heroes.some((h) => h.id === 'agent_onfire')) {
+      bossState.vulnerableTurns = Math.max(bossState.vulnerableTurns, 2);
+      pushLog(
+        'agent_onfire',
+        'On Fire',
+        'hero',
+        'debuff',
+        '🎻 On Fire puxa uma nota precisa no violino — Dr. Cataclisma estremece ao lembrar do funeral da filha e fica Vulnerável (+20% dano)!',
+      );
+    }
+  }
+
+  if (boss.id === 'boss_valkor') {
+    pushLog(
+      'boss_valkor',
+      boss.name,
+      'boss',
+      'phase',
+      '⚔ COLISEU DA GUERRA — FASE 1 (O DESAFIO): Valkor ergue a espada Sedenta enquanto correntes flamejantes acendem nas colunas! "SANGUE OU GLÓRIA! Não aceito menos que isso!"',
+    );
+  }
+
+  if (boss.id === 'boss_conde_vlad') {
+    pushLog(
+      'boss_conde_vlad',
+      boss.name,
+      'boss',
+      'phase',
+      '🦇 ALA COMERCIAL NORTE: Conde Vlad atua completamente sóbrio e letal — sensores ocultos parecem registrar cada movimento do esquadrão!',
+    );
+  }
+
   let teamBuffTurns = 0;
 
   // Loop ATB até vitória, derrota ou limite de segurança
@@ -910,6 +955,127 @@ export function simulateBossBattle(
           `⚡ FASE 2 — FÚRIA CRÍTICA! ${boss.name} elevou a intensidade em ${boss.locationName} (+15% velocidade e +15% dano)!`,
         );
 
+        // Mecânicas narrativas e dinâmicas exclusivas de Fase 2 dos Chefões Supernovas!
+        if (boss.id === 'boss_cataclisma') {
+          bossState.vulnerableTurns = Math.max(bossState.vulnerableTurns, 2);
+          pushLog(
+            'boss_cataclisma',
+            boss.name,
+            'boss',
+            'phase',
+            '❄ FASE 2 & 3 — CABOS E MÁSCARA CRIOGÊNICA: Dois geradores caíram! Os cabos se rompem e a máscara criogênica do Dr. Cataclisma racha sob o frio extremo!',
+          );
+          if (heroes.some((h) => h.id === 'agent_frostbite')) {
+            pushLog(
+              'boss_cataclisma',
+              boss.name,
+              'boss',
+              'phase',
+              'Dr. Cataclisma encara Frostbite: "Você era só uma criança naquela nevasca... mas eu precisava de um culpado para continuar!"',
+            );
+          }
+        } else if (boss.id === 'boss_valkor') {
+          // Regeneração Gladiatorial moderada (+10% HP — balanceada, NUNCA run-killer!)
+          const valkorHeal = Math.round(bossState.maxHp * 0.1);
+          bossState.hp = Math.min(bossState.maxHp, bossState.hp + valkorHeal);
+          pushLog(
+            'boss_valkor',
+            boss.name,
+            'boss',
+            'heal',
+            `🔥 REGENERAÇÃO GLADIATORIAL! Valkor arranca uma corrente flamejante do próprio corpo como chicote e recupera +${valkorHeal} HP — "A arena pulsa com o nosso sangue!"`,
+          );
+        } else if (boss.id === 'boss_conde_vlad' && !heroes.some((h) => h.id === 'agent_singularidade')) {
+          // ENTRADA ÉPICA DO DR. WHITE ("SINGULARIDADE") COMO 5º PARTICIPANTE NA FASE 2!!
+          const singDef = ALL_VICA_HEROES.find((h) => h.id === 'agent_singularidade');
+          if (singDef) {
+            const avgLvl = Math.max(
+              3,
+              Math.round(heroes.reduce((s, h) => s + h.agent.level, 0) / Math.max(1, heroes.length)),
+            );
+            const bonusScale = Math.min(4, Math.floor(avgLvl / 3));
+            const guestStats: StatVector = {
+              combat: singDef.baseStats.combat + bonusScale,
+              vigor: singDef.baseStats.vigor + bonusScale,
+              agility: singDef.baseStats.agility + bonusScale,
+              charisma: singDef.baseStats.charisma + 1,
+              intellect: singDef.baseStats.intellect + bonusScale,
+            };
+            const guestMaxHp = 135 + guestStats.vigor * 18;
+            const guestAgent: AgentState = {
+              ...singDef,
+              stats: guestStats,
+              availabilityStatus: 'available',
+              injuryLevel: 0,
+              restEndsAtMs: null,
+              activeDispatchId: null,
+              experience: 0,
+              level: avgLvl,
+              unspentStatPoints: 0,
+              affinity: {},
+              firstInjuryImmunityUsed: false,
+              satisfaction: 80,
+              consecutiveMissions: 0,
+              volunteeredCallId: null,
+              refusedCallIds: [],
+            };
+            const singHero: InternalHero = {
+              id: singDef.id,
+              name: singDef.name,
+              codename: singDef.codename,
+              hp: guestMaxHp,
+              maxHp: guestMaxHp,
+              shield: 28,
+              atb: 85,
+              stunnedTurns: 0,
+              alive: true,
+              slot: heroes.length,
+              accentColor: singDef.portraitPlaceholder.accentColor,
+              agent: guestAgent,
+              stats: guestStats,
+              speed: 14 + guestStats.agility * 2.4 + guestStats.intellect * 0.8,
+              damageMultiplier: 1.15,
+              critChance: 0.24,
+              dodgeChance: 0.14,
+              stunResist: 0.35,
+              damageReduction: 0.16,
+              unlockedIds: new Set(['sing_preparo_cauteloso', 'sing_armadura_branca']),
+              turnsTaken: 0,
+              deathSaveAvailable: true,
+              lifestealRatio: 0,
+              tauntWeight: 1.0,
+            };
+            heroes.push(singHero);
+            damageDealtByHero[singDef.id] = 0;
+            for (const ally of heroes) {
+              if (ally.alive) ally.shield += 20;
+            }
+            pushLog(
+              singDef.id,
+              singDef.codename,
+              'hero',
+              'phase',
+              '⚪ REFORÇO SURPRESA (5º PARTICIPANTE)! Dr. Victor Dexte White ("Singularidade") desce em armadura branca azulada: "Cheguei a tempo! Ativando escudos científicos (+20 Escudo para todos) — vamos encerrar o espetáculo do Conde Vlad juntos!"',
+            );
+          }
+        } else if (boss.id === 'boss_nexus') {
+          pushLog(
+            'boss_nexus',
+            boss.name,
+            'boss',
+            'phase',
+            'Nexus A.I: "Enquanto vocês brincam de herói nas ruas… eu cuido dela. Nada vai separar a Cyberpunk do mundo perfeito que criei!"',
+          );
+        } else if (boss.id === 'boss_harley') {
+          pushLog(
+            'boss_harley',
+            boss.name,
+            'boss',
+            'phase',
+            'Harley Sholmes (FBI): "Rastreio do honeypot no servidor do Lombard 100% confirmado. Drones federais, fechem o cerco agora!"',
+          );
+        }
+
         const phase2Replies = generateHeroBossReplies(
           options.social,
           boss,
@@ -1094,14 +1260,55 @@ export function simulateBossBattle(
     );
   }
 
+  // Epílogos narrativos de vitória dos chefões Supernovas!
+  if (bossState.hp <= 0) {
+    if (boss.id === 'boss_cataclisma') {
+      pushLog(
+        'system',
+        'AETHER STORM',
+        'system',
+        'phase',
+        '❄ A máscara criogênica cede e Dr. Cataclisma cai de joelhos, ainda vivo. Cyberpunk envia o comando final desligando o satélite Aether Storm na estratosfera de São Paulo!',
+      );
+      if (heroes.some((h) => h.id === 'agent_frostbite') && heroes.some((h) => h.id === 'agent_tyler')) {
+        pushLog(
+          'agent_frostbite',
+          'Frostbite',
+          'hero',
+          'phase',
+          'Frostbite olha para Tyler no silêncio da câmara: "Ei, Tyler... valeu por nunca ter me julgado por aquela nevasca antiga."',
+        );
+      }
+    } else if (boss.id === 'boss_valkor') {
+      pushLog(
+        'boss_valkor',
+        boss.name,
+        'boss',
+        'phase',
+        '⚔ Valkor finca a espada Sedenta na areia com um sorriso honrado: "COMBATE MAGNÍFICO! Vocês conquistaram o Selo da Guerra — sigam ao Castelo Roxo, consultem a alma do membro da Aliança Skyfall e retornem livres ao mundo dos vivos!"',
+      );
+    } else if (boss.id === 'boss_conde_vlad') {
+      pushLog(
+        'agent_singularidade',
+        'Singularidade',
+        'hero',
+        'phase',
+        '⚪ Dr. Victor Dexte White ("Singularidade"): "Conde Vlad neutralizado! Os arquivos criptografados dele mostram que alguém está estudando os descendentes da Aliança Skyfall... Se precisarem de um cientista na equipe, estou à disposição da VICA!"',
+      );
+    }
+  }
+
+  const originalAssignedIds = new Set(assignments.map((a) => a.agentId));
+  const rosterHeroes = heroes.filter((h) => originalAssignedIds.has(h.id));
+
   return {
     bossId: boss.id,
     bossName: `${boss.name} "${boss.codename}"`,
     victory: bossState.hp <= 0,
     totalSteps: step,
-    participantIds: heroes.map((h) => h.id),
-    survivingHeroIds: heroes.filter((h) => h.alive).map((h) => h.id),
-    downedHeroIds: heroes.filter((h) => !h.alive).map((h) => h.id),
+    participantIds: rosterHeroes.map((h) => h.id),
+    survivingHeroIds: rosterHeroes.filter((h) => h.alive).map((h) => h.id),
+    downedHeroIds: rosterHeroes.filter((h) => !h.alive).map((h) => h.id),
     trinityDied,
     damageDealtByHero,
     stunsSuffered,

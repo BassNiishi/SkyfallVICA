@@ -166,6 +166,7 @@ function normalizeLoadedCampaign(loaded: CampaignState): CampaignState {
       : [],
     departedHeroIds: Array.isArray(loaded.departedHeroIds) ? loaded.departedHeroIds : [],
     trinityDeceased: Boolean(loaded.trinityDeceased),
+    rupturaUnlocked: Boolean(loaded.rupturaUnlocked),
     shiftHistoryLog: Array.isArray(loaded.shiftHistoryLog) ? loaded.shiftHistoryLog : [],
     battleLogHistory: Array.isArray(loaded.battleLogHistory) ? loaded.battleLogHistory : [],
     social:

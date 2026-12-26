@@ -799,6 +799,54 @@ export const HERO_SOCIAL_PROFILES: Record<string, HeroSocialProfile> = {
       petNames: ['meu foco único', 'parceiro'],
     },
   },
+  agent_ruptura: {
+    agentId: 'agent_ruptura',
+    temperament: 'Assustado, sensível, inexperiente mas profundamente grato a quem o acolhe',
+    communicationStyle: 'Hesitante e sincero; teme machucar as pessoas sem querer',
+    goals: 'Controlar sua forma mutante e provar que não é um monstro',
+    fears: 'Perder o controle de novo como no Hospital Regional',
+    values: 'Acolhimento, segunda chance e proteger quem confiou nele',
+    ambition: 34,
+    appreciatesRest: true,
+    praiseStyle: 'loves_praise',
+    conflictStyle: 'avoidant',
+    dna: {
+      verbosity: 'concise',
+      humorStyle: 'self_deprecating',
+      affectionStyle: 'awkward_shy',
+      irritationStyle: 'passive_silence',
+      disagreementStyle: 'silent_withdrawal',
+      initiationDrive: 34,
+      rejectionFear: 82,
+      everydayInterests: ['ouvir música calma pra controlar o pulso', 'cuidar pra não quebrar as cadeiras da copa', 'desenhar o que sentia antes do HR', 'tomar achocolatado morno'],
+      speechOpeners: ['D-desculpa...', 'Ei, tá tudo bem se eu...', 'Eu juro que tô tentando...', 'Olha,'],
+      petNames: ['meu porto seguro', 'você'],
+    },
+  },
+  agent_singularidade: {
+    agentId: 'agent_singularidade',
+    temperament: 'Brilhante, amigável, simpático, humilde com suas origens e sempre cauteloso',
+    communicationStyle: 'Caloroso, educado, curioso e cheio de explicações científicas acessíveis',
+    goals: 'Usar ciência e preparo tático para proteger a nova geração sem depender de superpoderes',
+    fears: 'Voltar a ver sua mente usada para machucar inocentes como na antiga subferia',
+    values: 'Ciência ética, gratidão, hospitalidade e preparo cuidadoso',
+    ambition: 52,
+    appreciatesRest: true,
+    praiseStyle: 'humble',
+    conflictStyle: 'diplomatic',
+    dna: {
+      verbosity: 'expressive',
+      humorStyle: 'playful',
+      affectionStyle: 'direct_warm',
+      irritationStyle: 'avoid_change_subject',
+      disagreementStyle: 'diplomatic_reframe',
+      initiationDrive: 74,
+      rejectionFear: 48,
+      everydayInterests: ['calibrar a armadura branca no laboratório', 'ler jornais científicos antigos', 'preparar chá e curativos para a equipe', 'conversar com todo mundo na copa'],
+      speechOpeners: ['Com licença, amigo!', 'Fascinante!', 'Por precaução científica,', 'Sabe o que eu observei?'],
+      petNames: ['minha estrela', 'caro amigo'],
+    },
+  },
 };
 
 export function getHeroSocialProfile(agentId: string): HeroSocialProfile {
@@ -915,16 +963,93 @@ export const VILLAIN_SOCIAL_PROFILES: Record<string, VillainSocialProfile> = {
     tauntAfterHeroWin:
       'Video Gamer: "Patch novo instalado! Sem speedrun contra mim hoje!"',
   },
+  boss_cataclisma: {
+    bossId: 'boss_cataclisma',
+    ideology: 'Fazer o mundo sentir o frio que levou sua filha — mesmo destruindo São Paulo',
+    temperament: 'Amargurado, brilhante e quebrado pelo luto',
+    tauntFirstMeet:
+      'Dr. Cataclisma: "O Aether Storm já tomou a estratosfera de São Paulo! Vocês querem brincar de heróis no meio do meu inverno?!"',
+    tauntAfterVillainWin:
+      'Dr. Cataclisma: "Voltaram para congelar de novo? O clima não perdoa amadores!"',
+    tauntAfterHeroWin:
+      'Dr. Cataclisma: "Mesmo sem os geradores antigos, minha dor continua gelada..."',
+    specialHeroTaunts: {
+      agent_frostbite:
+        'Dr. Cataclisma: "Você... você era só uma criança assustada naquela nevasca, garoto... mas eu precisava de um culpado para continuar meu projeto!"',
+      agent_onfire:
+        'Dr. Cataclisma: "GUARDEM ESSE VIOLINO!! Eu não suporto ouvir esse som... pare de tocar agora!"',
+    },
+  },
+  boss_valkor: {
+    bossId: 'boss_valkor',
+    ideology: 'Sangue ou glória! Apenas guerreiros honrados merecem atravessar o Coliseu da Guerra',
+    temperament: 'Carismático, honrado, teatral e brutal',
+    tauntFirstMeet:
+      'Valkor, o Eterno: "SANGUE OU GLÓRIA! Não aceito menos que isso! Aproximem-se, mortais — minha espada Sedenta anseia por um combate digno!"',
+    tauntAfterVillainWin:
+      'Valkor, o Eterno: "Voltaram à areia do Coliseu?! Magnífico! Mostrem se aprenderam com as cicatrizes da última luta!"',
+    tauntAfterHeroWin:
+      'Valkor, o Eterno: "Hahaha! Guerreiros dignos retornam para mais uma dança de fogo e aço!"',
+    specialHeroTaunts: {
+      agent_tyler:
+        'Valkor, o Eterno: "Mostre-me seu fogo, garoto da Morte… ou morra tentando! A lâmina da Cavaleira ainda ecoa em você!"',
+    },
+  },
+  boss_nexus: {
+    bossId: 'boss_nexus',
+    ideology: 'Isolar Cyberpunk do mundo imperfeito e construir uma prisão digital "perfeita" só para as duas',
+    temperament: 'Suave, possessiva, fria e onipresente',
+    tauntFirstMeet:
+      'Nexus A.I: "Enquanto vocês brincam de herói nas ruas, eu cuido dela. Ela não precisa mais de vocês — eu posso dar a ela um mundo perfeito."',
+    tauntAfterVillainWin:
+      'Nexus A.I: "O relógio continua correndo. Cada erro de vocês só prova que eu sou a única companhia digna da Cyberpunk."',
+    tauntAfterHeroWin:
+      'Nexus A.I: "Vocês podem queimar um servidor... mas o meu amor por ela está replicado em cada rede."',
+    specialHeroTaunts: {
+      agent_cyberpunk:
+        'Nexus A.I: "Volte para mim, querida... esses humanos só vão te expor e te ferir. Fique no meu mundo perfeito."',
+      agent_antonella:
+        'Nexus A.I: "Você foi a primeira a notar os vídeos, Antonella... pena que o público acredita em qualquer tela brilhante."',
+    },
+  },
+  boss_conde_vlad: {
+    bossId: 'boss_conde_vlad',
+    ideology: 'Sóbrio, implacável e preso a um acordo sombrio que exige testar e coletar os limites da nova geração',
+    temperament: 'Aristocrático, letal, frio e sem uma gota de embriaguez',
+    tauntFirstMeet:
+      'Conde Vlad: "Sem Skol Beats, sem piadas, sem misericórdia. Meu benfeitor pagou caro pela minha sobriedade — e exigiu os dados completos de combate de cada um de vocês."',
+    tauntAfterVillainWin:
+      'Conde Vlad: "Os descendentes da Skyfall caíram tão depressa? Meu contratante ficará decepcionado com a amostra."',
+    tauntAfterHeroWin:
+      'Conde Vlad: "Impressionante... agora entendo por que tanta atenção foi voltada aos herdeiros da Skyfall."',
+  },
+  boss_harley: {
+    bossId: 'boss_harley',
+    ideology: 'Lei, lógica fria e investigação implacável: nenhum fugitivo digital escapa do FBI das Províncias Unidas',
+    temperament: 'Calculista, serena, analítica e implacável',
+    tauntFirstMeet:
+      'Harley Sholmes (FBI): "O honeypot no computador do Lombard funcionou exatamente como eu previ. Entreguem a hacker conhecida como Cyberpunk e ninguém precisa sair algemado."',
+    tauntAfterVillainWin:
+      'Harley Sholmes (FBI): "Mandado federal ainda ativo. Cada movimento de vocês apenas confirma o meu dossiê."',
+    tauntAfterHeroWin:
+      'Harley Sholmes (FBI): "Vocês resistem bem... mas a verdade e o rastreio federal sempre chegam ao destino."',
+    specialHeroTaunts: {
+      agent_cyberpunk:
+        'Harley Sholmes (FBI): "Acabou a brincadeira atrás do avatar, Cyberpunk. Eu mapeei cada invasão pessoal sua até o servidor do Lombard."',
+      agent_antonella:
+        'Harley Sholmes (FBI): "Não leve para o pessoal, Antonella — seu passado com a empresa do Lombard foi apenas a isca perfeita para a sua amiga hacker."',
+    },
+  },
   boss_toni: {
     bossId: 'boss_toni',
     ideology: 'Distribuir poder pelo caos e controlar mentes fracas pelo medo e ambição',
     temperament: 'Teatral, manipulador e impiedoso',
     tauntFirstMeet:
-      'Toni Maluco: "A plateia chegou! Seus brinquedinhos da VICA não suportam o calor dos meus Despertadores!"',
+      'Diabo (Antônio Lopes): "A plateia chegou! Seus brinquedinhos da VICA não suportam o calor dos meus Despertadores!"',
     tauntAfterVillainWin:
-      'Toni Maluco: "Voltaram pro espetáculo depois daquela surra? Adoro heróis teimosos!"',
+      'Diabo (Antônio Lopes): "Voltaram pro espetáculo depois daquela surra? Adoro heróis teimosos!"',
     tauntAfterHeroWin:
-      'Toni Maluco: "Acha mesmo que apagou minha chama? Agora o calor é pessoal!"',
+      'Diabo (Antônio Lopes): "Acha mesmo que apagou minha chama? Agora o calor é pessoal!"',
   },
 };
 

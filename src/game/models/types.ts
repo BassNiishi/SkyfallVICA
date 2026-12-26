@@ -87,7 +87,9 @@ export type EmblemType =
   | 'vector'
   | 'atom'
   | 'flame'
-  | 'blood';
+  | 'blood'
+  | 'singularity'
+  | 'rupture';
 
 export interface PortraitPlaceholder {
   initials: string;
@@ -777,6 +779,10 @@ export interface CallDefinition {
   isProcedural?: boolean;
   /** Se true, só entra quando disparada como Parte 2/3 ou evento especial */
   isFollowUpOnly?: boolean;
+  /** Se true, missão exclusiva do arco do Submundo (Turnos 4–6 Supernovas) */
+  isUnderworldCall?: boolean;
+  /** Se true, concluir/acalmar esta ocorrência desbloqueia Ruptura para recrutamento */
+  unlocksRuptura?: boolean;
   /** Rótulo visual de série (ex.: "Parte 1/3", "Parte 2/2") */
   partLabel?: string;
   /** Continuação disparada em caso de sucesso */
@@ -1009,6 +1015,8 @@ export interface CampaignState {
   statLabTrainedHeroIds: string[];
   /** Heróis que deixaram a equipe por eventos de história (ex.: General após briga com Eddie) */
   departedHeroIds: string[];
+  /** Evento narrativo: Ruptura foi acalmado com sucesso no HR e está liberado para recrutamento */
+  rupturaUnlocked?: boolean;
   /** Evento narrativo: Trinity (mãe do Nick) morreu na luta contra Marshall Rossi */
   trinityDeceased: boolean;
   /** Histórico persistente completo de todas as falas de turno (o texto nunca some!) */

@@ -523,6 +523,24 @@ const HERO_PROFILES: Record<string, HeroSoloProfile> = {
     soloSatDelta: 15,
     preferredPartners: ['agent_tyler', 'agent_onfire', 'agent_antonella'],
   },
+  agent_ruptura: {
+    greeting:
+      '*Segura os próprios braços trêmulos enquanto a energia pulsa devagar* "Eu... eu não quebrei nada no corredor hoje, né? Obrigado por não desistirem de mim depois do hospital..."',
+    soloOptionLabel: '"Você não é um monstro, Lucas. Respira fundo — você está seguro aqui com a gente."',
+    soloOptionResponse:
+      '*Sorri tímido, a energia instável se acalmando* "...Valeu, operador. Eu prometo me esforçar pra controlar isso e proteger as pessoas."',
+    soloSatDelta: 15,
+    preferredPartners: ['agent_onfire', 'agent_antonella', 'agent_frostbite', 'agent_kael'],
+  },
+  agent_singularidade: {
+    greeting:
+      '*Ajusta as placas branco-azuladas da armadura com um sorriso simpático* "Calibrei os módulos de campo e revisei a telemetria do último turno! Sem superpoderes, a gente compensa com ciência e cautela, não é?"',
+    soloOptionLabel: '"Sua mente brilhante e preparação mudam o jogo inteiro, Dr. White. Bem-vindo aos Supernovas."',
+    soloOptionResponse:
+      'Haha, fico honrado, operador! Se puder ajudar esses jovens a voltar pra casa inteiros, cada noite estudando valeu a pena.',
+    soloSatDelta: 13,
+    preferredPartners: ['agent_cyberpunk', 'agent_echolight', 'agent_antonella', 'agent_frostbite'],
+  },
 };
 
 /**

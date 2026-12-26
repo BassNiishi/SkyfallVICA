@@ -447,30 +447,36 @@ describe('Fases Dia/Turno vs Entre Turnos — Instalações de Bônus Único, Li
       'Cygni',
     ]);
 
-    // Supernovas: Kael (Turno 2), Frostbite (após Irmãos Dinamite), Mist Shot e Zap (após Video Gamer)
+    // Supernovas: Frostbite (após T1), Kael (após T2), Ruptura (calmar no HR), Mist Shot & Zap (após Video Gamer), Singularidade (após Conde Vlad)
     let supernovas = enterIntermissionAction({
       ...createInitialCampaign(1000, VICA_CALLS, { mode: 'supernovas' }),
-      credits: 8000,
+      credits: 12000,
     });
     expect(supernovas.agents).toHaveLength(6);
     expect(getCampaignRecruitableHeroes(supernovas).map((h) => h.id)).toEqual([
-      'agent_kael',
       'agent_frostbite',
+      'agent_kael',
+      'agent_ruptura',
       'agent_mistshot',
       'agent_zap',
+      'agent_singularidade',
     ]);
+    // Frostbite já está liberado logo após o Turno 1!
+    expect(recruitHeroAction(supernovas, 'agent_frostbite').ok).toBe(true);
     expect(recruitHeroAction(supernovas, 'agent_kael').ok).toBe(false);
     expect(recruitHeroAction({ ...supernovas, shiftNumber: 2 }, 'agent_kael').ok).toBe(true);
-    expect(recruitHeroAction(supernovas, 'agent_frostbite').ok).toBe(false);
+    expect(recruitHeroAction(supernovas, 'agent_ruptura').ok).toBe(false);
+    expect(recruitHeroAction({ ...supernovas, rupturaUnlocked: true }, 'agent_ruptura').ok).toBe(true);
     expect(recruitHeroAction(supernovas, 'agent_mistshot').ok).toBe(false);
+    expect(recruitHeroAction(supernovas, 'agent_singularidade').ok).toBe(false);
 
-    supernovas = { ...supernovas, defeatedBossIds: ['boss_dinamite'] };
-    expect(recruitHeroAction(supernovas, 'agent_frostbite').ok).toBe(true);
-    expect(recruitHeroAction(supernovas, 'agent_mistshot').ok).toBe(false);
-
-    supernovas = { ...supernovas, defeatedBossIds: ['boss_dinamite', 'boss_videogamer'] };
+    supernovas = { ...supernovas, defeatedBossIds: ['boss_videogamer'] };
     expect(recruitHeroAction(supernovas, 'agent_mistshot').ok).toBe(true);
     expect(recruitHeroAction(supernovas, 'agent_zap').ok).toBe(true);
+    expect(recruitHeroAction(supernovas, 'agent_singularidade').ok).toBe(false);
+
+    supernovas = { ...supernovas, defeatedBossIds: ['boss_videogamer', 'boss_conde_vlad'] };
+    expect(recruitHeroAction(supernovas, 'agent_singularidade').ok).toBe(true);
 
     // Os Piores: 5 reforços exclusivos (Cornélio, Espremedor, Remix T2, E.R.V.A.S. T4, Foco Total T5)
     let piores = createInitialCampaign(1000, VICA_CALLS, { mode: 'os_piores' });
@@ -782,8 +788,62 @@ describe('Assistência de RNG, Complicações, Tempo e Regras de Despacho', () =
     expect(suggestion!.evaluation.valid).toBe(true);
   });
 
-  it('valida os 31 heróis oficiais, Sofia Valentine, Playlist Herói Sonoro, passeio pelo mapa e arco espião do Vector', () => {
-    expect(ALL_VICA_HEROES).toHaveLength(31);
+  it('valida os 33 heróis oficiais (incluindo Ruptura e Singularidade), Sofia Valentine, Playlist Herói Sonoro, passeio pelo mapa e arco espião do Vector', () => {
+    expect(ALL_VICA_HEROES).toHaveLength(33);
+    const ruptura = ALL_VICA_HEROES.find((h) => h.id === 'agent_ruptura')!;
+    const singularidade = ALL_VICA_HEROES.find((h) => h.id === 'agent_singularidade')!;
+    expect(ruptura.baseStats).toEqual({ combat: 1, vigor: 3, agility: 1, charisma: 0, intellect: 1 });
+    expect(ruptura.recruitCost).toBeLessThanOrEqual(600);
+    expect(singularidade.name).toBe('Victor Dexte White');
+    expect(singularidade.baseStats).toEqual({ combat: 2, vigor: 1, agility: 2, charisma: 3, intellect: 5 });
+
+    // Supernovas Turnos 4, 5 e 6: EXCLUSIVAMENTE missões temáticas do Submundo + Strong Starts no T4 e T10!
+    const supBase = createInitialCampaign(1000, VICA_CALLS, { mode: 'supernovas' });
+    for (const targetShift of [4, 5, 6]) {
+      const pre = enterIntermissionAction({ ...supBase, shiftNumber: targetShift - 1 });
+      const uwShift = startNextShiftAction(pre, VICA_CALLS);
+      expect(uwShift.shiftNumber).toBe(targetShift);
+      expect(uwShift.currentShiftCallDefs.length).toBeGreaterThanOrEqual(7);
+      expect(uwShift.currentShiftCallDefs.every((c) => c.isUnderworldCall)).toBe(true);
+      if (targetShift === 4) {
+        expect(uwShift.shiftChatter.some((c) => c.text.includes('Cavaleira da Morte'))).toBe(true);
+      }
+    }
+
+    // Turno 10 Supernovas: Strong Start da Saga Nexus (deepfakes 72h + Echolight + HR Ruptura) + acalmar Ruptura libera recrutamento!
+    const preT10 = enterIntermissionAction({ ...supBase, shiftNumber: 9 });
+    const t10 = startNextShiftAction(preT10, VICA_CALLS);
+    expect(t10.shiftChatter.some((c) => c.text.includes('deepfakes'))).toBe(true);
+    expect(t10.currentShiftCallDefs.some((c) => c.id === 'call_sup_ruptura')).toBe(true);
+
+    const rupturaCallDef = {
+      ...VICA_CALLS.find((c) => c.id === 'call_sup_ruptura')!,
+      spawnAtSec: 0,
+      travelSec: 2,
+      workSec: 4,
+    };
+    let rupState = createInitialCampaign(1000, [rupturaCallDef], { mode: 'supernovas' });
+    const dRup = dispatchTeamToCall(rupState, 'call_sup_ruptura', [
+      { agentId: 'agent_onfire', slot: 0 },
+      { agentId: 'agent_antonella', slot: 1 },
+    ]);
+    const compTriggerMs =
+      dRup.dispatch!.arrivesAtMs + Math.ceil(dRup.dispatch!.workDurationMs * 0.6);
+    rupState = advanceCampaignTime(dRup.state, compTriggerMs, {
+      calls: [rupturaCallDef],
+      randomFn: () => 0.01,
+    });
+    expect(rupState.calls[0].status).toBe('awaiting_complication');
+    rupState = resolveComplicationChoice(rupState, 'call_sup_ruptura', 'opt_ruptura_onfire');
+    rupState = advanceCampaignTime(rupState, dRup.dispatch!.workDurationMs + 2000, {
+      calls: [rupturaCallDef],
+      randomFn: () => 0.01,
+    });
+    expect(rupState.rupturaUnlocked).toBe(true);
+
+    // Sigilo canônico: nenhum texto de herói ou missão pode mencionar "Delacroix"
+    expect(JSON.stringify(ALL_VICA_HEROES).toLowerCase()).not.toContain('delacroix');
+    expect(JSON.stringify(VICA_CALLS).toLowerCase()).not.toContain('delacroix');
     const playlist = ALL_VICA_HEROES.find((h) => h.id === 'agent_eddie')!;
     const sofia = ALL_VICA_HEROES.find((h) => h.id === 'agent_sofia')!;
     expect(playlist.title).toBe('Herói Sonoro');

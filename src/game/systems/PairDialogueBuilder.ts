@@ -412,6 +412,30 @@ const VOICE_PACKS: Record<string, HeroVoicePack> = {
     dispatchDating: (p, c) => `"Pode deixar que eu tô vigiando ${c} e você ao mesmo tempo, ${p}!"`,
     dispatchSpark: (p, c) => `"Vamos pra ${c}, ${p} — prometo mirar só nos vilões!"`,
   },
+  agent_ruptura: {
+    datingOpen: (p) => `"Quando eu acordei no HR achava que ninguém nunca mais ia olhar pra mim sem medo, ${p}... obrigado por ver quem eu sou por dentro."`,
+    datingReply: (p) => `"Eu prometo controlar cada faísca minha perto de você, ${p}. Você me faz sentir humano de novo."`,
+    sparkOpen: (p) => `"Ei ${p}... desculpa incomodar, mas ficar perto de você acalma a dor da mutação. Posso sentar aqui?"`,
+    sparkReply: (p) => `"S-sério que você não tem medo de mim, ${p}? Isso... significa o mundo pra mim."`,
+    friendOpen: (p) => `"Valeu por ter paciência comigo nos treinos, ${p}. Tô aprendendo a não quebrar tudo!"`,
+    friendReply: (p) => `"Tô contigo, ${p}! Não vou deixar ninguém machucar a equipe."`,
+    rivalOpen: (p) => `"Eu sei que sou inexperiente, ${p}, mas não me trata como um monstro sem cérebro!"`,
+    rivalReply: (p) => `"Tô tentando melhorar todo dia, ${p}... me dá pelo menos uma chance."`,
+    dispatchDating: (p, c) => `"Eu seguro o impacto em ${c} por você, ${p} — nada vai te tocar!"`,
+    dispatchSpark: (p, c) => `"Tô bem atrás de você em ${c}, ${p}! Pode contar comigo!"`,
+  },
+  agent_singularidade: {
+    datingOpen: (p) => `"Já viajei por dezenas de centros de inteligência pelo mundo, ${p}, mas nenhuma descoberta científica chega perto de ter encontrado você."`,
+    datingReply: (p) => `"Sorriso sincero atrás do visor branco: 'Cuidar de você é o único cálculo que eu faço com o coração, ${p}.'"`,
+    sparkOpen: (p) => `"Com licença, ${p} — preparei um chá especial no laboratório e adoraria ouvir sobre o seu dia, se tiver um tempinho."`,
+    sparkReply: (p) => `"Haha, fiquei genuinamente encantado agora, ${p}! Conversar contigo sempre clareia minha mente."`,
+    friendOpen: (p) => `"Excelente trabalho hoje, ${p}! Ajustei uns sensores extras na minha armadura pensando em dar cobertura pro seu estilo."`,
+    friendReply: (p) => `"Sempre um prazer operar ao seu lado, ${p}! Preparo e boa companhia vencem qualquer crise."`,
+    rivalOpen: (p) => `"Com todo o respeito, ${p}, a imprudência pode custar caro para quem não tem poderes — vamos repensar essa tática."`,
+    rivalReply: (p) => `"Entendo seu ponto, ${p}, mas prefiro confiar em física e cautela do que em impulsos."`,
+    dispatchDating: (p, c) => `"Meus sensores já mapearam todas as rotas seguras de ${c} para você, ${p}."`,
+    dispatchSpark: (p, c) => `"Vamos para ${c} juntos, ${p} — trouxe equipamento de sobra pra nós dois!"`,
+  },
 };
 
 function getVoice(hero: AgentState): HeroVoicePack {

@@ -2229,6 +2229,133 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
       },
     ],
   },
+  {
+    id: 'agent_ruptura',
+    gender: 'male',
+    name: 'Lucas "Ruptura" Mendes',
+    codename: 'Ruptura',
+    title: 'Mutante Instável do HR • Energia & Carne',
+    faction: 'supernovas',
+    description:
+      'Adolescente comum que despertou poderes traumáticos no Hospital Regional de Ravensville (HR) e se transformou numa criatura instável de carne e energia mutante. Não é malvado — apenas assustado, confuso e inexperiente, mas de coração gigante quando acolhido pela equipe.',
+    portraitPlaceholder: {
+      initials: 'RP',
+      code: 'SUP-08',
+      accentColor: '#fb7185',
+      secondaryColor: '#4c0519',
+      emblem: 'rupture',
+      roleLabel: 'MUTANTE INSTÁVEL / HR',
+    },
+    baseStats: { combat: 1, vigor: 3, agility: 1, charisma: 0, intellect: 1 },
+    preferredCategories: ['disaster', 'calamity'],
+    recruitCost: 550,
+    initialSatisfaction: 46,
+    abilities: [
+      {
+        id: 'ruptura_carapaca_instavel',
+        name: 'Passiva: Casca de Energia Mutante',
+        description:
+          'Sua forma mutante absorve impactos pesados: +1 Vigor em Desastres e Calamidades.',
+        unlockLevel: 1,
+        effectType: 'stat_bonus',
+        condition: { callCategories: ['disaster', 'calamity'] },
+        statBonuses: { vigor: 1 },
+      },
+      {
+        id: 'ruptura_descarga_panico',
+        name: 'Pulso de Ruptura',
+        description:
+          'Canaliza a energia instável em ondas de choque defensivas: +2 Combate em ocorrências de risco Alto ou Crítico.',
+        unlockLevel: 3,
+        effectType: 'stat_bonus',
+        condition: { riskLevels: ['high', 'critical'] },
+        statBonuses: { combat: 2 },
+      },
+      {
+        id: 'ruptura_protecao_grata',
+        name: 'Gratidão do Sobrevivente',
+        description:
+          'Quando acompanhado por colegas, luta para nunca mais machucar inocentes: +1 Vigor e +1 Carisma à equipe.',
+        unlockLevel: 5,
+        effectType: 'team_stat_bonus',
+        condition: { minTeamSize: 2 },
+        statBonuses: { vigor: 1, charisma: 1 },
+      },
+      {
+        id: 'ruptura_estabilizacao',
+        name: 'Suprema: Forma Estabilizada',
+        description:
+          'Aprende finalmente a domar a dor e a energia do despertar: ignora 1º ferimento do turno, +2 Combate e +3 Vigor.',
+        unlockLevel: 10,
+        effectType: 'injury_immunity_first',
+        statBonuses: { combat: 2, vigor: 3 },
+      },
+    ],
+  },
+  {
+    id: 'agent_singularidade',
+    gender: 'male',
+    name: 'Victor Dexte White',
+    codename: 'Singularidade',
+    title: 'Dr. White • Cientista Blindado Sem Poderes',
+    faction: 'supernovas',
+    description:
+      'Mente brilhante nascida na subferia que aprendeu física, química e medicina lendo jornais antes de ser resgatado por um benfeitor influente. Extremamente amigável, simpático e cauteloso — compensa a ausência de superpoderes com armadura modular e apetrechos científicos de ponta.',
+    portraitPlaceholder: {
+      initials: 'SG',
+      code: 'SUP-09',
+      accentColor: '#e0f2fe',
+      secondaryColor: '#38bdf8',
+      emblem: 'singularity',
+      roleLabel: 'DR. WHITE / CIÊNCIA & ARMADURA',
+    },
+    baseStats: { combat: 2, vigor: 1, agility: 2, charisma: 3, intellect: 5 },
+    preferredCategories: ['terrorism', 'disaster', 'calamity'],
+    recruitCost: 2100,
+    unlockAfterBossId: 'boss_conde_vlad',
+    bossLockOnlyInMode: 'supernovas',
+    initialSatisfaction: 62,
+    abilities: [
+      {
+        id: 'sing_preparo_cauteloso',
+        name: 'Passiva: Preparo Científico',
+        description:
+          'Sem superpoderes, Dr. White nunca entra sem plano B: reduz tempo de execução em 12% e concede +1 Intelecto à equipe.',
+        unlockLevel: 1,
+        effectType: 'work_reduction_pct',
+        value: 0.12,
+        statBonuses: { intellect: 1 },
+      },
+      {
+        id: 'sing_armadura_branca',
+        name: 'Armadura Modular Branca',
+        description:
+          'Sensores médicos e propulsores estabilizados: +2 Vigor e +1 Combate em qualquer ocorrência.',
+        unlockLevel: 3,
+        effectType: 'stat_bonus',
+        statBonuses: { vigor: 2, combat: 1 },
+      },
+      {
+        id: 'sing_diplomacia_cientifica',
+        name: 'Rede de Inteligência',
+        description:
+          'Carisma e contatos adquiridos nos centros de pesquisa: +2 Carisma e +1 Intelecto à equipe quando em dupla ou trio.',
+        unlockLevel: 5,
+        effectType: 'team_stat_bonus',
+        condition: { minTeamSize: 2 },
+        statBonuses: { charisma: 2, intellect: 1 },
+      },
+      {
+        id: 'sing_matriz_singularidade',
+        name: 'Suprema: Matriz Singularidade',
+        description:
+          'Auge tecnológico de Victor Dexte White: ignora 1º ferimento do turno e adiciona +2 Intelecto, +2 Combate e +1 Carisma.',
+        unlockLevel: 10,
+        effectType: 'injury_immunity_first',
+        statBonuses: { intellect: 2, combat: 2, charisma: 1 },
+      },
+    ],
+  },
 ];
 
 /** Campanha Skyfall inicia com 5 heróis — Yatagarasu e Reaver desbloqueiam após seus Boss Fights! */
@@ -2272,7 +2399,7 @@ export const CAMPAIGN_PRESETS: readonly CampaignPresetDefinition[] = [
   {
     id: 'supernovas',
     name: 'Campanha Supernovas',
-    tagline: 'Nova Geração • 6 Heróis • 5 Chefões Próprios',
+    tagline: 'Nova Geração • 6 Heróis • 10 Chefões Próprios (Turnos 1–30)',
     difficultyLabel: 'Tática',
     description:
       'Muitos anos depois da Campanha Skyfall, essa equipe é composta por descendentes dos heróis da Skyfall, além de jovens promissores! Enquanto toda a equipe Skyfall está lidando com ameaças interplanetárias, esses jovens vão ter que se provar dignos de proteger a Terra.',

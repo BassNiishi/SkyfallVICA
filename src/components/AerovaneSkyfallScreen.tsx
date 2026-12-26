@@ -123,6 +123,60 @@ function renderBossIcon(boss: BossDefinition) {
           <line x1="60" y1="46" x2="80" y2="46" />
         </g>
       );
+    case 'snowflake':
+      return (
+        <g stroke={boss.accentColor} strokeWidth="2.4" strokeLinecap="round">
+          <line x1="48" y1="14" x2="48" y2="78" />
+          <line x1="16" y1="46" x2="80" y2="46" />
+          <line x1="26" y1="24" x2="70" y2="68" />
+          <line x1="70" y1="24" x2="26" y2="68" />
+          <circle cx="48" cy="46" r="7" fill={boss.accentColor} fillOpacity="0.3" />
+        </g>
+      );
+    case 'sword':
+      return (
+        <g stroke={boss.accentColor} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" fill="none">
+          <line x1="22" y1="72" x2="72" y2="18" />
+          <line x1="30" y1="50" x2="46" y2="66" />
+          <path d="M72 18 L60 22 L68 32 Z" fill={boss.accentColor} fillOpacity="0.4" />
+        </g>
+      );
+    case 'circuit':
+      return (
+        <g stroke={boss.accentColor} strokeWidth="2.2" fill="none" strokeLinecap="round">
+          <rect x="30" y="28" width="36" height="36" rx="6" fill={boss.accentColor} fillOpacity="0.2" />
+          <circle cx="48" cy="46" r="7" fill={boss.accentColor} fillOpacity="0.45" />
+          <line x1="48" y1="12" x2="48" y2="28" />
+          <line x1="48" y1="64" x2="48" y2="80" />
+          <line x1="14" y1="46" x2="30" y2="46" />
+          <line x1="66" y1="46" x2="82" y2="46" />
+        </g>
+      );
+    case 'bat':
+      return (
+        <path
+          d="M14 44 Q28 26 38 40 L48 30 L58 40 Q68 26 82 44 Q68 50 60 64 L48 54 L36 64 Q28 50 14 44 Z"
+          stroke={boss.accentColor}
+          strokeWidth="2.2"
+          fill={boss.accentColor}
+          fillOpacity="0.32"
+        />
+      );
+    case 'badge':
+      return (
+        <g stroke={boss.accentColor} strokeWidth="2.3" fill="none">
+          <path
+            d="M48 14 L72 24 V48 C72 62 61 72 48 78 C35 72 24 62 24 48 V24 Z"
+            fill={boss.accentColor}
+            fillOpacity="0.22"
+          />
+          <polygon
+            points="48,29 52,41 64,41 54,48 58,60 48,53 38,60 42,48 32,41 44,41"
+            fill={boss.accentColor}
+            fillOpacity="0.55"
+          />
+        </g>
+      );
     case 'bolt':
     default:
       return (

@@ -249,6 +249,22 @@ function renderEmblemPath(emblem: EmblemType) {
           <line x1="20" y1="30" x2="48" y2="58" strokeDasharray="4 4" />
         </g>
       );
+    case 'singularity':
+      return (
+        <g stroke="currentColor" strokeWidth="2.1" fill="none">
+          <circle cx="40" cy="40" r="8" fill="currentColor" fillOpacity="0.45" />
+          <circle cx="40" cy="40" r="19" strokeDasharray="5 3" />
+          <ellipse cx="40" cy="40" rx="28" ry="10" transform="rotate(-30 40 40)" />
+          <ellipse cx="40" cy="40" rx="28" ry="10" transform="rotate(30 40 40)" />
+        </g>
+      );
+    case 'rupture':
+      return (
+        <g stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" fill="none">
+          <polygon points="40,14 62,38 50,64 26,60 18,34" fill="currentColor" fillOpacity="0.18" />
+          <polyline points="38,16 34,36 46,42 36,62" />
+        </g>
+      );
     case 'atom':
       return (
         <g stroke="currentColor" strokeWidth="2" fill="none">
