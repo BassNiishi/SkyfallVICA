@@ -1,0 +1,36 @@
+:root {
+  --bg-canvas: #070b12;
+  --bg-panel: #0d1522;
+  --bg-panel-alt: #111c2e;
+  --bg-card: #132034;
+  --bg-card-hover: #192942;
+  --bg-elevated: #1b2d47;
+
+  --border-subtle: rgba(148, 163, 184, 0.16);
+  --border-strong: rgba(148, 163, 184, 0.34);
+  --border-accent: rgba(34, 211, 238, 0.45);
+
+  --text-primary: #eef4fb;
+  --text-secondary: #9bb0c9;
+  --text-muted: #687d99;
+
+  --accent-cyan: #22d3ee;
+  --accent-cyan-soft: rgba(34, 211, 238, 0.14);
+  --accent-amber: #f59e0b;
+  --accent-amber-soft: rgba(245, 158, 11, 0.15);
+  --accent-emerald: #10b981;
+  --accent-emerald-soft: rgba(16, 185, 129, 0.15);
+  --accent-rose: #f43f5e;
+  --accent-rose-soft: rgba(244, 63, 94, 0.16);
+  --accent-violet: #a855f7;
+  --accent-violet-soft: rgba(168, 85, 247, 0.16);
+
+  --font-display: 'Chakra Petch', 'Segoe UI', system-ui, sans-serif;
+  --font-sans: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-panel: 0 12px 32px rgba(2, 6, 14, 0.55);
+}

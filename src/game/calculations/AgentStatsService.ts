@@ -1,0 +1,578 @@
+import { GAME_CONFIG } from '../config/gameConfig';
+import {
+  ALL_STAT_KEYS,
+  STAT_LABELS,
+  type AbilityCondition,
+  type AbilityDefinition,
+  type ActiveModifierSummary,
+  type AffinityTier,
+  type AgentState,
+  type CallDefinition,
+  type NickMimicBreakdown,
+  type SlotAssignment,
+  type StatKey,
+  type StatVector,
+} from '../models/types';
+import { getAgentBestStatKey } from '../systems/SatisfactionService';
+
+export function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+export function createZeroStats(): StatVector {
+  return {
+    combat: 0,
+    vigor: 0,
+    agility: 0,
+    charisma: 0,
+    intellect: 0,
+  };
+}
+
+export function getAffinityTier(points: number): AffinityTier {
+  const clamped = clamp(points, 0, GAME_CONFIG.affinity.maxPoints);
+  const tiers = GAME_CONFIG.affinity.tiers;
+  let selected = tiers[0];
+  for (const tier of tiers) {
+    if (clamped >= tier.minPoints) {
+      selected = tier;
+    }
+  }
+  return selected;
+}
+
+export function getUnlockedAbilities(agent: AgentState): AbilityDefinition[] {
+  return agent.abilities.filter((ab) => agent.level >= ab.unlockLevel);
+}
+
+/**
+ * Calcula atributos efetivos individuais aplicando penalidade de ferimentos
+ * (-1 por nível de ferimento, com piso 1 para stats >= 1; preserva 0 para Zumbi Específico Intelecto 0).
+ */
+export function getInjuryAdjustedStats(agent: AgentState): StatVector {
+  const penalty = agent.injuryLevel * GAME_CONFIG.stats.injuryPenaltyPerLevel;
+  const result = createZeroStats();
+  for (const key of ALL_STAT_KEYS) {
+    const base = agent.stats[key];
+    if (base <= 0) {
+      result[key] = 0;
+    } else {
+      result[key] = clamp(base - penalty, GAME_CONFIG.stats.injuredFloor, GAME_CONFIG.stats.max);
+    }
+  }
+  return result;
+}
+
+export function checkCondition(
+  condition: AbilityCondition | undefined,
+  ctx: {
+    slotIndex?: number;
+    teamSize: number;
+    call: CallDefinition;
+  },
+): boolean {
+  if (!condition) return true;
+
+  if (condition.slotIndex !== undefined && ctx.slotIndex !== condition.slotIndex) {
+    return false;
+  }
+  if (condition.minSlotIndex !== undefined && (ctx.slotIndex ?? -1) < condition.minSlotIndex) {
+    return false;
+  }
+  if (condition.minTeamSize !== undefined && ctx.teamSize < condition.minTeamSize) {
+    return false;
+  }
+  if (
+    condition.callCategories &&
+    condition.callCategories.length > 0 &&
+    !condition.callCategories.includes(ctx.call.category)
+  ) {
+    return false;
+  }
+  if (condition.callTags && condition.callTags.length > 0) {
+    const hasMatch = condition.callTags.some((tag) => ctx.call.tags.includes(tag));
+    if (!hasMatch) return false;
+  }
+  if (
+    condition.riskLevels &&
+    condition.riskLevels.length > 0 &&
+    !condition.riskLevels.includes(ctx.call.risk)
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function getSortedStats(stats: StatVector): Array<{ key: StatKey; value: number }> {
+  return [...ALL_STAT_KEYS]
+    .map((key) => ({ key, value: stats[key] }))
+    .sort((a, b) => b.value - a.value);
+}
+
+/**
+ * Calcula o mimetismo por afinidade de Nick "Touchdown" Rossi.
+ */
+export function computeAffinityMimic(
+  mimicAgent: AgentState,
+  teammates: AgentState[],
+  _call?: CallDefinition,
+): NickMimicBreakdown | null {
+  if (teammates.length === 0) return null;
+
+  let bestTarget = teammates[0];
+  let bestPoints = mimicAgent.affinity[bestTarget.id] ?? 0;
+
+  for (const mate of teammates.slice(1)) {
+    const pts = mimicAgent.affinity[mate.id] ?? 0;
+    if (pts > bestPoints) {
+      bestPoints = pts;
+      bestTarget = mate;
+    }
+  }
+
+  const tier = getAffinityTier(bestPoints);
+  const targetStats = getInjuryAdjustedStats(bestTarget);
+  const sorted = getSortedStats(targetStats);
+
+  const copiedStats: Partial<StatVector> = {};
+  if (tier.copyRatio > 0 && sorted.length > 0 && sorted[0].value > 0) {
+    const top1 = sorted[0];
+    copiedStats[top1.key] = Math.max(1, Math.floor(top1.value * tier.copyRatio));
+    if (tier.copiesTwoStats && sorted.length > 1 && sorted[1].value > 0) {
+      const top2 = sorted[1];
+      copiedStats[top2.key] = Math.max(1, Math.floor(top2.value * tier.copyRatio));
+    }
+  }
+
+  // Passiva do Touchdown balanceada: nunca soma % de chance junto com atributos!
+  let copiedStyleLabel: string | undefined;
+  const copiedChanceBonus = 0;
+  let copiedTravelReductionPct = 0;
+  let copiedInjuryImmunity = false;
+
+  if (tier.copiesStylePassive) {
+    const styleAbility = bestTarget.abilities.find((a) => a.mimicStyleTag);
+    switch (styleAbility?.mimicStyleTag) {
+      case 'sonic_speed':
+        copiedStyleLabel = 'Estilo Copiado: Cadência Sonora (-10% deslocamento)';
+        copiedTravelReductionPct = 0.1;
+        break;
+      case 'anti_super':
+        copiedStyleLabel = 'Estilo Copiado: Golpe Preciso (+1 Combate)';
+        copiedStats.combat = (copiedStats.combat ?? 0) + 1;
+        break;
+      case 'death_ward':
+        copiedStyleLabel = 'Estilo Copiado: Proteção Espectral (imune a ferimento nesta missão)';
+        copiedInjuryImmunity = true;
+        break;
+      case 'tactical_command':
+        copiedStyleLabel = 'Estilo Copiado: Leitura Militar (+1 Intelecto)';
+        copiedStats.intellect = (copiedStats.intellect ?? 0) + 1;
+        break;
+      case 'ice_web':
+        copiedStyleLabel = 'Estilo Copiado: Teias de Gelo (-10% deslocamento)';
+        copiedTravelReductionPct = 0.1;
+        break;
+      case 'predator':
+        copiedStyleLabel = 'Estilo Copiado: Instinto Predador (+1 Combate)';
+        copiedStats.combat = (copiedStats.combat ?? 0) + 1;
+        break;
+      default:
+        copiedStyleLabel = 'Estilo Copiado: Ritmo de Equipe (-8% deslocamento)';
+        copiedTravelReductionPct = 0.08;
+        break;
+    }
+  }
+
+  return {
+    targetAgentId: bestTarget.id,
+    targetName: `${bestTarget.name} "${bestTarget.codename}"`,
+    affinityPoints: bestPoints,
+    tier,
+    copiedStats,
+    copiedStyleLabel,
+    copiedChanceBonus,
+    copiedTravelReductionPct,
+    copiedInjuryImmunity,
+  };
+}
+
+export interface TeamAbilitiesResult {
+  individualStats: Record<string, StatVector>;
+  teamStatBonuses: StatVector;
+  abilityBonusChance: number;
+  lowCoverageChaosBonus: number;
+  travelReductionPct: number;
+  workReductionPct: number;
+  restReductionByAgent: Record<string, number>;
+  injuryImmuneAgentIds: string[];
+  volunteeringAgentIds: string[];
+  hasTacticalGapFill: number;
+  activeModifiers: ActiveModifierSummary[];
+  nickMimic: NickMimicBreakdown | null;
+}
+
+export function evaluateAgentAbilities(
+  assignments: SlotAssignment[],
+  agentMap: Map<string, AgentState>,
+  call: CallDefinition,
+): TeamAbilitiesResult {
+  const individualStats: Record<string, StatVector> = {};
+  const teamStatBonuses = createZeroStats();
+  let abilityBonusChance = 0;
+  let lowCoverageChaosBonus = 0;
+  let travelReductionPct = 0;
+  let workReductionPct = 0;
+  const restReductionByAgent: Record<string, number> = {};
+  const injuryImmuneAgentIds: string[] = [];
+  const volunteeringAgentIds: string[] = [];
+  let hasTacticalGapFill = 0;
+  const activeModifiers: ActiveModifierSummary[] = [];
+  let nickMimic: NickMimicBreakdown | null = null;
+
+  const teamAgents: AgentState[] = [];
+  for (const a of assignments) {
+    const agent = agentMap.get(a.agentId);
+    if (agent) {
+      teamAgents.push(agent);
+      individualStats[agent.id] = getInjuryAdjustedStats(agent);
+      restReductionByAgent[agent.id] = 0;
+    }
+  }
+
+  const teamSize = teamAgents.length;
+
+  for (const assignment of assignments) {
+    const agent = agentMap.get(assignment.agentId);
+    if (!agent) continue;
+
+    const currentStats = individualStats[agent.id];
+
+    if (agent.volunteeredCallId === call.id) {
+      const bestKey = getAgentBestStatKey(agent);
+      currentStats[bestKey] += 1;
+      volunteeringAgentIds.push(agent.id);
+      activeModifiers.push({
+        id: `volunteer_${agent.id}`,
+        sourceAgentId: agent.id,
+        name: `${agent.codename}: Auto-Oferecimento Leal`,
+        description: `Voluntariou-se para esta ocorrência: +1 ${STAT_LABELS[bestKey]} por iniciativa própria.`,
+      });
+    }
+
+    const unlockedAbilities = getUnlockedAbilities(agent);
+
+    // Traço inato de espião do Lee Makarov ("Vector"): antes de salvar a irmã, sabota missões (-18%)!
+    if (agent.startsAsSpy && !agent.spyRedeemed && !call.isVectorRescueMission) {
+      abilityBonusChance -= 0.18;
+      activeModifiers.push({
+        id: 'vector_innate_spy_sabotage',
+        sourceAgentId: agent.id,
+        name: `${agent.codename}: Duplo Jogo / Sabotagem (-18%)`,
+        description:
+          'Lee Makarov ainda atua como espião infiltrado (1% moral) e atrapalha a operação. Mantenha-o na equipe até o 6º turno para resgatar sua irmã!',
+      });
+    }
+
+    // Traço inato de alcoolismo/sobriedade do Vladimpala já vale mesmo no Nível 0
+    if (agent.startsDrunk && !unlockedAbilities.some((ab) => ab.effectType === 'drunk_vampire')) {
+      if (agent.isSoberForShift) {
+        applyPartialStats(currentStats, { combat: 2, agility: 1, charisma: 1 });
+        activeModifiers.push({
+          id: 'vlad_innate_sober',
+          sourceAgentId: agent.id,
+          name: `${agent.codename}: Vampiro Sóbrio (Sangue)`,
+          description: 'Consumiu bolsa de sangue na base: +2 Combate, +1 Agilidade e +1 Carisma!',
+        });
+      } else {
+        abilityBonusChance -= 0.06;
+        activeModifiers.push({
+          id: 'vlad_innate_drunk',
+          sourceAgentId: agent.id,
+          name: `${agent.codename}: Bêbado de Skol Beats (-6%)`,
+          description:
+            'Embriagado em campo. Dê uma Bolsa de Sangue na ficha dele entre turnos para deixá-lo sóbrio!',
+        });
+      }
+    }
+
+    for (const ability of unlockedAbilities) {
+      const activated = isAbilityActive(ability, {
+        slotIndex: assignment.slot,
+        teamSize,
+        call,
+      });
+      if (!activated) continue;
+
+      switch (ability.effectType) {
+        case 'travel_reduction_pct': {
+          travelReductionPct += ability.value ?? 0;
+          if (ability.statBonuses) {
+            applyPartialStats(currentStats, ability.statBonuses);
+          }
+          activeModifiers.push({
+            id: ability.id,
+            sourceAgentId: agent.id,
+            name: `${agent.codename}: ${ability.name}`,
+            description: ability.description,
+          });
+          break;
+        }
+
+        case 'work_reduction_pct': {
+          workReductionPct += ability.value ?? 0;
+          if (ability.statBonuses) {
+            applyPartialStats(currentStats, ability.statBonuses);
+          }
+          activeModifiers.push({
+            id: ability.id,
+            sourceAgentId: agent.id,
+            name: `${agent.codename}: ${ability.name}`,
+            description: ability.description,
+          });
+          break;
+        }
+
+        case 'stat_bonus': {
+          // Regra estrita de balanceamento: habilidades de atributo NÃO somam % de chance juntas
+          if (ability.statBonuses) {
+            applyPartialStats(currentStats, ability.statBonuses);
+          }
+          activeModifiers.push({
+            id: ability.id,
+            sourceAgentId: agent.id,
+            name: `${agent.codename}: ${ability.name}`,
+            description: ability.description,
+          });
+          break;
+        }
+
+        case 'team_stat_bonus': {
+          // Regra estrita de balanceamento: habilidades de atributo NÃO somam % de chance juntas
+          if (ability.statBonuses) {
+            applyPartialStats(teamStatBonuses, ability.statBonuses);
+          }
+          activeModifiers.push({
+            id: ability.id,
+            sourceAgentId: agent.id,
+            name: `${agent.codename}: ${ability.name}`,
+            description: ability.description,
+          });
+          break;
+        }
+
+        case 'success_chance_flat': {
+          abilityBonusChance += ability.value ?? 0;
+          if (ability.id === 'pedro_compartilhar_dor') {
+            for (const mate of teamAgents) {
+              restReductionByAgent[mate.id] = (restReductionByAgent[mate.id] ?? 0) + 0.15;
+            }
+          }
+          activeModifiers.push({
+            id: ability.id,
+            sourceAgentId: agent.id,
+            name: `${agent.codename}: ${ability.name}`,
+            description: ability.description,
+          });
+          break;
+        }
+
+        case 'injury_immunity_first': {
+          restReductionByAgent[agent.id] =
+            (restReductionByAgent[agent.id] ?? 0) + (ability.value ?? 0);
+          if (ability.statBonuses) {
+            applyPartialStats(currentStats, ability.statBonuses);
+          }
+          if (!agent.firstInjuryImmunityUsed) {
+            injuryImmuneAgentIds.push(agent.id);
+          }
+          activeModifiers.push({
+            id: ability.id,
+            sourceAgentId: agent.id,
+            name: `${agent.codename}: ${ability.name}`,
+            description: agent.firstInjuryImmunityUsed
+              ? 'Bônus ativo (imunidade de ferimento já usada neste turno).'
+              : ability.description,
+          });
+          break;
+        }
+
+        case 'rest_reduction_pct': {
+          restReductionByAgent[agent.id] =
+            (restReductionByAgent[agent.id] ?? 0) + (ability.value ?? 0);
+          if (ability.statBonuses) {
+            applyPartialStats(currentStats, ability.statBonuses);
+          }
+          activeModifiers.push({
+            id: ability.id,
+            sourceAgentId: agent.id,
+            name: `${agent.codename}: ${ability.name}`,
+            description: ability.description,
+          });
+          break;
+        }
+
+        case 'tactical_gap_fill': {
+          hasTacticalGapFill += ability.value ?? 1;
+          if (
+            ability.id === 'trevor_apetrechos_vica' &&
+            (call.category === 'disaster' || call.tags.includes('investigation'))
+          ) {
+            workReductionPct += 0.15;
+          }
+          activeModifiers.push({
+            id: ability.id,
+            sourceAgentId: agent.id,
+            name: `${agent.codename}: ${ability.name}`,
+            description: ability.description,
+          });
+          break;
+        }
+
+        case 'low_coverage_chaos': {
+          lowCoverageChaosBonus += ability.value ?? 0.14;
+          activeModifiers.push({
+            id: ability.id,
+            sourceAgentId: agent.id,
+            name: `${agent.codename}: ${ability.name}`,
+            description: ability.description,
+          });
+          break;
+        }
+
+        case 'spy_saboteur': {
+          if (agent.spyRedeemed || !agent.startsAsSpy) {
+            travelReductionPct += ability.value ?? 0.22;
+            activeModifiers.push({
+              id: `${ability.id}_redeemed`,
+              sourceAgentId: agent.id,
+              name: `${agent.codename}: Aliado Vetorial Redimido`,
+              description:
+                'Irmã a salvo! Vetores 100% dedicados à VICA: -22% deslocamento da equipe.',
+            });
+          }
+          break;
+        }
+
+        case 'drunk_vampire': {
+          if (agent.isSoberForShift) {
+            applyPartialStats(currentStats, { combat: 2, agility: 2, charisma: 1 });
+            activeModifiers.push({
+              id: `${ability.id}_sober`,
+              sourceAgentId: agent.id,
+              name: `${agent.codename}: Vampiro Sóbrio (Sangue)`,
+              description:
+                'Consumiu sangue na base: +2 Combate, +2 Agilidade e +1 Carisma!',
+            });
+          } else {
+            const penalty = agent.level >= 3 ? -0.03 : -0.06;
+            abilityBonusChance += penalty;
+            activeModifiers.push({
+              id: `${ability.id}_drunk`,
+              sourceAgentId: agent.id,
+              name: `${agent.codename}: Bêbado de Skol Beats (${Math.round(penalty * 100)}%)`,
+              description:
+                'Embriagado e problemático em campo. Dê uma Bolsa de Sangue na ficha dele entre turnos para deixá-lo sóbrio!',
+            });
+          }
+          break;
+        }
+
+        case 'crowd_penalty': {
+          if (ability.statBonuses) {
+            applyPartialStats(currentStats, ability.statBonuses);
+          }
+          const isPublicCall =
+            call.category === 'disaster' ||
+            call.tags.includes('crowd_control') ||
+            call.tags.includes('rescue');
+          if (isPublicCall && agent.level < 5) {
+            abilityBonusChance += ability.value ?? -0.04;
+            activeModifiers.push({
+              id: ability.id,
+              sourceAgentId: agent.id,
+              name: `${agent.codename}: Má Fama em Público (-4%)`,
+              description:
+                'Piadas de duplo sentido e transformações inconvenientes incomodam civis (+1 Agilidade, -4% chance).',
+            });
+          } else {
+            activeModifiers.push({
+              id: ability.id,
+              sourceAgentId: agent.id,
+              name: `${agent.codename}: Corpo Maleável`,
+              description: '+1 Agilidade elástica.',
+            });
+          }
+          break;
+        }
+
+        case 'affinity_mimic': {
+          const teammates = teamAgents.filter((t) => t.id !== agent.id);
+          const mimic = computeAffinityMimic(agent, teammates, call);
+          if (mimic) {
+            nickMimic = mimic;
+            if (mimic.tier.level >= 1) {
+              applyPartialStats(currentStats, mimic.copiedStats);
+              abilityBonusChance += mimic.copiedChanceBonus;
+              travelReductionPct += mimic.copiedTravelReductionPct;
+              if (mimic.copiedInjuryImmunity && !injuryImmuneAgentIds.includes(agent.id)) {
+                injuryImmuneAgentIds.push(agent.id);
+              }
+              activeModifiers.push({
+                id: `${ability.id}_${mimic.targetAgentId}`,
+                sourceAgentId: agent.id,
+                name: `${agent.codename}: Mimetismo (${mimic.tier.name})`,
+                description: `Copiando ${mimic.targetName} (Afinidade ${mimic.affinityPoints}/100).`,
+              });
+            }
+          }
+          break;
+        }
+
+        default:
+          break;
+      }
+    }
+
+    for (const key of ALL_STAT_KEYS) {
+      currentStats[key] = clamp(currentStats[key], GAME_CONFIG.stats.min, GAME_CONFIG.stats.max);
+    }
+  }
+
+  return {
+    individualStats,
+    teamStatBonuses,
+    abilityBonusChance,
+    lowCoverageChaosBonus,
+    travelReductionPct: clamp(travelReductionPct, 0, 0.65),
+    workReductionPct: clamp(workReductionPct, 0, 0.65),
+    restReductionByAgent,
+    injuryImmuneAgentIds,
+    volunteeringAgentIds,
+    hasTacticalGapFill,
+    activeModifiers,
+    nickMimic,
+  };
+}
+
+function isAbilityActive(
+  ability: AbilityDefinition,
+  ctx: { slotIndex: number; teamSize: number; call: CallDefinition },
+): boolean {
+  if (ability.id === 'eddie_sintonia_palco') {
+    const inSlot0 = ctx.slotIndex === 0;
+    const isCrowdOrRescue =
+      ctx.call.tags.includes('crowd_control') || ctx.call.tags.includes('rescue');
+    return inSlot0 || isCrowdOrRescue;
+  }
+  return checkCondition(ability.condition, ctx);
+}
+
+function applyPartialStats(target: StatVector, delta: Partial<StatVector>): void {
+  for (const key of ALL_STAT_KEYS) {
+    const val = delta[key];
+    if (typeof val === 'number') {
+      target[key] += val;
+    }
+  }
+}

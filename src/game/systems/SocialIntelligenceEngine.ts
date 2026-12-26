@@ -1,0 +1,1119 @@
+import type { BossDefinition } from '../../data/bosses';
+import { getHeroSocialProfile, getVillainSocialProfile } from '../../data/socialProfiles';
+import { clamp } from '../calculations/AgentStatsService';
+import type {
+  AgentState,
+  CallInstance,
+  HeroEmotionalState,
+  HeroPairRelation,
+  NarrativeMemory,
+  OperatorRelation,
+  SocialIntelligenceState,
+  SocialScene,
+  SocialSceneLine,
+  TeamPerception,
+  VillainRelation,
+} from '../models/types';
+import type { RandomFn } from './ProbabilityResolver';
+import { getPairAffinity, getPairAffinityKey, setPairAffinity, syncAgentAffinitiesFromPairs } from './ProgressionService';
+
+export function getVillainRelationKey(heroId: string, bossId: string): string {
+  return `${heroId}::${bossId}`;
+}
+
+export function createDefaultPairRelation(baseAffinity = 15): HeroPairRelation {
+  return {
+    friendship: clamp(baseAffinity, 0, 100),
+    trust: clamp(Math.round(baseAffinity * 0.8 + 15), 0, 100),
+    respect: clamp(Math.round(baseAffinity * 0.7 + 22), 0, 100),
+    rivalry: 10,
+    resentment: 0,
+    admiration: clamp(Math.round(baseAffinity * 0.5 + 10), 0, 100),
+    attraction: 0,
+  };
+}
+
+export function createDefaultOperatorRelation(agent: AgentState): OperatorRelation {
+  const sat = agent.satisfaction;
+  return {
+    leadershipTrust: clamp(sat + 2, 0, 100),
+    professionalRespect: clamp(sat + 5, 0, 100),
+    loyalty: clamp(sat, 0, 100),
+    gratitude: 20,
+    frustration: clamp(Math.max(0, 55 - sat), 0, 100),
+    closeness: clamp(Math.round(sat * 0.6), 0, 100),
+  };
+}
+
+export function createDefaultTeamPerception(agent: AgentState): TeamPerception {
+  const isMisfit = agent.faction === 'os_piores' || agent.startsAsSpy || agent.id === 'agent_reaver';
+  return {
+    belonging: isMisfit ? 32 : 52,
+    integration: isMisfit ? 28 : 50,
+    perceivedMorale: clamp(agent.satisfaction, 10, 90),
+    isolation: isMisfit ? 48 : 20,
+  };
+}
+
+export function createDefaultEmotion(agent: AgentState): HeroEmotionalState {
+  return {
+    mood: agent.startsAsSpy
+      ? 'Desconfiado'
+      : agent.satisfaction < 35
+        ? 'Irritado'
+        : 'Focado',
+    stress: agent.startsAsSpy ? 75 : 22,
+    fatigue: 10,
+    frustration: agent.satisfaction < 35 ? 45 : 15,
+    guilt: 0,
+    motivation: clamp(agent.satisfaction + 8, 10, 95),
+    professionalSatisfaction: clamp(agent.satisfaction, 5, 95),
+    senseOfUsefulness: 50,
+    recognition: 45,
+    benchedStreak: 0,
+    selectedStreak: 0,
+  };
+}
+
+export function createInitialSocialState(
+  agents: readonly AgentState[],
+  pairAffinities: Record<string, number>,
+): SocialIntelligenceState {
+  const heroPairs: Record<string, HeroPairRelation> = {};
+  const operatorRelations: Record<string, OperatorRelation> = {};
+  const teamPerceptions: Record<string, TeamPerception> = {};
+  const emotions: Record<string, HeroEmotionalState> = {};
+
+  for (const agent of agents) {
+    operatorRelations[agent.id] = createDefaultOperatorRelation(agent);
+    teamPerceptions[agent.id] = createDefaultTeamPerception(agent);
+    emotions[agent.id] = createDefaultEmotion(agent);
+  }
+
+  for (let i = 0; i < agents.length; i++) {
+    for (let j = i + 1; j < agents.length; j++) {
+      const a = agents[i];
+      const b = agents[j];
+      const key = getPairAffinityKey(a.id, b.id);
+      const baseAff = getPairAffinity(pairAffinities, a.id, b.id);
+      const rel = createDefaultPairRelation(baseAff || 16);
+      // Nuances canônicas iniciais
+      if ((a.id === 'agent_eddie' && b.id === 'agent_ember') || (a.id === 'agent_ember' && b.id === 'agent_eddie')) {
+        rel.attraction = 38;
+      }
+      if ((a.id === 'agent_void' && b.id === 'agent_zap') || (a.id === 'agent_zap' && b.id === 'agent_void')) {
+        rel.rivalry = 55;
+        rel.resentment = 35;
+      }
+      if ((a.id === 'agent_eddie' && b.id === 'agent_trevor') || (a.id === 'agent_trevor' && b.id === 'agent_eddie')) {
+        rel.friendship = 60;
+        rel.trust = 55;
+        rel.rivalry = 22;
+      }
+      heroPairs[key] = rel;
+    }
+  }
+
+  return {
+    heroPairs,
+    operatorRelations,
+    teamPerceptions,
+    villainRelations: {},
+    emotions,
+    memories: [],
+    breakScenes: [],
+    recentTopicKeys: [],
+  };
+}
+
+export function ensureAgentInSocialState(
+  social: SocialIntelligenceState,
+  agent: AgentState,
+  roster: readonly AgentState[],
+): SocialIntelligenceState {
+  const heroPairs = { ...social.heroPairs };
+  const operatorRelations = { ...social.operatorRelations };
+  const teamPerceptions = { ...social.teamPerceptions };
+  const emotions = { ...social.emotions };
+
+  if (!operatorRelations[agent.id]) {
+    operatorRelations[agent.id] = createDefaultOperatorRelation(agent);
+  }
+  if (!teamPerceptions[agent.id]) {
+    teamPerceptions[agent.id] = createDefaultTeamPerception(agent);
+  }
+  if (!emotions[agent.id]) {
+    emotions[agent.id] = createDefaultEmotion(agent);
+  }
+
+  for (const mate of roster) {
+    if (mate.id === agent.id) continue;
+    const key = getPairAffinityKey(agent.id, mate.id);
+    if (!heroPairs[key]) {
+      const rel = createDefaultPairRelation(12);
+      if (
+        (agent.id === 'agent_eddie' && mate.id === 'agent_ember') ||
+        (agent.id === 'agent_ember' && mate.id === 'agent_eddie')
+      ) {
+        rel.attraction = 40;
+      }
+      heroPairs[key] = rel;
+    }
+  }
+
+  return {
+    ...social,
+    heroPairs,
+    operatorRelations,
+    teamPerceptions,
+    emotions,
+  };
+}
+
+function appendMemory(
+  memories: NarrativeMemory[],
+  mem: NarrativeMemory,
+): NarrativeMemory[] {
+  // Mantém até 80 memórias mais relevantes, preservando sempre memórias 'landmark'!
+  const next = [mem, ...memories];
+  if (next.length <= 80) return next;
+  const landmarks = next.filter((m) => m.importance === 'landmark');
+  const others = next.filter((m) => m.importance !== 'landmark').slice(0, Math.max(20, 80 - landmarks.length));
+  return [...landmarks, ...others].sort((a, b) => b.shiftNumber - a.shiftNumber);
+}
+
+/**
+ * Fluxo 16.3 — Escala do Turno:
+ * Heróis selecionados vs não selecionados interpretam a decisão conforme sua personalidade!
+ */
+export function processShiftSelectionSocial(
+  social: SocialIntelligenceState,
+  agents: readonly AgentState[],
+  selectedIds: readonly string[],
+  shiftNumber: number,
+): SocialIntelligenceState {
+  const selectedSet = new Set(selectedIds);
+  const emotions = { ...social.emotions };
+  const operatorRelations = { ...social.operatorRelations };
+  let memories = [...social.memories];
+
+  for (const agent of agents) {
+    const profile = getHeroSocialProfile(agent.id);
+    const emo = { ...(emotions[agent.id] ?? createDefaultEmotion(agent)) };
+    const opRel = { ...(operatorRelations[agent.id] ?? createDefaultOperatorRelation(agent)) };
+
+    if (selectedSet.has(agent.id)) {
+      emo.selectedStreak += 1;
+      emo.benchedStreak = 0;
+      emo.senseOfUsefulness = clamp(emo.senseOfUsefulness + 7, 0, 100);
+      emo.recognition = clamp(emo.recognition + 5, 0, 100);
+      if (emo.selectedStreak >= 4) {
+        emo.fatigue = clamp(emo.fatigue + 12, 0, 100);
+        emo.mood = 'Sobrecarregado';
+      } else {
+        emo.mood = 'Motivado';
+        emo.professionalSatisfaction = clamp(emo.professionalSatisfaction + 4, 0, 100);
+      }
+      opRel.leadershipTrust = clamp(opRel.leadershipTrust + 2, 0, 100);
+    } else {
+      emo.benchedStreak += 1;
+      emo.selectedStreak = 0;
+      emo.fatigue = clamp(emo.fatigue - 20, 0, 100);
+      if (profile.appreciatesRest) {
+        emo.stress = clamp(emo.stress - 14, 0, 100);
+        emo.mood = 'Aliviado (Descansando)';
+        opRel.gratitude = clamp(opRel.gratitude + 4, 0, 100);
+      } else if (profile.ambition >= 65 || emo.benchedStreak >= 2) {
+        emo.frustration = clamp(emo.frustration + (profile.ambition >= 75 ? 16 : 9), 0, 100);
+        emo.senseOfUsefulness = clamp(emo.senseOfUsefulness - 10, 0, 100);
+        emo.professionalSatisfaction = clamp(emo.professionalSatisfaction - 7, 0, 100);
+        emo.mood = 'Preterido';
+        opRel.frustration = clamp(opRel.frustration + 8, 0, 100);
+        memories = appendMemory(memories, {
+          id: `mem_bench_${agent.id}_t${shiftNumber}`,
+          category: 'personal',
+          type: 'benched',
+          summary: `${agent.codename} ficou fora da escala no Turno ${shiftNumber} e sentiu que suas habilidades não foram valorizadas.`,
+          shiftNumber,
+          participants: [agent.id],
+          knownByIds: [agent.id],
+          source: 'witnessed',
+          importance: emo.benchedStreak >= 2 ? 'significant' : 'everyday',
+          emotionalImpact: -10,
+        });
+      } else {
+        emo.mood = 'Em Reserva';
+      }
+    }
+
+    emotions[agent.id] = emo;
+    operatorRelations[agent.id] = opRel;
+  }
+
+  return {
+    ...social,
+    emotions,
+    operatorRelations,
+    memories,
+  };
+}
+
+/**
+ * Fluxo 16.1 — Event Processor pós-missão:
+ * Registra fatos reais da missão, respeita limites de conhecimento (só quem participou presenciou)
+ * e atualiza emoções, relação com o Operador e pares multidimensionais.
+ */
+export function processMissionOutcomeSocial(
+  social: SocialIntelligenceState,
+  agents: readonly AgentState[],
+  call: CallInstance,
+  participatingIds: readonly string[],
+  outcome: 'resolved' | 'failed',
+  injuredIds: readonly string[],
+  intruderIds: readonly string[],
+  shiftNumber: number,
+  specialNote?: string,
+): SocialIntelligenceState {
+  const heroPairs = { ...social.heroPairs };
+  const operatorRelations = { ...social.operatorRelations };
+  const emotions = { ...social.emotions };
+  const teamPerceptions = { ...social.teamPerceptions };
+  let memories = [...social.memories];
+
+  const injuredSet = new Set(injuredIds);
+  const intruderSet = new Set(intruderIds);
+  const agentMap = new Map(agents.map((a) => [a.id, a]));
+
+  // Atualizar emoções individuais e relação com Operador
+  for (const id of participatingIds) {
+    const ag = agentMap.get(id);
+    if (!ag) continue;
+    const emo = { ...(emotions[id] ?? createDefaultEmotion(ag)) };
+    const opRel = { ...(operatorRelations[id] ?? createDefaultOperatorRelation(ag)) };
+    const tp = { ...(teamPerceptions[id] ?? createDefaultTeamPerception(ag)) };
+
+    if (outcome === 'resolved') {
+      emo.stress = clamp(emo.stress - 6, 0, 100);
+      emo.motivation = clamp(emo.motivation + 6, 0, 100);
+      emo.professionalSatisfaction = clamp(emo.professionalSatisfaction + 6, 0, 100);
+      emo.mood = injuredSet.has(id) ? 'Aliviado mas Ferido' : 'Satisfeito';
+      opRel.leadershipTrust = clamp(opRel.leadershipTrust + 4, 0, 100);
+      opRel.professionalRespect = clamp(opRel.professionalRespect + 3, 0, 100);
+      tp.belonging = clamp(tp.belonging + 4, 0, 100);
+      tp.isolation = clamp(tp.isolation - 3, 0, 100);
+    } else {
+      emo.stress = clamp(emo.stress + 14, 0, 100);
+      emo.frustration = clamp(emo.frustration + 12, 0, 100);
+      emo.guilt = clamp(emo.guilt + (getHeroSocialProfile(id).conflictStyle === 'diplomatic' ? 12 : 4), 0, 100);
+      emo.mood = 'Frustrado';
+      opRel.leadershipTrust = clamp(opRel.leadershipTrust - 6, 0, 100);
+      opRel.frustration = clamp(opRel.frustration + 8, 0, 100);
+      tp.perceivedMorale = clamp(tp.perceivedMorale - 5, 0, 100);
+    }
+
+    if (injuredSet.has(id)) {
+      emo.stress = clamp(emo.stress + 15, 0, 100);
+      emo.fatigue = clamp(emo.fatigue + 18, 0, 100);
+      opRel.frustration = clamp(opRel.frustration + 6, 0, 100);
+    }
+
+    emotions[id] = emo;
+    operatorRelations[id] = opRel;
+    teamPerceptions[id] = tp;
+  }
+
+  // Atualizar pares multidimensionais entre participantes
+  for (let i = 0; i < participatingIds.length; i++) {
+    for (let j = i + 1; j < participatingIds.length; j++) {
+      const aId = participatingIds[i];
+      const bId = participatingIds[j];
+      const key = getPairAffinityKey(aId, bId);
+      const rel = { ...(heroPairs[key] ?? createDefaultPairRelation(15)) };
+
+      const hasIntruder = intruderSet.has(aId) || intruderSet.has(bId);
+      if (hasIntruder) {
+        rel.trust = clamp(rel.trust - 12, 0, 100);
+        rel.resentment = clamp(rel.resentment + 18, 0, 100);
+        rel.rivalry = clamp(rel.rivalry + 10, 0, 100);
+      } else if (outcome === 'resolved') {
+        rel.friendship = clamp(rel.friendship + 5, 0, 100);
+        rel.trust = clamp(rel.trust + 6, 0, 100);
+        rel.respect = clamp(rel.respect + 4, 0, 100);
+        rel.resentment = clamp(rel.resentment - 3, 0, 100);
+        if ((aId === 'agent_eddie' && bId === 'agent_ember') || (aId === 'agent_ember' && bId === 'agent_eddie')) {
+          rel.attraction = clamp(rel.attraction + 8, 0, 100);
+        }
+      } else {
+        rel.resentment = clamp(rel.resentment + 7, 0, 100);
+        rel.rivalry = clamp(rel.rivalry + 5, 0, 100);
+        rel.trust = clamp(rel.trust - 4, 0, 100);
+      }
+
+      heroPairs[key] = rel;
+    }
+  }
+
+  // Registrar memória apenas para quem presenciou (ou coletiva se marcante!)
+  if (outcome === 'failed' || injuredIds.length > 0 || intruderIds.length > 0 || specialNote) {
+    const names = participatingIds
+      .map((id) => agentMap.get(id)?.codename ?? id)
+      .join(', ');
+    memories = appendMemory(memories, {
+      id: `mem_call_${call.id}_t${shiftNumber}_${Date.now()}`,
+      category: specialNote ? 'historical' : intruderIds.length > 0 ? 'relational' : 'personal',
+      type: specialNote ? 'story_event' : intruderIds.length > 0 ? 'intrusion_conflict' : outcome === 'failed' ? 'mission_failure' : 'mission_injury',
+      summary:
+        specialNote ??
+        (intruderIds.length > 0
+          ? `Na ocorrência "${call.title}", houve invasão de escala (${intruderIds.map((id) => agentMap.get(id)?.codename ?? id).join(', ')}) gerando atrito com ${names}.`
+          : `Na ocorrência "${call.title}" (${outcome === 'resolved' ? 'Sucesso' : 'Fracasso'}), ${names} enfrentaram forte pressão${injuredIds.length > 0 ? ` com ferimentos em ${injuredIds.map((id) => agentMap.get(id)?.codename ?? id).join(', ')}` : ''}.`),
+      shiftNumber,
+      participants: [...participatingIds],
+      knownByIds: specialNote ? agents.map((a) => a.id) : [...participatingIds],
+      source: 'witnessed',
+      importance: specialNote ? 'landmark' : 'significant',
+      emotionalImpact: outcome === 'resolved' ? 8 : -14,
+    });
+  }
+
+  return {
+    ...social,
+    heroPairs,
+    operatorRelations,
+    teamPerceptions,
+    emotions,
+    memories,
+  };
+}
+
+/**
+ * Fluxo 16.4 — Boss Fight: Reconhecimento do Vilão antes do confronto!
+ */
+export function generateVillainBossIntroLines(
+  social: SocialIntelligenceState,
+  boss: BossDefinition,
+  heroes: readonly AgentState[],
+): string[] {
+  const vProfile = getVillainSocialProfile(boss.id);
+  const lines: string[] = [];
+
+  // Verificar se o vilão já enfrentou algum desses heróis antes!
+  let recognizedRematch = false;
+  for (const hero of heroes) {
+    const rel = social.villainRelations[getVillainRelationKey(hero.id, boss.id)];
+    if (rel && rel.encounters > 0) {
+      recognizedRematch = true;
+      if (rel.villainWins > rel.heroWins) {
+        lines.push(`${boss.name} encara ${hero.codename}: ${vProfile.tauntAfterVillainWin}`);
+      } else {
+        lines.push(`${boss.name} reconhece ${hero.codename}: ${vProfile.tauntAfterHeroWin}`);
+      }
+      break;
+    }
+  }
+
+  if (!recognizedRematch) {
+    lines.push(vProfile.tauntFirstMeet);
+  }
+
+  // Checar falas pessoais especiais (ex.: Marshall -> Nick, Labareda -> Ember, Yuriko -> General)
+  for (const hero of heroes) {
+    const special = vProfile.specialHeroTaunts?.[hero.id];
+    if (special) {
+      lines.push(special);
+    }
+  }
+
+  return lines;
+}
+
+/**
+ * Atualiza memória dos vilões e dos heróis após uma Boss Fight.
+ */
+export function processBossBattleSocial(
+  social: SocialIntelligenceState,
+  agents: readonly AgentState[],
+  boss: BossDefinition,
+  participantIds: readonly string[],
+  victory: boolean,
+  downedIds: readonly string[],
+  shiftNumber: number,
+  trinityDied: boolean,
+): SocialIntelligenceState {
+  const villainRelations = { ...social.villainRelations };
+  const emotions = { ...social.emotions };
+  const operatorRelations = { ...social.operatorRelations };
+  let memories = [...social.memories];
+  const downedSet = new Set(downedIds);
+  const agentMap = new Map(agents.map((a) => [a.id, a]));
+
+  for (const heroId of participantIds) {
+    const key = getVillainRelationKey(heroId, boss.id);
+    const prev: VillainRelation = villainRelations[key] ?? {
+      encounters: 0,
+      heroWins: 0,
+      villainWins: 0,
+      rivalry: 20,
+      respect: 15,
+      resentment: 15,
+      trauma: 0,
+      wantsRematch: false,
+      lastShiftEncountered: shiftNumber,
+    };
+
+    villainRelations[key] = {
+      encounters: prev.encounters + 1,
+      heroWins: prev.heroWins + (victory ? 1 : 0),
+      villainWins: prev.villainWins + (victory ? 0 : 1),
+      rivalry: clamp(prev.rivalry + 22, 0, 100),
+      respect: clamp(prev.respect + (victory ? 18 : 8), 0, 100),
+      resentment: clamp(prev.resentment + (downedSet.has(heroId) ? 25 : 10), 0, 100),
+      trauma: clamp(prev.trauma + (downedSet.has(heroId) ? 24 : !victory ? 14 : 0), 0, 100),
+      wantsRematch: !victory || downedSet.has(heroId),
+      lastShiftEncountered: shiftNumber,
+    };
+
+    const ag = agentMap.get(heroId);
+    if (ag) {
+      const emo = { ...(emotions[heroId] ?? createDefaultEmotion(ag)) };
+      const opRel = { ...(operatorRelations[heroId] ?? createDefaultOperatorRelation(ag)) };
+      if (victory) {
+        emo.mood = downedSet.has(heroId) ? 'Exausto mas Vitorioso' : 'Confiante';
+        emo.motivation = clamp(emo.motivation + 12, 0, 100);
+        opRel.leadershipTrust = clamp(opRel.leadershipTrust + 8, 0, 100);
+      } else {
+        emo.mood = 'Abalado';
+        emo.stress = clamp(emo.stress + 22, 0, 100);
+        opRel.leadershipTrust = clamp(opRel.leadershipTrust - 7, 0, 100);
+      }
+      emotions[heroId] = emo;
+      operatorRelations[heroId] = opRel;
+    }
+  }
+
+  // Impacto profundo da morte da Trinity em Nick Rossi ("Touchdown")
+  if (trinityDied) {
+    const nick = agentMap.get('agent_nick');
+    if (nick) {
+      const emo = { ...(emotions.agent_nick ?? createDefaultEmotion(nick)) };
+      emo.mood = 'Em Luto Profundo';
+      emo.stress = clamp(emo.stress + 38, 0, 100);
+      emo.guilt = clamp(emo.guilt + 40, 0, 100);
+      emo.motivation = clamp(emo.motivation - 18, 0, 100);
+      emotions.agent_nick = emo;
+    }
+    memories = appendMemory(memories, {
+      id: `mem_trinity_death_t${shiftNumber}`,
+      category: 'historical',
+      type: 'trinity_death',
+      summary:
+        'Durante o confronto contra Marshall Rossi no subsolo do Colégio St. Bernard (Millewood), Trinity — mãe de Nick "Touchdown" Rossi — não resistiu à doença. A perda marcou Nick e toda a equipe.',
+      shiftNumber,
+      participants: Array.from(new Set([...participantIds, 'agent_nick'])),
+      knownByIds: agents.map((a) => a.id),
+      source: 'witnessed',
+      importance: 'landmark',
+      emotionalImpact: -30,
+    });
+  }
+
+  const names = participantIds.map((id) => agentMap.get(id)?.codename ?? id).join(', ');
+  memories = appendMemory(memories, {
+    id: `mem_boss_${boss.id}_t${shiftNumber}_${Date.now()}`,
+    category: 'collective',
+    type: victory ? 'boss_victory' : 'boss_defeat',
+    summary: `Confronto contra ${boss.name} ("${boss.codename}") em ${boss.locationName}: ${victory ? 'Vitória' : 'Derrota'} com ${names}.${downedIds.length > 0 ? ` Feridos graves: ${downedIds.map((id) => agentMap.get(id)?.codename ?? id).join(', ')}.` : ''}`,
+    shiftNumber,
+    participants: [...participantIds],
+    knownByIds: agents.map((a) => a.id),
+    source: 'witnessed',
+    importance: 'landmark',
+    emotionalImpact: victory ? 18 : -18,
+  });
+
+  return {
+    ...social,
+    villainRelations,
+    emotions,
+    operatorRelations,
+    memories,
+  };
+}
+
+/**
+ * Fluxo 16.2 — Social Simulation Agent + Narrative Director:
+ * Gera de 1 a 3 cenas sociais orgânicas e não-repetitivas no Break entre turnos!
+ */
+export function generateBreakSocialScenes(
+  social: SocialIntelligenceState,
+  agents: readonly AgentState[],
+  shiftNumber: number,
+  trinityDeceased: boolean,
+  generalDeparted: boolean,
+  randomFn: RandomFn = Math.random,
+): SocialIntelligenceState {
+  const scenes: SocialScene[] = [];
+  const recentTopics = new Set(social.recentTopicKeys.slice(-8));
+  const usedInScenes = new Set<string>();
+  const nextTopics = [...social.recentTopicKeys];
+
+  const canPairInteract = (a: AgentState, b: AgentState): boolean => {
+    if (a.id === b.id) return false;
+    if (a.refusesWomen && b.gender === 'female') return false;
+    if (b.refusesWomen && a.gender === 'female') return false;
+    return true;
+  };
+
+  const speakErvasSafe = (agent: AgentState, normalText: string, parrotMeaning: string): string => {
+    if (agent.id === 'agent_ervas') {
+      return `"Ernesto Raimundo Venceslau Armando da Silva." — 🦜 Maya: "${parrotMeaning}"`;
+    }
+    return normalText;
+  };
+
+  // 1. Cena prioritária de Luto (Trinity) ou Saída do General
+  const nick = agents.find((a) => a.id === 'agent_nick');
+  if (trinityDeceased && nick && !recentTopics.has('trinity_grief')) {
+    usedInScenes.add(nick.id);
+    nextTopics.push('trinity_grief');
+    const supporter = agents.find((a) => a.id !== nick.id && canPairInteract(nick, a));
+    if (supporter) usedInScenes.add(supporter.id);
+    scenes.push({
+      id: `scene_trinity_t${shiftNumber}`,
+      shiftNumber,
+      kind: 'direct_operator',
+      title: 'Silêncio no Alojamento — Luto por Trinity',
+      contextTag: 'Evento Marcante • Família Rossi',
+      participantIds: supporter ? [nick.id, supporter.id] : [nick.id],
+      lines: [
+        {
+          speakerId: nick.id,
+          speakerName: nick.codename,
+          accentColor: nick.portraitPlaceholder.accentColor,
+          text: '"Eu olhei nos olhos do meu pai no subsolo do St. Bernard... e mesmo assim a minha mãe partiu. Não sei se consigo ser o capitão que vocês esperam agora."',
+        },
+        ...(supporter
+          ? [
+              {
+                speakerId: supporter.id,
+                speakerName: supporter.codename,
+                accentColor: supporter.portraitPlaceholder.accentColor,
+                text: speakErvasSafe(
+                  supporter,
+                  '"Nick, ninguém aqui espera que você seja de aço. A gente segura essa barra junto com você."',
+                  'Ele disse que o capitão não precisa chorar escondido — estamos do seu lado!',
+                ),
+              },
+            ]
+          : []),
+      ],
+      options: [
+        {
+          id: 'opt_trinity_empathy',
+          label: '"Tire o tempo que precisar, Nick. A VICA inteira sente pela Trinity."',
+          intent: 'empathize',
+        },
+        {
+          id: 'opt_trinity_honor',
+          label: '"Sua mãe tinha orgulho do herói que você virou. Honre isso com a equipe."',
+          intent: 'praise',
+        },
+        {
+          id: 'opt_trinity_space',
+          label: 'Deixar a equipe consolar Nick em silêncio sem interferir.',
+          intent: 'ignore',
+        },
+      ],
+      resolved: false,
+    });
+  }
+
+  const eddie = agents.find((a) => a.id === 'agent_eddie');
+  if (generalDeparted && eddie && !recentTopics.has('general_departed')) {
+    usedInScenes.add(eddie.id);
+    nextTopics.push('general_departed');
+    scenes.push({
+      id: `scene_general_left_t${shiftNumber}`,
+      shiftNumber,
+      kind: 'direct_operator',
+      title: 'A Cadeira Vazia do General',
+      contextTag: 'Consequência • Conflito dos Irmãos Blake',
+      participantIds: [eddie.id],
+      lines: [
+        {
+          speakerId: eddie.id,
+          speakerName: eddie.codename,
+          accentColor: eddie.portraitPlaceholder.accentColor,
+          text: '"Trevor entregou o distintivo na portaria e nem olhou pra trás... Tudo porque a gente explodiu no rádio naquela missão."',
+        },
+      ],
+      options: [
+        {
+          id: 'opt_eddie_support',
+          label: '"A tensão estava no limite antes da Spider Crisis. Não se destrua por isso, Eddie."',
+          intent: 'empathize',
+        },
+        {
+          id: 'opt_eddie_firm',
+          label: '"Precisamos de disciplina agora mais do que nunca. Assuma a responsabilidade."',
+          intent: 'firm',
+        },
+        {
+          id: 'opt_eddie_own',
+          label: '"A culpa foi minha por colocar vocês dois juntos sob pressão."',
+          intent: 'take_responsibility',
+        },
+      ],
+      resolved: false,
+    });
+  }
+
+  // 2. Cenário A: Herói ambicioso preterido (não selecionado no turno)
+  const benchedHero = agents.find((a) => {
+    if (usedInScenes.has(a.id)) return false;
+    const emo = social.emotions[a.id];
+    const prof = getHeroSocialProfile(a.id);
+    return emo && emo.benchedStreak >= 1 && (prof.ambition >= 65 || emo.frustration >= 35);
+  });
+  if (benchedHero && scenes.length < 3 && !recentTopics.has(`bench_${benchedHero.id}`)) {
+    usedInScenes.add(benchedHero.id);
+    nextTopics.push(`bench_${benchedHero.id}`);
+    scenes.push({
+      id: `scene_bench_${benchedHero.id}_t${shiftNumber}`,
+      shiftNumber,
+      kind: 'benched_reaction',
+      title: `${benchedHero.codename} Questiona a Escala`,
+      contextTag: 'Interação Direta • Escala do Turno',
+      participantIds: [benchedHero.id],
+      lines: [
+        {
+          speakerId: benchedHero.id,
+          speakerName: benchedHero.codename,
+          accentColor: benchedHero.portraitPlaceholder.accentColor,
+          text: speakErvasSafe(
+            benchedHero,
+            `"Operador, posso perguntar por que fiquei esquentando banco no Turno ${shiftNumber}? Eu não vim pra VICA pra ficar olhando radar enquanto outros ficam com o crédito."`,
+            'Ele ficou triste achando que não foi chamado porque não confiam nele!',
+          ),
+        },
+      ],
+      options: [
+        {
+          id: 'opt_bench_trust',
+          label: '"Eu confio em você — estava poupando sua energia para ameaças maiores."',
+          intent: 'praise',
+        },
+        {
+          id: 'opt_bench_apology',
+          label: '"Você tem razão. Vou rever minha escala no próximo turno."',
+          intent: 'take_responsibility',
+        },
+        {
+          id: 'opt_bench_firm',
+          label: '"A escala segue necessidade tática, não ego individual."',
+          intent: 'firm',
+        },
+      ],
+      resolved: false,
+    });
+  }
+
+  // 3. Cenário B: Discussão observada entre dois heróis com atrito/ressentimento (ou falha recente)
+  let conflictPair: [AgentState, AgentState] | null = null;
+  let highestTension = 14;
+  for (let i = 0; i < agents.length; i++) {
+    for (let j = i + 1; j < agents.length; j++) {
+      const a = agents[i];
+      const b = agents[j];
+      if (usedInScenes.has(a.id) || usedInScenes.has(b.id)) continue;
+      if (!canPairInteract(a, b)) continue;
+      const key = getPairAffinityKey(a.id, b.id);
+      const rel = social.heroPairs[key];
+      const tension = (rel?.resentment ?? 0) + (rel?.rivalry ?? 0) * 0.7;
+      if (tension > highestTension && !recentTopics.has(`conflict_${key}`)) {
+        highestTension = tension;
+        conflictPair = [a, b];
+      }
+    }
+  }
+  if (conflictPair && scenes.length < 3) {
+    const [a, b] = conflictPair;
+    const pairKey = getPairAffinityKey(a.id, b.id);
+    usedInScenes.add(a.id);
+    usedInScenes.add(b.id);
+    nextTopics.push(`conflict_${pairKey}`);
+    scenes.push({
+      id: `scene_conflict_${pairKey}_t${shiftNumber}`,
+      shiftNumber,
+      kind: 'observed_conflict',
+      title: `Atrito no Corredor: ${a.codename} vs ${b.codename}`,
+      contextTag: 'Interação Observada • Mediação de Conflito',
+      participantIds: [a.id, b.id],
+      lines: [
+        {
+          speakerId: a.id,
+          speakerName: a.codename,
+          accentColor: a.portraitPlaceholder.accentColor,
+          text: speakErvasSafe(
+            a,
+            `"Se você tivesse seguido o combinado lá fora, ${b.codename}, ninguém precisaria se arriscar dobrado pra consertar sua bagunça!"`,
+            `Ele acha que ${b.codename} colocou todo mundo em perigo sem necessidade!`,
+          ),
+        },
+        {
+          speakerId: b.id,
+          speakerName: b.codename,
+          accentColor: b.portraitPlaceholder.accentColor,
+          text: speakErvasSafe(
+            b,
+            `"Ah, claro! Porque você nunca erra um cálculo, não é, ${a.codename}?"`,
+            'Ele respondeu que estava só tentando fazer o melhor que conseguia!',
+          ),
+        },
+      ],
+      options: [
+        {
+          id: 'opt_conf_mediate',
+          label: '"Os dois fizeram sua parte sob pressão. Vamos deixar isso para trás."',
+          intent: 'mediate',
+        },
+        {
+          id: 'opt_conf_resp',
+          label: '"A responsabilidade foi minha. Eu deveria ter previsto esse cenário na escala."',
+          intent: 'take_responsibility',
+        },
+        {
+          id: 'opt_conf_push',
+          label: '"Talvez vocês dois precisem aprender a trabalhar juntos de verdade."',
+          intent: 'push_cooperation',
+        },
+        {
+          id: 'opt_conf_ignore',
+          label: 'Não interferir — deixar que resolvam entre si.',
+          intent: 'ignore',
+        },
+      ],
+      resolved: false,
+    });
+  }
+
+  // 4. Cenário C: Aproximação espontânea / Conversa cotidiana (garante vida social orgânica!)
+  if (scenes.length < 2 && agents.length >= 2) {
+    const candidates = agents.filter((a) => !usedInScenes.has(a.id));
+    if (candidates.length >= 2) {
+      let chosenA = candidates[Math.floor(randomFn() * candidates.length)];
+      const compatible = candidates.filter((b) => canPairInteract(chosenA, b));
+      if (compatible.length > 0) {
+        const chosenB = compatible[Math.floor(randomFn() * compatible.length)];
+        const pairKey = getPairAffinityKey(chosenA.id, chosenB.id);
+        const isFlirtPair =
+          (chosenA.id === 'agent_eddie' && chosenB.id === 'agent_ember') ||
+          (chosenA.id === 'agent_ember' && chosenB.id === 'agent_eddie');
+
+        scenes.push({
+          id: `scene_bond_${pairKey}_t${shiftNumber}`,
+          shiftNumber,
+          kind: 'observed_bonding',
+          title: isFlirtPair
+            ? 'Intervalo no Terraço: Ember & Playlist'
+            : `Convivência na Base: ${chosenA.codename} & ${chosenB.codename}`,
+          contextTag: 'Interação Espontânea • Break Social',
+          participantIds: [chosenA.id, chosenB.id],
+          lines: isFlirtPair
+            ? [
+                {
+                  speakerId: 'agent_ember',
+                  speakerName: 'Ember',
+                  accentColor: '#f97316',
+                  text: '"Sobreviveu a mais um turno sem derrubar o fone, Eddie? Até que você não é tão desastrado quanto parece."',
+                },
+                {
+                  speakerId: 'agent_eddie',
+                  speakerName: 'Playlist',
+                  accentColor: '#22d3ee',
+                  text:
+                    (social.heroPairs[pairKey]?.attraction ?? 0) >= 50
+                      ? '"Hehe, se quiser continuar me observando tão de perto, Scarlet, eu pago o café depois do expediente."'
+                      : '"Q-que?! E-eu tava totalmente no controle! *tenta esconder o rosto vermelho atrás da caneca*"',
+                },
+              ]
+            : [
+                {
+                  speakerId: chosenA.id,
+                  speakerName: chosenA.codename,
+                  accentColor: chosenA.portraitPlaceholder.accentColor,
+                  text: speakErvasSafe(
+                    chosenA,
+                    `"Valeu pela cobertura no último turno, ${chosenB.codename}. Esse trabalho fica menos pesado quando dá pra confiar em quem tá do lado."`,
+                    `Ele agradeceu muito ${chosenB.codename} pela parceria e ofereceu um biscoito!`,
+                  ),
+                },
+                {
+                  speakerId: chosenB.id,
+                  speakerName: chosenB.codename,
+                  accentColor: chosenB.portraitPlaceholder.accentColor,
+                  text: speakErvasSafe(
+                    chosenB,
+                    `"Tamo no mesmo barco, ${chosenA.codename}. Se o Operador escalar a gente junto de novo, a gente dá conta."`,
+                    'Ele sorriu e disse que sempre vai proteger os colegas!',
+                  ),
+                },
+              ],
+          options: [
+            {
+              id: 'opt_bond_praise',
+              label: '"É essa sintonia que mantém a VICA de pé. Excelente trabalho dos dois."',
+              intent: 'praise',
+            },
+            {
+              id: 'opt_bond_push',
+              label: '"Aproveitem o ritmo e treinem uma jogada combinada para o próximo turno."',
+              intent: 'push_cooperation',
+            },
+            {
+              id: 'opt_bond_observe',
+              label: 'Apenas observar de longe e deixá-los conversar em paz.',
+              intent: 'ignore',
+            },
+          ],
+          resolved: false,
+        });
+      }
+    }
+  }
+
+  return {
+    ...social,
+    breakScenes: scenes.slice(0, 3),
+    recentTopicKeys: nextTopics.slice(-14),
+  };
+}
+
+/**
+ * Resolve uma intervenção do Operador em uma cena do Break Social.
+ * Cada personagem interpreta individualmente a escolha do Operador (conforme sua personalidade)!
+ */
+export function resolveSocialSceneChoice(
+  social: SocialIntelligenceState,
+  agents: AgentState[],
+  pairAffinities: Record<string, number>,
+  sceneId: string,
+  optionId: string,
+): {
+  social: SocialIntelligenceState;
+  agents: AgentState[];
+  pairAffinities: Record<string, number>;
+  ok: boolean;
+  error?: string;
+} {
+  const sceneIdx = social.breakScenes.findIndex((s) => s.id === sceneId);
+  if (sceneIdx === -1) {
+    return { social, agents, pairAffinities, ok: false, error: 'Cena social não encontrada.' };
+  }
+  const scene = social.breakScenes[sceneIdx];
+  if (scene.resolved) {
+    return { social, agents, pairAffinities, ok: false, error: 'Esta interação já foi concluída.' };
+  }
+  const option = scene.options.find((o) => o.id === optionId);
+  if (!option) {
+    return { social, agents, pairAffinities, ok: false, error: 'Opção inválida.' };
+  }
+
+  const heroPairs = { ...social.heroPairs };
+  const operatorRelations = { ...social.operatorRelations };
+  const emotions = { ...social.emotions };
+  let nextPairs = { ...pairAffinities };
+  let memories = [...social.memories];
+  const resolutionLines: SocialSceneLine[] = [];
+  const satDeltas: Record<string, number> = {};
+
+  const participants = scene.participantIds
+    .map((id) => agents.find((a) => a.id === id))
+    .filter((a): a is AgentState => Boolean(a));
+
+  for (const hero of participants) {
+    const profile = getHeroSocialProfile(hero.id);
+    const opRel = { ...(operatorRelations[hero.id] ?? createDefaultOperatorRelation(hero)) };
+    const emo = { ...(emotions[hero.id] ?? createDefaultEmotion(hero)) };
+
+    let satDelta = 0;
+    let reply = '';
+
+    if (option.intent === 'praise') {
+      if (profile.praiseStyle === 'tsundere') {
+        satDelta = 9;
+        opRel.closeness = clamp(opRel.closeness + 6, 0, 100);
+        reply =
+          hero.id === 'agent_cornelio'
+            ? '"H-hmph! Não ache que elogios baratos funcionam comigo... mas vou lembrar disso!"'
+            : '"Tsc... não precisa fazer discurso bonito. Só continua mandando missão decente."';
+      } else if (profile.praiseStyle === 'skeptical') {
+        satDelta = 3;
+        opRel.professionalRespect = clamp(opRel.professionalRespect + 4, 0, 100);
+        reply = '"Palavras são fáceis, operador. Resultados no próximo turno valem mais."';
+      } else {
+        satDelta = 8;
+        opRel.gratitude = clamp(opRel.gratitude + 8, 0, 100);
+        emo.recognition = clamp(emo.recognition + 10, 0, 100);
+        reply =
+          hero.id === 'agent_ervas'
+            ? '"Ernesto Raimundo Venceslau Armando da Silva." — 🦜 Papagaia: "Ele ficou todo orgulhoso!"'
+            : '"Obrigado por enxergar nosso esforço, operador. Isso faz diferença."';
+      }
+    } else if (option.intent === 'take_responsibility') {
+      if (profile.conflictStyle === 'confrontational') {
+        satDelta = 7;
+        opRel.professionalRespect = clamp(opRel.professionalRespect + 10, 0, 100);
+        opRel.frustration = clamp(opRel.frustration - 10, 0, 100);
+        reply = '"Pelo menos você assume quando erra. Respeito isso."';
+      } else {
+        satDelta = 5;
+        opRel.leadershipTrust = clamp(opRel.leadershipTrust + 7, 0, 100);
+        reply = '"Não precisa carregar tudo sozinho, operador. Vamos ajustar juntos no próximo turno."';
+      }
+    } else if (option.intent === 'empathize') {
+      satDelta = 10;
+      emo.stress = clamp(emo.stress - 12, 0, 100);
+      opRel.closeness = clamp(opRel.closeness + 10, 0, 100);
+      reply =
+        hero.id === 'agent_ervas'
+          ? '"Ernesto Raimundo Venceslau Armando da Silva." — 🦜 Papagaia: "Ele disse que você é gente boa demais!"'
+          : '"...Valeu por parar pra ouvir. Eu realmente precisava disso."';
+    } else if (option.intent === 'mediate') {
+      if (profile.conflictStyle === 'diplomatic') {
+        satDelta = 6;
+        emo.frustration = clamp(emo.frustration - 8, 0, 100);
+        reply = '"Justo. Não adianta ficarmos brigando com tanta coisa acontecendo lá fora."';
+      } else {
+        satDelta = -2;
+        opRel.frustration = clamp(opRel.frustration + 5, 0, 100);
+        reply = '"Parece que você só quer varrer o problema pra baixo do tapete, mas ok..."';
+      }
+    } else if (option.intent === 'push_cooperation') {
+      if (profile.ambition >= 70) {
+        satDelta = 4;
+        emo.motivation = clamp(emo.motivation + 8, 0, 100);
+        reply = '"Se é desafio de equipe que você quer, então vamos mostrar quem entrega mais."';
+      } else {
+        satDelta = 6;
+        reply =
+          hero.id === 'agent_ervas'
+            ? '"Ernesto Raimundo Venceslau Armando da Silva." — 🦜 Papagaia: "Ele topou treinar junto!"'
+            : '"Boa ideia. Vamos alinhar nosso ritmo antes do próximo turno."';
+      }
+    } else if (option.intent === 'firm') {
+      if (profile.conflictStyle === 'confrontational') {
+        satDelta = -6;
+        opRel.frustration = clamp(opRel.frustration + 12, 0, 100);
+        emo.frustration = clamp(emo.frustration + 10, 0, 100);
+        reply = '"Ótimo saber exatamente onde eu fico na sua lista de prioridades, operador."';
+      } else {
+        satDelta = 2;
+        opRel.professionalRespect = clamp(opRel.professionalRespect + 5, 0, 100);
+        reply = '"Entendido, operador. Vou focar no trabalho."';
+      }
+    } else {
+      // ignore / observe
+      satDelta = scene.kind === 'observed_bonding' ? 4 : -1;
+      reply =
+        scene.kind === 'observed_bonding'
+          ? '"(A conversa fluiu naturalmente sem pressão da chefia.)"'
+          : '"(A tensão diminuiu um pouco sozinha, mas a lembrança ainda ficou no ar.)"';
+    }
+
+    satDeltas[hero.id] = satDelta;
+    operatorRelations[hero.id] = opRel;
+    emotions[hero.id] = emo;
+
+    resolutionLines.push({
+      speakerId: hero.id,
+      speakerName: hero.codename,
+      accentColor: hero.portraitPlaceholder.accentColor,
+      text: reply,
+    });
+  }
+
+  // Atualizar relação entre a dupla caso sejam 2 participantes
+  if (participants.length === 2) {
+    const [a, b] = participants;
+    const key = getPairAffinityKey(a.id, b.id);
+    const rel = { ...(heroPairs[key] ?? createDefaultPairRelation(15)) };
+    let pairDelta = 0;
+
+    if (option.intent === 'push_cooperation' || option.intent === 'praise') {
+      rel.friendship = clamp(rel.friendship + 7, 0, 100);
+      rel.trust = clamp(rel.trust + 6, 0, 100);
+      rel.resentment = clamp(rel.resentment - 6, 0, 100);
+      pairDelta = 7;
+    } else if (option.intent === 'mediate' || option.intent === 'take_responsibility') {
+      rel.resentment = clamp(rel.resentment - 10, 0, 100);
+      rel.trust = clamp(rel.trust + 5, 0, 100);
+      pairDelta = 5;
+    } else if (option.intent === 'ignore' && scene.kind === 'observed_conflict') {
+      rel.rivalry = clamp(rel.rivalry + 6, 0, 100);
+      pairDelta = -2;
+    } else if (option.intent === 'ignore' && scene.kind === 'observed_bonding') {
+      rel.friendship = clamp(rel.friendship + 5, 0, 100);
+      pairDelta = 5;
+    }
+
+    heroPairs[key] = rel;
+    if (pairDelta !== 0) {
+      const cur = getPairAffinity(nextPairs, a.id, b.id);
+      nextPairs = setPairAffinity(nextPairs, a.id, b.id, cur + pairDelta);
+    }
+  }
+
+  const outcomeSummary = `Intervenção concluída (${participants.map((p) => `${p.codename} ${(satDeltas[p.id] ?? 0) >= 0 ? '+' : ''}${satDeltas[p.id] ?? 0} Moral`).join(' • ')}).`;
+
+  memories = appendMemory(memories, {
+    id: `mem_social_${scene.id}`,
+    category: 'relational',
+    type: scene.kind,
+    summary: `${scene.title}: Operador escolheu "${option.label}" → ${outcomeSummary}`,
+    shiftNumber: scene.shiftNumber,
+    participants: [...scene.participantIds],
+    knownByIds: [...scene.participantIds],
+    source: 'witnessed',
+    importance: 'significant',
+    emotionalImpact: Object.values(satDeltas).reduce((acc, v) => acc + v, 0),
+  });
+
+  const nextAgents = syncAgentAffinitiesFromPairs(
+    agents.map((ag) => {
+      const delta = satDeltas[ag.id];
+      if (!delta) return ag;
+      return {
+        ...ag,
+        satisfaction: clamp(ag.satisfaction + delta, 0, 100),
+      };
+    }),
+    nextPairs,
+  );
+
+  const nextScenes = social.breakScenes.map((s, idx) =>
+    idx === sceneIdx
+      ? {
+          ...s,
+          resolved: true,
+          chosenOptionId: option.id,
+          resolutionLines,
+          outcomeSummary,
+        }
+      : s,
+  );
+
+  return {
+    ok: true,
+    agents: nextAgents,
+    pairAffinities: nextPairs,
+    social: {
+      ...social,
+      heroPairs,
+      operatorRelations,
+      emotions,
+      memories,
+      breakScenes: nextScenes,
+    },
+  };
+}

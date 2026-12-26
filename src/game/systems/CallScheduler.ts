@@ -1,0 +1,338 @@
+import { clamp } from '../calculations/AgentStatsService';
+import { GAME_CONFIG } from '../config/gameConfig';
+import type {
+  CallDefinition,
+  CallInstance,
+  CampaignBossSlot,
+  CampaignModeId,
+  ScheduledFollowUpCall,
+} from '../models/types';
+import { generateProceduralCallsForShift } from './MissionGenerator';
+import type { RandomFn } from './ProbabilityResolver';
+
+/**
+ * Curva oficial de número de ocorrências por turno:
+ * - Turnos 1 a 3  -> 6
+ * - Turnos 4 a 6  -> 7
+ * - Turnos 7 a 10 -> 8
+ * - Turnos 11 a 14 -> 9
+ * - Turnos 15 a 18 -> 10
+ * - Turno 19 -> 11
+ * - Turno 20 -> 12
+ * - Turno 21+: +1 ocorrência total a cada 2 turnos (T22=13, T24=14...)
+ */
+export function getTargetCallsForShift(shiftNumber: number): number {
+  if (shiftNumber <= 3) return 6;
+  if (shiftNumber <= 6) return 7;
+  if (shiftNumber <= 10) return 8;
+  if (shiftNumber <= 14) return 9;
+  if (shiftNumber <= 18) return 10;
+  if (shiftNumber === 19) return 11;
+  if (shiftNumber === 20) return 12;
+  return 12 + Math.floor((shiftNumber - 20) / 2);
+}
+
+/**
+ * Seleciona as ocorrências do Turno considerando:
+ * 1) Continuações (Parte 2/3) agendadas de turnos anteriores (`scheduledNextShiftCalls`).
+ * 2) Turno Especial **SPIDER CRISIS — Ravenswood** quando o Chefão deste turno é `boss_aranha_gigante`!
+ * 3) Missão de Foreshadowing do Chefão que desbloqueia neste turno (ou no turno pré-Reaver!).
+ * 4) Mix de missões scriptadas/catálogo + Autogerador Procedural que escala com o turno (incluindo triviais no começo e requisitos >10 depois).
+ */
+export function buildShiftCallDefinitions(
+  allDefinitions: readonly CallDefinition[],
+  shiftNumber: number,
+  options: {
+    campaignMode?: CampaignModeId;
+    bossLineup?: readonly CampaignBossSlot[];
+    scheduledFollowUps?: readonly ScheduledFollowUpCall[];
+    randomFn?: RandomFn;
+  } = {},
+): CallDefinition[] {
+  // Listas pequenas customizadas (testes unitários) passam direto
+  if (allDefinitions.length <= 3) {
+    return [...allDefinitions];
+  }
+
+  const mode = options.campaignMode ?? 'skyfall';
+  const rng = options.randomFn ?? Math.random;
+  const bossLineup = options.bossLineup ?? [];
+  const scheduled = (options.scheduledFollowUps ?? []).filter(
+    (s) => s.triggerShift === shiftNumber,
+  );
+  const targetCount = getTargetCallsForShift(shiftNumber);
+
+  // Checar se ESTE turno é o turno de Spider Crisis (turno do Boss Aranha Gigante!)
+  const bossThisShift = bossLineup.find((b) => b.unlockAtShift === shiftNumber);
+  if (bossThisShift?.bossId === 'boss_aranha_gigante') {
+    const spiderCalls = allDefinitions.filter(
+      (c) => c.isSpiderCrisis && !c.isFollowUpOnly,
+    );
+    if (spiderCalls.length > 0) {
+      const pickedSpider = spiderCalls.map((def) => ({ ...def }));
+      const usedSpider = new Set(pickedSpider.map((c) => c.id));
+      const extraNeeded = Math.max(0, targetCount - pickedSpider.length);
+      if (extraNeeded > 0) {
+        const procExtras = generateProceduralCallsForShift(shiftNumber, extraNeeded, usedSpider, rng).map(
+          (c) => ({ ...c, isSpiderCrisis: true, title: `🕷 ${c.title} (Ravenswood)` }),
+        );
+        pickedSpider.push(...procExtras);
+      }
+      return pickedSpider.map((def, idx) => ({
+        ...def,
+        spawnAtSec: idx < 2 ? 0 : (idx - 1) * 20,
+      }));
+    }
+  }
+
+  const picked: CallDefinition[] = [];
+  const usedIds = new Set<string>();
+
+  const addDef = (def: CallDefinition | undefined, extraNote?: string) => {
+    if (!def || usedIds.has(def.id)) return;
+    usedIds.add(def.id);
+    picked.push({
+      ...def,
+      description: extraNote ? `${def.description} [${extraNote}]` : def.description,
+    });
+  };
+
+  // 1) Injetar continuações (Parte 2/3) agendadas do turno anterior
+  for (const follow of scheduled) {
+    const def = allDefinitions.find((c) => c.id === follow.callId);
+    addDef(def, `Continuação ${follow.partLabel}: ${follow.narrativeNote}`);
+  }
+
+  // 2) Turno pré-Reaver (um turno antes do Boss Reaver): garantir a missão especial pré-Reaver!
+  const reaverSlot = bossLineup.find((b) => b.bossId === 'boss_reaver');
+  if (reaverSlot && shiftNumber === reaverSlot.unlockAtShift - 1) {
+    const preReaverDef = allDefinitions.find((c) => c.isPreReaverTrap && !c.isFollowUpOnly);
+    addDef(preReaverDef);
+  }
+
+  // 3) Se há um Chefão agendado para este turno (T3, T6, T9, T12, T15, T18), garantir a missão de foreshadowing dele!
+  if (bossThisShift) {
+    const foreshadowDef = allDefinitions.find(
+      (c) =>
+        c.foreshadowBossId === bossThisShift.bossId &&
+        !c.isFollowUpOnly &&
+        !c.isSpiderCrisis &&
+        !(c.isPreReaverTrap && reaverSlot && shiftNumber === reaverSlot.unlockAtShift),
+    );
+    addDef(foreshadowDef);
+  }
+
+  // 4) Pool elegível (exclui followUpOnly, Spider Crisis fora do turno especial, e preReaver fora do turno pré-Reaver)
+  const basePool = allDefinitions.filter(
+    (c) => !c.isFollowUpOnly && !c.isSpiderCrisis && !c.isPreReaverTrap,
+  );
+  const isRandomMode = mode === 'random' || mode === 'custom' || mode === 'os_piores';
+
+  if (!isRandomMode) {
+    // Campanhas scriptadas (Skyfall ou Supernovas): prioriza missões do turno exato
+    const exactDay = basePool.filter(
+      (c) =>
+        c.dayNumber === shiftNumber &&
+        (c.campaignFocus === 'any' || c.campaignFocus === mode),
+    );
+    for (const def of exactDay) {
+      if (picked.length >= targetCount) break;
+      addDef(def);
+    }
+  }
+
+  // 5) Garantir 2 a 3 missões geradas proceduralmente (triviais nos turnos iniciais, escaladas acima de 10 nos altos!)
+  const proceduralQuota = Math.min(
+    Math.max(0, targetCount - picked.length),
+    shiftNumber <= 3 ? 2 : shiftNumber >= 10 ? 4 : 3,
+  );
+  if (proceduralQuota > 0) {
+    const procCalls = generateProceduralCallsForShift(shiftNumber, proceduralQuota, usedIds, rng);
+    for (const pc of procCalls) {
+      if (picked.length >= targetCount) break;
+      picked.push(pc);
+    }
+  }
+
+  // 6) Completar restante com missões do catálogo adequadas à faixa de dificuldade do turno
+  const maxTier = shiftNumber <= 3 ? 2 : shiftNumber <= 6 ? 2 : shiftNumber <= 10 ? 3 : 4;
+  const minTier = shiftNumber <= 3 ? 1 : shiftNumber <= 8 ? 1 : 2;
+
+  const tierCandidates = basePool.filter((c) => {
+    if (usedIds.has(c.id)) return false;
+    const t = c.difficultyTier ?? 1;
+    if (t < minTier || t > maxTier) return false;
+    if (!isRandomMode && c.campaignFocus && c.campaignFocus !== 'any' && c.campaignFocus !== mode) {
+      return false;
+    }
+    return true;
+  });
+
+  const shuffled = [...tierCandidates];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = shuffled[i];
+    shuffled[i] = shuffled[j];
+    shuffled[j] = tmp;
+  }
+
+  for (const def of shuffled) {
+    if (picked.length >= targetCount) break;
+    addDef(def);
+  }
+
+  // 7) Se ainda faltar (ex.: Turnos 15–20+ com 10–14 ocorrências!), completar com o Autogerador Procedural!
+  const remainingNeeded = targetCount - picked.length;
+  if (remainingNeeded > 0) {
+    const moreProc = generateProceduralCallsForShift(shiftNumber, remainingNeeded, usedIds, rng);
+    for (const pc of moreProc) {
+      if (picked.length >= targetCount) break;
+      picked.push(pc);
+    }
+  }
+
+  // Distribuir os horários de entrada ao longo do turno
+  const spacingSec = targetCount >= 10 ? 18 : targetCount >= 8 ? 20 : 22;
+  return picked.map((def, idx) => ({
+    ...def,
+    spawnAtSec: idx < 2 ? 0 : (idx - 1) * spacingSec,
+  }));
+}
+
+/** Compatibilidade retroativa */
+export function getCallDefinitionsForDay(
+  allDefinitions: readonly CallDefinition[],
+  dayNumber: number,
+  campaignMode: CampaignModeId = 'skyfall',
+  bossLineup: readonly CampaignBossSlot[] = [],
+  scheduledFollowUps: readonly ScheduledFollowUpCall[] = [],
+  randomFn: RandomFn = Math.random,
+): CallDefinition[] {
+  return buildShiftCallDefinitions(allDefinitions, dayNumber, {
+    campaignMode,
+    bossLineup,
+    scheduledFollowUps,
+    randomFn,
+  });
+}
+
+/**
+ * Instancia uma ocorrência com escalonamento suave por turno e nível médio do elenco.
+ * Permite que missões em turnos avançados (Turno 10+) cobrem atributos ACIMA de 10 (até 20)!
+ */
+export function instantiateCall(
+  def: CallDefinition,
+  spawnedAtMs: number,
+  shiftNumber = 1,
+  avgRosterLevel = 0,
+  deadlineBonusSec = 0,
+  followUpOriginNote?: string,
+): CallInstance {
+  const idSuffix = shiftNumber > 1 && !def.isProcedural ? `_d${shiftNumber}` : '';
+  const maxStat = GAME_CONFIG.stats.max;
+
+  // Missões procedurais já nascem calibradas para o shiftNumber!
+  let scaledRequirements: CallDefinition['requirements'];
+  if (def.isProcedural) {
+    scaledRequirements = { ...def.requirements };
+  } else {
+    const tierShift = Math.max(0, Math.floor((shiftNumber - 1) / 3));
+    const levelBoost = Math.max(0, Math.floor(avgRosterLevel * 0.45));
+    const lateShiftExtra = shiftNumber >= 10 ? Math.floor((shiftNumber - 8) / 2) : 0;
+    const statBoost = def.isSpiderCrisis
+      ? Math.min(5, 2 + Math.floor(avgRosterLevel * 0.3))
+      : Math.min(
+          8,
+          Math.max(0, tierShift + levelBoost + lateShiftExtra - ((def.difficultyTier ?? 1) - 1)),
+        );
+
+    scaledRequirements =
+      statBoost > 0
+        ? {
+            combat: clamp(
+              def.requirements.combat + (def.requirements.combat >= 3 ? statBoost : 0),
+              0,
+              maxStat,
+            ),
+            vigor: clamp(
+              def.requirements.vigor + (def.requirements.vigor >= 3 ? statBoost : 0),
+              0,
+              maxStat,
+            ),
+            agility: clamp(
+              def.requirements.agility + (def.requirements.agility >= 3 ? statBoost : 0),
+              0,
+              maxStat,
+            ),
+            charisma: clamp(
+              def.requirements.charisma + (def.requirements.charisma >= 3 ? statBoost : 0),
+              0,
+              maxStat,
+            ),
+            intellect: clamp(
+              def.requirements.intellect + (def.requirements.intellect >= 3 ? statBoost : 0),
+              0,
+              maxStat,
+            ),
+          }
+        : { ...def.requirements };
+  }
+
+  const effectiveDeadlineSec = def.deadlineSec + deadlineBonusSec;
+  const rewardMult = 1 + (shiftNumber - 1) * 0.08;
+
+  return {
+    ...def,
+    id: `${def.id}${idSuffix}`,
+    code: def.code,
+    deadlineSec: effectiveDeadlineSec,
+    requirements: scaledRequirements,
+    rewards: {
+      credits: def.isProcedural
+        ? def.rewards.credits
+        : Math.round(def.rewards.credits * rewardMult),
+      xp: def.isProcedural
+        ? def.rewards.xp
+        : Math.round(def.rewards.xp * (1 + (shiftNumber - 1) * 0.05)),
+      reputation: def.rewards.reputation,
+    },
+    status: 'open',
+    spawnedAtMs,
+    expiresAtMs: spawnedAtMs + effectiveDeadlineSec * 1000,
+    activeDispatchId: null,
+    followUpOriginNote,
+  };
+}
+
+export function getCallsToSpawn(
+  shiftDefinitions: readonly CallDefinition[],
+  alreadySpawnedIds: readonly string[],
+  existingCalls: readonly CallInstance[],
+  shiftElapsedMs: number,
+  shiftNumber: number,
+  avgRosterLevel = 0,
+  deadlineBonusSec = 0,
+): CallInstance[] {
+  const spawnedSet = new Set(alreadySpawnedIds);
+  const completedIds = new Set(
+    existingCalls
+      .filter((c) => c.status === 'resolved' || c.status === 'failed' || c.status === 'missed')
+      .map((c) => c.id),
+  );
+
+  const newlySpawned: CallInstance[] = [];
+  const elapsedSec = shiftElapsedMs / 1000;
+
+  for (const def of shiftDefinitions) {
+    const instId = shiftNumber > 1 && !def.isProcedural ? `${def.id}_d${shiftNumber}` : def.id;
+    if (spawnedSet.has(instId)) continue;
+    if (elapsedSec < def.spawnAtSec) continue;
+    if (def.unlockAfterCallId && !completedIds.has(def.unlockAfterCallId)) continue;
+
+    newlySpawned.push(
+      instantiateCall(def, shiftElapsedMs, shiftNumber, avgRosterLevel, deadlineBonusSec),
+    );
+  }
+
+  return newlySpawned;
+}
