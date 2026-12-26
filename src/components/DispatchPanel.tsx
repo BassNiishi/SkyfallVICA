@@ -39,6 +39,7 @@ interface DispatchPanelProps {
   onChangeAssignments: (next: SlotAssignment[]) => void;
   onConfirmDispatch: () => void;
   onOpenComplication: (callId: string) => void;
+  onBackToMap?: () => void;
 }
 
 const SLOT_NAMES = ['Slot 1 — Comando / Vanguarda', 'Slot 2 — Flanco', 'Slot 3 — Suporte'];
@@ -57,6 +58,7 @@ export function DispatchPanel({
   onChangeAssignments,
   onConfirmDispatch,
   onOpenComplication,
+  onBackToMap,
 }: DispatchPanelProps) {
   const [openPickerSlot, setOpenPickerSlot] = useState<number | null>(null);
 
@@ -69,6 +71,11 @@ export function DispatchPanel({
       <aside className="panel">
         <div className="panel-header">
           <h2 className="panel-title">Painel de Despacho</h2>
+          {onBackToMap && (
+            <button type="button" className="btn btn-sm mobile-only-tab" onClick={onBackToMap}>
+              ← Voltar ao Radar
+            </button>
+          )}
         </div>
         <div style={{ padding: '36px 12px', textAlign: 'center', color: 'var(--text-secondary)' }}>
           Selecione uma ocorrência no mapa tático ou na lista ao lado para inspecionar requisitos e
@@ -168,6 +175,13 @@ export function DispatchPanel({
 
   return (
     <aside className="panel" aria-label="Detalhes da ocorrência e montagem de equipe">
+      {onBackToMap && (
+        <div className="mobile-only-tab" style={{ justifyContent: 'flex-start' }}>
+          <button type="button" className="btn btn-sm" onClick={onBackToMap}>
+            ← Voltar ao Radar & Chamados
+          </button>
+        </div>
+      )}
       <div className="panel-header">
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>

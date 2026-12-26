@@ -169,6 +169,10 @@ export function App() {
   const handleSelectCall = (callId: string) => {
     setSelectedCallId(callId);
     setAssignments([]);
+    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 960px)').matches) {
+      setShiftTab('dispatch');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   const handleToggleAgentSelection = (agentId: string) => {
@@ -205,6 +209,10 @@ export function App() {
     const res = dispatchTeam(selectedCall.id, assignments);
     if (res.ok) {
       setAssignments([]);
+      if (typeof window !== 'undefined' && window.matchMedia('(max-width: 960px)').matches) {
+        setShiftTab('ops');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     }
   };
 
@@ -603,6 +611,7 @@ export function App() {
                         onChangeAssignments={setAssignments}
                         onConfirmDispatch={handleConfirmDispatch}
                         onOpenComplication={(id) => setOpenComplicationCallId(id)}
+                        onBackToMap={() => setShiftTab('ops')}
                       />
                     </div>
                   </main>
