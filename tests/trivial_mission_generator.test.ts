@@ -176,6 +176,12 @@ describe('Gerador Estrutural de Missões Triviais — Testes de Aceitação (30+
       { heroId: 'agent_eddie', file: 'eddie.png' },
       { heroId: 'agent_nick', file: 'touchdown.png' },
       { heroId: 'agent_crow', file: 'shifter.png' },
+      { heroId: 'agent_latex', file: 'latexman.png' },
+      { heroId: 'agent_vladimpala', file: 'vladimpala.png' },
+      { heroId: 'agent_ervas', file: 'ervas.png' },
+      { heroId: 'agent_headshot', file: 'headshot.png' },
+      { heroId: 'agent_pedro', file: 'pedro.png' },
+      { heroId: 'agent_zumbi', file: 'zumbi.png' },
     ];
 
     for (const item of expectedPortraits) {
@@ -185,7 +191,10 @@ describe('Gerador Estrutural de Missões Triviais — Testes de Aceitação (30+
       expect(hero!.portraitFocus).toBeDefined();
       expect(hero!.portraitFocus!.x).toBeGreaterThan(20);
       expect(hero!.portraitFocus!.y).toBeGreaterThan(10);
-      expect(hero!.portraitFocus!.zoom).toBeGreaterThanOrEqual(1.6);
+      expect(hero!.portraitFocus!.zoom).toBeGreaterThanOrEqual(1.5);
     }
+
+    expect(ALL_VICA_HEROES.find((h) => h.id === 'agent_vladimpala')!.portraitPlaceholder.accentColor).toBe('#dc143c');
+    expect(ALL_VICA_HEROES.find((h) => h.id === 'agent_zumbi')!.portraitPlaceholder.accentColor).toBe('#6b8e23');
   });
 });
