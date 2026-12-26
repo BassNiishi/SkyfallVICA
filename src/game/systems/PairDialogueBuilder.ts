@@ -9,6 +9,7 @@ import {
   getCanonicalFamilyBond,
   getRomanceRejectionLine,
 } from './RomanceService';
+import { g } from './social/PronounHelper';
 
 export type PairDialogueContext = 'radio' | 'dispatch' | 'break';
 
@@ -27,16 +28,16 @@ export interface PairDialogueResult {
 }
 
 interface HeroVoicePack {
-  datingOpen: (partner: string) => string;
-  datingReply: (partner: string) => string;
-  sparkOpen: (partner: string) => string;
-  sparkReply: (partner: string) => string;
-  friendOpen: (partner: string) => string;
-  friendReply: (partner: string) => string;
-  rivalOpen: (partner: string) => string;
-  rivalReply: (partner: string) => string;
-  dispatchDating: (partner: string, call: string) => string;
-  dispatchSpark: (partner: string, call: string) => string;
+  datingOpen: (partner: string, target: AgentState) => string;
+  datingReply: (partner: string, target: AgentState) => string;
+  sparkOpen: (partner: string, target: AgentState) => string;
+  sparkReply: (partner: string, target: AgentState) => string;
+  friendOpen: (partner: string, target: AgentState) => string;
+  friendReply: (partner: string, target: AgentState) => string;
+  rivalOpen: (partner: string, target: AgentState) => string;
+  rivalReply: (partner: string, target: AgentState) => string;
+  dispatchDating: (partner: string, call: string, target: AgentState) => string;
+  dispatchSpark: (partner: string, call: string, target: AgentState) => string;
 }
 
 const VOICE_PACKS: Record<string, HeroVoicePack> = {
@@ -58,11 +59,11 @@ const VOICE_PACKS: Record<string, HeroVoicePack> = {
     sparkOpen: (p) => `"Ei ${p}... eu percebi que fico bem mais confiante quando tô escalado contigo. Será que a gente podia conversar sem rádio depois?"`,
     sparkReply: (p) => `"Haha, você me deixou sem jeito agora, ${p}... mas fico feliz demais de ouvir isso."`,
     friendOpen: (p) => `"Você mandou muito bem ultimamente, ${p}! É uma honra dividir o vestiário e o campo com alguém tão confiável."`,
-    friendReply: (p) => `"Com um parceiro como você no time, ${p}, eu confio de olhos fechados em qualquer jogada!"`,
-    rivalOpen: (p) => `"${p}, eu tento ser paciente como capitão, mas você precisa começar a jogar pelo time e não só por si mesmo."`,
+    friendReply: (p, t) => `"Com ${g(t, 'um parceiro', 'uma parceira')} como você no time, ${p}, eu confio de olhos fechados em qualquer jogada!"`,
+    rivalOpen: (p, t) => `"${p}, eu tento ser paciente como capitão, mas você precisa começar a jogar pelo time e não só por si ${g(t, 'mesmo', 'mesma', { situation: 'tense' })}."`,
     rivalReply: (p) => `"Se você quer me provar errado, ${p}, faz isso resolvendo ocorrência — não discutindo no corredor."`,
     dispatchDating: (p, c) => `"Cubro cada centímetro das suas costas em ${c}, ${p}. Vamos voltar inteiros."`,
-    dispatchSpark: (p, c) => `"Vamos resolver ${c} lado a lado, ${p} — não se arrisca sozinho, hein!"`,
+    dispatchSpark: (p, c, t) => `"Vamos resolver ${c} lado a lado, ${p} — não se arrisca ${g(t, 'sozinho', 'sozinha', { situation: 'combat' })}, hein!"`,
   },
   agent_sofia: {
     datingOpen: (p) => `"...A morte costuma me cercar de silêncio frio, ${p}. Mas quando você fica perto, o mundo volta a ter calor."`,
@@ -78,7 +79,7 @@ const VOICE_PACKS: Record<string, HeroVoicePack> = {
   },
   agent_yuriko: {
     datingOpen: (p) => `"...Treinei a vida inteira para nunca ter pontos fracos, ${p}. Você é a única exceção que eu aceito."`,
-    datingReply: (p) => `*abaixa a máscara por um segundo* "...Fique vivo, ${p}. Não me obrigue a perder o controle por sua causa."`,
+    datingReply: (p, t) => `*abaixa a máscara por um segundo* "...Fique ${g(t, 'vivo', 'viva', { situation: 'romantic' })}, ${p}. Não me obrigue a perder o controle por sua causa."`,
     sparkOpen: (p) => `"...Sua leitura tática tem melhorado, ${p}. ...Se quiser treinar movimentação silenciosa comigo depois do turno, eu libero minha agenda."`,
     sparkReply: (p) => `*desvia o olhar por uma fração de segundo* "...Não interprete errado, ${p}. Eu apenas... respeito sua presença."`,
     friendOpen: (p) => `"Você é eficiente e não atrapalha minha linha de ataque, ${p}. Na minha avaliação, isso é o mais alto elogio."`,
@@ -98,7 +99,7 @@ const VOICE_PACKS: Record<string, HeroVoicePack> = {
     rivalOpen: (p) => `"Você age por impulso e ignora o básico de segurança, ${p}. No exército você não durava uma semana!"`,
     rivalReply: (p) => `"Chega de desculpas, ${p}. Quando aprender disciplina, voltamos a conversar."`,
     dispatchDating: (p, c) => `"Formação fechada em ${c}, ${p}. Quero você de volta à base sem um arranhão — isso é uma ordem pessoal."`,
-    dispatchSpark: (p, c) => `"Atenção em ${c}, ${p}. Fique na minha cobertura — vou garantir que saia ileso."`,
+    dispatchSpark: (p, c, t) => `"Atenção em ${c}, ${p}. Fique na minha cobertura — vou garantir que saia ${g(t, 'ileso', 'ilesa', { situation: 'combat' })}."`,
   },
   agent_cygni: {
     datingOpen: (p) => `Davey: "Ei ${p}, nem precisei rodar algoritmo pra saber que eu sou completamente caidinho por você..." — Tate: "Finalmente ele falou sem gaguejar!"`,
@@ -116,7 +117,7 @@ const VOICE_PACKS: Record<string, HeroVoicePack> = {
     datingOpen: (p) => `*apaga o cigarro com um sorriso de canto* "Não se acostuma, ${p}, mas você é a única pessoa nessa base que consegue derreter esse meu mau humor."`,
     datingReply: (p) => `"Tsc... fala baixo que eu ainda tenho reputação de durona, ${p}. *segura sua mão de leve* Mas sim, eu tô completamente na sua."`,
     sparkOpen: (p) => `"Olha só, ${p}... até que você aguenta bem o meu calor sem choramingar. Quer dar uma volta fora dessa base depois?"`,
-    sparkReply: (p) => `"Hmph, corajoso você dando em cima de mim assim, ${p}... sorte sua que eu gostei."`,
+    sparkReply: (p, t) => `"Hmph, ${g(t, 'corajoso', 'corajosa', { situation: 'romantic' })} você dando em cima de mim assim, ${p}... sorte sua que eu gostei."`,
     friendOpen: (p) => `"Não vou fazer discurso meloso, ${p}, mas você ganhou meu respeito de verdade. Baita parceria."`,
     friendReply: (p) => `"Se alguém mexer com você lá fora, ${p}, eu aumento a temperatura do quarteirão inteiro."`,
     rivalOpen: (p) => `"Você não sabe pelo que eu já passei pra ficar me dando lição de moral, ${p}. Sai da minha frente antes que eu esquente."`,
@@ -139,13 +140,13 @@ const VOICE_PACKS: Record<string, HeroVoicePack> = {
   agent_crow: {
     datingOpen: (p) => `*entrega um pequeno cristal recém-sintetizado* "Calculei a estrutura molecular perfeita para combinar com você, ${p}. É o meu jeito de dizer que te amo."`,
     datingReply: (p) => `*cora levemente, mantendo a postura elegante* "Com você por perto, ${p}, até a minha disciplina europeia perde a rigidez."`,
-    sparkOpen: (p) => `"${p}... sintetizei um chá especial no laboratório. Se não estiver ocupado depois do turno, eu... gostaria da sua companhia."`,
-    sparkReply: (p) => `*ajeita a gola do uniforme, discretamente corada* "Você é muito direto, ${p}... mas não vou negar que gostei."`,
+    sparkOpen: (p, t) => `"${p}... sintetizei um chá especial no laboratório. Se não estiver ${g(t, 'ocupado', 'ocupada', { situation: 'romantic' })} depois do turno, eu... gostaria da sua companhia."`,
+    sparkReply: (p, t) => `*ajeita a gola do uniforme, discretamente corada* "Você é muito ${g(t, 'direto', 'direta', { situation: 'romantic' })}, ${p}... mas não vou negar que gostei."`,
     friendOpen: (p) => `"Nossa coordenação química em campo atingiu excelência, ${p}. É raro encontrar tamanha confiabilidade."`,
     friendReply: (p) => `"Obrigada pela precisão, ${p}. Sempre posso contar com a sua cobertura."`,
     rivalOpen: (p) => `"Sua abordagem é caótica e desperdiça recursos, ${p}. Precisamos de método, não improviso."`,
     rivalReply: (p) => `"Discordo completamente da sua postura, ${p}. Mantenha a distância até organizar suas ideias."`,
-    dispatchDating: (p, c) => `"Sintetizo qualquer escudo que você precisar em ${c}, ${p}. Fique seguro comigo."`,
+    dispatchDating: (p, c, t) => `"Sintetizo qualquer escudo que você precisar em ${c}, ${p}. Fique ${g(t, 'seguro', 'segura', { situation: 'combat' })} comigo."`,
     dispatchSpark: (p, c) => `"Estarei monitorando cada elemento ao seu redor em ${c}, ${p}."`,
   },
   agent_vector: {
@@ -216,7 +217,7 @@ const VOICE_PACKS: Record<string, HeroVoicePack> = {
     friendOpen: (p) => `"Já te dei acesso admin nos meus servidores, ${p} — parabéns, você é oficialmente VIP da Cyberpunk!"`,
     friendReply: (p) => `"Haha, parceria hacker 100%, ${p}! Qualquer câmera ou porta trancada, é só me chamar!"`,
     rivalOpen: (p) => `"Vou vazar seus momentos mais vergonhosos do treino no telão da base se continuar me enchendo, ${p}!"`,
-    rivalReply: (p) => `"Tsc, que cara chato! Bloqueado no meu chat por 5 minutos, ${p}!"`,
+    rivalReply: (p, t) => `"Tsc, que ${g(t, 'cara chato', 'garota chata', { situation: 'tense' })}! ${g(t, 'Bloqueado', 'Bloqueada', { situation: 'tense' })} no meu chat por 5 minutos, ${p}!"`,
     dispatchDating: (p, c) => `"Já hackeei todas as rotas de ${c} pra você passar sem perigo, ${p} ❤️"`,
     dispatchSpark: (p, c) => `"Tô de olho em você pelas câmeras de ${c}, ${p}~ Faz bonito pra mim!"`,
   },
@@ -251,7 +252,7 @@ const VOICE_PACKS: Record<string, HeroVoicePack> = {
     sparkReply: (p) => `"Opa! Quase escorreguei no meu próprio gelo ouvindo isso, ${p}! Tô dentro!"`,
     friendOpen: (p) => `"Aê ${p}, baita dupla! A gente se move tão bem junto que parece filme de ação!"`,
     friendReply: (p) => `"Valeu, ${p}! Pode deixar que minhas teias de gelo sempre seguram seu lado!"`,
-    rivalOpen: (p) => `"Calma aí, ${p}, esfria essa cabeça! Você tá estressado demais pra trabalhar em equipe!"`,
+    rivalOpen: (p, t) => `"Calma aí, ${p}, esfria essa cabeça! Você tá ${g(t, 'estressado', 'estressada', { situation: 'tense' })} demais pra trabalhar em equipe!"`,
     rivalReply: (p) => `"Beleza, ${p}, se quer clima congelado, deixa comigo que nisso eu sou especialista."`,
     dispatchDating: (p, c) => `"Vou abrir uma pista de gelo expressa pra nós dois em ${c}, ${p}!"`,
     dispatchSpark: (p, c) => `"Segura firme, ${p}, que em ${c} eu te carrego nas teias de gelo se precisar!"`,
@@ -275,8 +276,8 @@ const VOICE_PACKS: Record<string, HeroVoicePack> = {
     sparkReply: (p) => `"SÉRIO?! Caramba, eu tô tão animado que quase fritei meu comunicador, ${p}!"`,
     friendOpen: (p) => `"AÊ ${p}!! A gente é rápido demais junto — ninguém segura nossa energia!"`,
     friendReply: (p) => `"Bora, ${p}!! Alta voltagem e amizade 100%!"`,
-    rivalOpen: (p) => `"Ei ${p}, para de cortar meu barato! Você é lerdo demais pro meu ritmo!"`,
-    rivalReply: (p) => `"Aff, que chato você, ${p}! Me deixa fazer do meu jeito!"`,
+    rivalOpen: (p, t) => `"Ei ${p}, para de cortar meu barato! Você é ${g(t, 'lerdo', 'lerda', { situation: 'tense' })} demais pro meu ritmo!"`,
+    rivalReply: (p, t) => `"Aff, que ${g(t, 'chato', 'chata', { situation: 'tense' })} você, ${p}! Me deixa fazer do meu jeito!"`,
     dispatchDating: (p, c) => `"Vou dar um choque em todo mundo em ${c} pra você nem suar, ${p}!"`,
     dispatchSpark: (p, c) => `"Corrida até ${c}, ${p}?! Quem chegar por último paga o lanche!"`,
   },
@@ -299,7 +300,7 @@ const VOICE_PACKS: Record<string, HeroVoicePack> = {
     sparkReply: (p) => `"Opa, gostei da ousadia, ${p}! Finalmente alguém aqui que não faz cara feia pro meu charme!"`,
     friendOpen: (p) => `"Valeu por não me julgar pelas piadas, ${p}! Você é gente boníssima!"`,
     friendReply: (p) => `"É nóis, ${p}! Quando o bicho pegar, eu me estico todo pra te salvar!"`,
-    rivalOpen: (p) => `"Afff, ${p}, que cara mais travado! Precisa relaxar esses músculos aí!"`,
+    rivalOpen: (p, t) => `"Afff, ${p}, que ${g(t, 'cara mais travado', 'pessoa mais travada', { situation: 'tense' })}! Precisa relaxar esses músculos aí!"`,
     rivalReply: (p) => `"Nem vem com moralismo barato pro meu lado, ${p}!"`,
     dispatchDating: (p, c) => `"Vou envolver o perigo todo em ${c} antes que chegue perto do meu bem, ${p}!"`,
     dispatchSpark: (p, c) => `"Eu e ${p} em ${c}? Vai ser bem... elástico! Haha!"`,
@@ -313,7 +314,7 @@ const VOICE_PACKS: Record<string, HeroVoicePack> = {
     friendReply: (p) => `"Valeu mesmo, ${p}! Qualquer parede que cair lá fora, eu seco o cimento na hora pra nós!"`,
     rivalOpen: (p) => `"Poxa, ${p}, você trata a gente que nem patrão folgado! Assim não dá!"`,
     rivalReply: (p) => `"Eu posso ser humilde, ${p}, mas mereço respeito igual todo trabalhador!"`,
-    dispatchDating: (p, c) => `"Fica tranquilo em ${c}, ${p} — eu seguro a barra e a dor por nós dois!"`,
+    dispatchDating: (p, c, t) => `"Fica ${g(t, 'tranquilo', 'tranquila', { situation: 'combat' })} em ${c}, ${p} — eu seguro a barra e a dor por nós dois!"`,
     dispatchSpark: (p, c) => `"Bora pra ${c}, ${p}! Vou dar o meu melhor pra te impressionar!"`,
   },
   agent_zumbi: {
@@ -354,7 +355,7 @@ const VOICE_PACKS: Record<string, HeroVoicePack> = {
   },
   agent_cornelio: {
     datingOpen: (p) => `"H-hmph! Não é porque eu aceitei namorar você que eu perdi minha imponência de 30 centímetros, ${p}! ...Mas pode continuar me elogiando e me carregando no ombro..."`,
-    datingReply: (p) => `"C-cala a boca, ${p}! Claro que eu gosto de você, seu gigante bobo... só não conta pro resto da base!"`,
+    datingReply: (p, t) => `"C-cala a boca, ${p}! Claro que eu gosto de você, ${g(t, 'seu gigante bobo', 'sua gigante boba', { situation: 'romantic' })}... só não conta pro resto da base!"`,
     sparkOpen: (p) => `"Ei, ${p}! Eu odeio heróis... mas você é ligeiramente menos insuportável que os outros. N-não que eu esteja te convidando pra nada!"`,
     sparkReply: (p) => `"H-hmph! S-se você insiste tanto em passar tempo comigo, ${p}, eu concedo essa honra!"`,
     friendOpen: (p) => `"Não ache que somos melhores amigos, ${p}! Eu só... reconheço que você não tropeça em mim!"`,
@@ -381,7 +382,7 @@ const VOICE_PACKS: Record<string, HeroVoicePack> = {
     datingReply: (p) => `"O-obrigada por t-ter paciência c-comigo, ${p}... perto de v-você eu quase n-nem... *sorri corada*"`,
     sparkOpen: (p) => `"E-ei ${p}... v-você q-queria t-tomar um c-café c-comigo d-depois... a-ah, deixa, s-se você quiser..."`,
     sparkReply: (p) => `"S-sério m-mesmo, ${p}?! E-eu f-fico m-muito... *faz joinha vermelha de vergonha*"`,
-    friendOpen: (p) => `"V-valeu por s-sempre m-me o-ouvir, ${p}... v-você é o m-melhor..."`,
+    friendOpen: (p, t) => `"V-valeu por s-sempre m-me o-ouvir, ${p}... v-você é ${g(t, 'o m-melhor', 'a m-melhor')}..."`,
     friendReply: (p) => `"T-tamo j-junto, ${p}! A g-gente c-consegue!"`,
     rivalOpen: (p) => `"P-para de m-me a-apressar q-quando eu t-tô f-falando, ${p}! A-ah, esquece!"`,
     rivalReply: (p) => `"V-você n-não t-tem p-paciência n-nenhuma, ${p}..."`,
@@ -393,7 +394,7 @@ const VOICE_PACKS: Record<string, HeroVoicePack> = {
     datingReply: (p) => `"Ernesto Raimundo Venceslau Armando da Silva!" — 🦜 Maya: "Ele corou até as orelhas e disse que vai proteger você pra sempre, ${p}!"`,
     sparkOpen: (p) => `"Ernesto Raimundo Venceslau Armando da Silva..." — 🦜 Maya: "Psst, ${p}! Ele tá tímido mas pediu pra perguntar se você quer dividir uns biscoitos com ele depois!"`,
     sparkReply: (p) => `"Ernesto Raimundo Venceslau Armando da Silva!" — 🦜 Maya: "Ele deu um sorrisão enorme — acho que rolou clima mesmo, ${p}!"`,
-    friendOpen: (p) => `"Ernesto Raimundo Venceslau Armando da Silva!" — 🦜 Maya: "Ele disse que você é o melhor amigo dele nessa base inteira, ${p}!"`,
+    friendOpen: (p, t) => `"Ernesto Raimundo Venceslau Armando da Silva!" — 🦜 Maya: "Ele disse que você é ${g(t, 'o melhor amigo', 'a melhor amiga')} dele nessa base inteira, ${p}!"`,
     friendReply: (p) => `"Ernesto Raimundo Venceslau Armando da Silva." — 🦜 Maya: "Ele fez joinha e falou que sempre vai segurar o pesado pra você, ${p}!"`,
     rivalOpen: (p) => `"Ernesto Raimundo Venceslau Armando da Silva!!" — 🦜 Maya: "Ih, ${p}, ele ficou bem bravo com você agora!"`,
     rivalReply: (p) => `"Ernesto Raimundo Venceslau Armando da Silva." — 🦜 Maya: "Ele cruzou os braços e disse que não quer papo com você hoje, ${p}!"`,
@@ -527,7 +528,7 @@ export function buildPairConversation(
               : 'Incompatível',
         kind: 'banter',
         lines: [
-          mkLine(suitor, getVoice(suitor).sparkOpen(rejector.codename)),
+          mkLine(suitor, getVoice(suitor).sparkOpen(rejector.codename, rejector)),
           mkLine(
             rejector,
             getRomanceRejectionLine(rejector, suitor.codename, suitor.gender),
@@ -855,14 +856,14 @@ export function buildPairConversation(
         mkLine(
           first,
           stage === 'dating'
-            ? vFirst.dispatchDating(second.codename, call)
-            : vFirst.dispatchSpark(second.codename, call),
+            ? vFirst.dispatchDating(second.codename, call, second)
+            : vFirst.dispatchSpark(second.codename, call, second),
         ),
         mkLine(
           second,
           stage === 'dating'
-            ? vSecond.datingReply(first.codename)
-            : vSecond.sparkReply(first.codename),
+            ? vSecond.datingReply(first.codename, first)
+            : vSecond.sparkReply(first.codename, first),
         ),
       ],
     };
@@ -874,8 +875,8 @@ export function buildPairConversation(
       badge: 'Namorando',
       kind: 'romance',
       lines: [
-        mkLine(first, vFirst.datingOpen(second.codename)),
-        mkLine(second, vSecond.datingReply(first.codename)),
+        mkLine(first, vFirst.datingOpen(second.codename, second)),
+        mkLine(second, vSecond.datingReply(first.codename, first)),
       ],
     };
   }
@@ -886,8 +887,8 @@ export function buildPairConversation(
       badge: 'Clima Romântico',
       kind: 'flirt',
       lines: [
-        mkLine(first, vFirst.sparkOpen(second.codename)),
-        mkLine(second, vSecond.sparkReply(first.codename)),
+        mkLine(first, vFirst.sparkOpen(second.codename, second)),
+        mkLine(second, vSecond.sparkReply(first.codename, first)),
       ],
     };
   }
@@ -898,8 +899,8 @@ export function buildPairConversation(
       badge: 'Atrito / Rivalidade',
       kind: 'conflict',
       lines: [
-        mkLine(first, vFirst.rivalOpen(second.codename)),
-        mkLine(second, vSecond.rivalReply(first.codename)),
+        mkLine(first, vFirst.rivalOpen(second.codename, second)),
+        mkLine(second, vSecond.rivalReply(first.codename, first)),
       ],
     };
   }
@@ -910,8 +911,8 @@ export function buildPairConversation(
       badge: 'Sintonia Máxima',
       kind: 'social',
       lines: [
-        mkLine(first, vFirst.friendOpen(second.codename)),
-        mkLine(second, vSecond.friendReply(first.codename)),
+        mkLine(first, vFirst.friendOpen(second.codename, second)),
+        mkLine(second, vSecond.friendReply(first.codename, first)),
       ],
     };
   }
@@ -921,8 +922,8 @@ export function buildPairConversation(
     badge: 'Convivência',
     kind: 'banter',
     lines: [
-      mkLine(first, vFirst.friendOpen(second.codename)),
-      mkLine(second, vSecond.friendReply(first.codename)),
+      mkLine(first, vFirst.friendOpen(second.codename, second)),
+      mkLine(second, vSecond.friendReply(first.codename, first)),
     ],
   };
 }

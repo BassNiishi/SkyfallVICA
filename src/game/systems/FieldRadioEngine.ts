@@ -381,7 +381,7 @@ function buildLiveHeroRadioReaction(
       return {
         reply: isKid
           ? `"Espera... trabalhar lado a lado com ${mentionedTeammate.codename} tão jovem assim ainda dá um nó na minha cabeça! ${hero.id === 'agent_onfire' ? 'É tão estranho ver eles antes de tudo...' : 'Não vou deixar eles saberem demais sobre o futuro.'}"`
-          : `"Espera aí, ${mentionedTeammate.codename} fica me olhando como se já me conhecesse há vinte anos... e por que tem tanta coisa parecida comigo e com a Scarlet?!"`,
+          : `"Espera aí, ${mentionedTeammate.codename} fica me olhando como se já me conhecesse há vinte anos... e por que tem tanta coisa parecida comigo e ${hero.id === 'agent_ember' ? 'com o Eddie' : 'com a Scarlet'}?!"`,
         satDelta: 3,
         trustDelta: 3,
         respectDelta: 2,

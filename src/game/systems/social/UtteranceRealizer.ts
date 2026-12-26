@@ -17,6 +17,7 @@ import {
   wasLexicalKeyUsedRecently,
   wasStructureFamilyUsedRecently,
 } from './RepetitionGuard';
+import { g, type PronounContext } from './PronounHelper';
 
 export interface RealizedUtterance {
   text: string;
@@ -139,6 +140,22 @@ export function realizeSocialUtterance(params: {
   const lastTurn = conversation?.turns[conversation.turns.length - 1];
 
   // 1) SILÊNCIO AUTÔNOMO / OBSERVAÇÃO (Requisito 7)
+  const speakerCtx: PronounContext = {
+    situation:
+      intent === 'provoke' || intent === 'disagree' || subtext.undercurrent === 'resentful_quiet'
+        ? 'tense'
+        : intent === 'show_interest'
+          ? 'romantic'
+          : intent === 'joke'
+            ? 'playful'
+            : 'casual',
+    seed,
+  };
+  const targetCtx: PronounContext = {
+    situation: speakerCtx.situation,
+    seed: seed + 1,
+  };
+
   if (intent === 'silent_observe') {
     const silences = [
       {
@@ -152,7 +169,7 @@ export function realizeSocialUtterance(params: {
         lexicalKey: `sil_${speaker.id}_${subtext.undercurrent}`,
       },
       {
-        text: `*cruza os braços e fica em silêncio por alguns segundos, claramente perdido nos próprios pensamentos*`,
+        text: `*cruza os braços e fica em silêncio por alguns segundos, claramente ${g(speaker, 'perdido', 'perdida', speakerCtx)} nos próprios pensamentos*`,
         structureFamily: 'silence_thoughtful',
         lexicalKey: `sil_thought_${speaker.id}`,
       },
@@ -235,7 +252,7 @@ export function realizeSocialUtterance(params: {
           text:
             dna.irritationStyle === 'cold_cut'
               ? `"Impressionante como você consegue tornar até um corredor vazio desconfortável, ${targetName}."`
-              : `"Olha, ${targetName}, se você continuar agindo como dono da base, uma hora alguém perde a paciência."`,
+              : `"Olha, ${targetName}, se você continuar agindo como ${target ? g(target, 'dono', 'dona', targetCtx) : 'dono'} da base, uma hora alguém perde a paciência."`,
           structureFamily: 'provoke_hostile_direct',
           lexicalKey: `prov_host_${speaker.id}_${target?.id}`,
         },
@@ -266,7 +283,7 @@ export function realizeSocialUtterance(params: {
             text:
               lastTurn?.intent === 'provoke'
                 ? `"Parabéns pela confiança, ${targetName}. Aproveita enquanto dura — no próximo turno eu viro esse placar."`
-                : `"Fiquei sabendo que você se achou rápido hoje, ${targetName}. Quer apostar quem fecha mais rápido no próximo?"`,
+                : `"Fiquei sabendo que você se achou ${target ? g(target, 'rápido', 'rápida', targetCtx) : 'rápido'} hoje, ${targetName}. Quer apostar quem fecha mais rápido no próximo?"`,
             structureFamily: 'provoke_rival_score',
             lexicalKey: `prov_riv_score_${speaker.id}`,
           },
@@ -355,7 +372,7 @@ export function realizeSocialUtterance(params: {
         {
           text: isCouple
             ? `*deixa uma xícara quente perto de ${targetName}* "...Você não comeu direito hoje. Sente-se comigo um pouco."`
-            : `"...Você parecia cansado, ${targetName}. Trouxe água. Não precisa agradecer."`,
+            : `"...Você parecia ${target ? g(target, 'cansado', 'cansada', targetCtx) : 'cansado'}, ${targetName}. Trouxe água. Não precisa agradecer."`,
           structureFamily: 'interest_quiet_care',
           lexicalKey: `int_quiet_${speaker.id}_${isCouple ? 'c' : 's'}`,
         },
@@ -371,7 +388,7 @@ export function realizeSocialUtterance(params: {
       candidates.push({
         text: isCouple
           ? `"N-não fica se achando só porque eu guardei lugar do meu lado pra você, ${targetName}... anda logo, senta aqui."`
-          : `"Tsc, não vai interpretar errado, ${targetName}, mas... até que você não é tão chato quanto o resto dessa sala."`,
+          : `"Tsc, não vai interpretar errado, ${targetName}, mas... até que você não é tão ${target ? g(target, 'chato', 'chata', targetCtx) : 'chato'} quanto o resto dessa sala."`,
         structureFamily: 'interest_tsundere',
         lexicalKey: `int_tsun_${speaker.id}_${isCouple ? 'c' : 's'}`,
       });
@@ -425,7 +442,7 @@ export function realizeSocialUtterance(params: {
         lexicalKey: `def_piv_${speaker.id}_${subtext.undercurrent}`,
       },
       {
-        text: `"Ah, deixa isso pra lá, ${targetName || 'operador'}. Tô de boa — só tava distraído com ${interest}."`,
+        text: `"Ah, deixa isso pra lá, ${targetName || 'operador'}. Tô de boa — só tava ${g(speaker, 'distraído', 'distraída', speakerCtx)} com ${interest}."`,
         structureFamily: 'deflect_casual',
         lexicalKey: `def_cas_${speaker.id}`,
       },
@@ -474,7 +491,7 @@ export function realizeSocialUtterance(params: {
       {
         text:
           dna.affectionStyle === 'protective_quiet' || dna.verbosity === 'laconic'
-            ? `"...Respira, ${targetName || 'colega'}. Você não precisa segurar tudo sozinho hoje."`
+            ? `"...Respira, ${targetName || 'colega'}. Você não precisa segurar tudo ${target ? g(target, 'sozinho', 'sozinha', targetCtx) : 'sozinho'} hoje."`
             : tone === 'deep_bond' || tone === 'close'
               ? `"Ei ${targetName}, olha pra mim — você sabe que comigo não precisa fingir que tá tudo 100%. Quando quiser desabafar, tô aqui."`
               : `"Calma, ${targetName || 'colega'}. Todo mundo tem dias pesados aqui dentro; não se cobra além da conta."`,
@@ -498,7 +515,7 @@ export function realizeSocialUtterance(params: {
       {
         text:
           tone === 'deep_bond' || tone === 'close'
-            ? `"Posso ser sincero com você, ${targetName}? Às vezes eu fico pensando se eu realmente tô dando conta do que esperam de mim aqui..."`
+            ? `"Posso ser ${g(speaker, 'sincero', 'sincera', speakerCtx)} com você, ${targetName}? Às vezes eu fico pensando se eu realmente tô dando conta do que esperam de mim aqui..."`
             : `"...Às vezes parece que todo mundo aqui tem certeza absoluta do que faz, menos eu."`,
         structureFamily: 'insecurity_open',
         lexicalKey: `insec_${speaker.id}_${tone}`,
@@ -522,7 +539,7 @@ export function realizeSocialUtterance(params: {
           intent === 'seek_attention'
             ? `"Ei ${targetName || 'pessoal'}, olha o que eu consegui fazer hoje com ${interest} — juro que ninguém aqui consegue igual!"`
             : tone === 'deep_bond' || tone === 'close'
-              ? `"Tava louco pra te contar, ${targetName}: finalmente acertei o jeito com ${interest} hoje de manhã!"`
+              ? `"Tava ${g(speaker, 'louco', 'louca', speakerCtx)} pra te contar, ${targetName}: finalmente acertei o jeito com ${interest} hoje de manhã!"`
               : `"Curioso, ${targetName || 'pessoal'} — passei um tempo mexendo com ${interest} e acabou me ajudando a esvaziar a cabeça."`,
         structureFamily: intent === 'seek_attention' ? 'seek_attn_show' : 'share_exp_daily',
         lexicalKey: `${intent}_${speaker.id}_${interest}`,
@@ -624,6 +641,17 @@ export function interpretOperatorMessageForHero(params: {
   const closeness = opRel?.closeness ?? 40;
   const seed = shiftNumber * 13 + params.rawMessage.length + history.length * 5 + hero.id.length;
   const interest = dna.everydayInterests[Math.abs(seed) % dna.everydayInterests.length] ?? 'a pausa do turno';
+  const heroCtx: PronounContext = {
+    situation:
+      operatorIntent === 'harsh_order' || operatorIntent === 'tactical_plan'
+        ? 'serious'
+        : operatorIntent === 'banter_joke'
+          ? 'playful'
+          : operatorIntent === 'romance_flirt'
+            ? 'romantic'
+            : 'casual',
+    seed,
+  };
 
   // Se o herói está profundamente frustrado ou com subtexto de ressentimento/desconfiança:
   // ele pode DESCONVERSAR, DISCORDAR ou FICAR EM SILÊNCIO mesmo diante de um elogio!
@@ -722,7 +750,7 @@ export function interpretOperatorMessageForHero(params: {
             : dna.disagreementStyle === 'dismissive_joke'
               ? `"Eita, alguém acordou sem café na central hoje! Calma, chefe, eu tô cuidando da situação."`
               : dna.disagreementStyle === 'silent_withdrawal'
-                ? `"...Entendido." *fica visivelmente mais fechado na frequência*`
+                ? `"...Entendido." *fica visivelmente mais ${g(hero, 'fechado', 'fechada', heroCtx)} na frequência*`
                 : `"Beleza, entendi o recado... mas esse tom pesado não ajuda ninguém a pensar rápido."`,
         structureFamily: `op_harsh_${dna.disagreementStyle}`,
         lexicalKey: `op_harsh_${hero.id}`,
@@ -752,7 +780,7 @@ export function interpretOperatorMessageForHero(params: {
           dna.verbosity === 'laconic'
             ? activeMissionTitle
               ? `"...Foco em ${activeMissionTitle}. Conversamos depois."`
-              : `"...Frequência livre. Eu estava ocupado com ${interest}."`
+              : `"...Frequência livre. Eu estava ${g(hero, 'ocupado', 'ocupada', heroCtx)} com ${interest}."`
             : dna.humorStyle === 'playful' || dna.humorStyle === 'meta_4th_wall'
               ? `"Haha, gostei do clima na central hoje! Só não me distrai demais senão eu começo a falar de ${interest} no meio do plantão!"`
               : dna.humorStyle === 'dry_sarcasm'
@@ -791,16 +819,16 @@ export function interpretOperatorMessageForHero(params: {
     health_concern:
       hero.injuryLevel > 0
         ? dna.affectionStyle === 'action_over_words'
-          ? `"...Estou ferido, mas ainda me mantenho de pé. Obrigado por perguntar."`
+          ? `"...Estou ${g(hero, 'ferido', 'ferida', heroCtx)}, mas ainda me mantenho de pé. ${g(hero, 'Obrigado', 'Obrigada', heroCtx)} por perguntar."`
           : `"Ainda tá doendo um pouco, não vou mentir... valeu por checar antes de me jogar em outra fogueira."`
-        : `"Inteiro por aqui, operador — só precisando de ${interest} quando esse turno fechar."`,
+        : `"${g(hero, 'Inteiro', 'Inteira', heroCtx)} por aqui, operador — só precisando de ${interest} quando esse turno fechar."`,
     apology_empathy:
       dna.verbosity === 'laconic'
         ? `"...Agradeço a honestidade. Seguimos em frente."`
-        : `"Fico mais tranquilo ouvindo você falar aberto assim, operador. A gente segura junto."`,
+        : `"Fico mais ${g(hero, 'tranquilo', 'tranquila', heroCtx)} ouvindo você falar aberto assim, operador. A gente segura junto."`,
     check_status: activeMissionTitle
       ? `"Em campo em ${activeMissionTitle}. Tudo sob controle daqui."`
-      : `"De prontidão aqui na base — tava distraído com ${interest}, mas o rádio tá aberto."`,
+      : `"De prontidão aqui na base — tava ${g(hero, 'distraído', 'distraída', heroCtx)} com ${interest}, mas o rádio tá aberto."`,
     tactical_plan: activeMissionTitle
       ? `"Ajustando a aproximação em ${activeMissionTitle} conforme seu plano."`
       : `"Copiado, operador. Pode mandar a próxima coordenada quando abrir."`,

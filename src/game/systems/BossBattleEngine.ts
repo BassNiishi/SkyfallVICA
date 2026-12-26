@@ -29,6 +29,7 @@ import {
   generateHeroBossReplies,
   generateVillainBossIntroLines,
 } from './SocialIntelligenceEngine';
+import { g } from './social/PronounHelper';
 
 export interface BossSquadValidation {
   valid: boolean;
@@ -174,7 +175,7 @@ export function validateBossSquad(
       continue;
     }
     if (!isAgentSelectable(ag)) {
-      errors.push(`${ag.codename} não está disponível no momento (em missão, descanso ou incapacitado).`);
+      errors.push(`${ag.codename} não está disponível no momento (em missão, descanso ou ${g(ag, 'incapacitado', 'incapacitada', { situation: 'combat' })}).`);
       continue;
     }
 
@@ -185,13 +186,13 @@ export function validateBossSquad(
         if (ov.reason) warnings.push(ov.reason);
       } else {
         errors.push(
-          `${ag.codename} está Insubordinado (${ag.satisfaction}%) e recusa embarcar sem General no Slot 1 ou Touchdown (Sintonia 50+).`,
+          `${ag.codename} está ${g(ag, 'Insubordinado', 'Insubordinada', { situation: 'tense' })} (${ag.satisfaction}%) e recusa embarcar sem General no Slot 1 ou Touchdown (Sintonia 50+).`,
         );
       }
     }
 
     if (ag.injuryLevel === 1) {
-      warnings.push(`${ag.codename} entrará ferido (-1 em todos os atributos).`);
+      warnings.push(`${ag.codename} entrará ${g(ag, 'ferido', 'ferida', { situation: 'combat' })} (-1 em todos os atributos).`);
     }
 
     if (ag.refusesWomen) {
@@ -775,7 +776,7 @@ export function simulateBossBattle(
           actingHero.codename,
           'hero',
           'stun',
-          `⚡ ${actingHero.codename} está ATORDOADO pelas descargas de ${boss.name} e perdeu a ação!`,
+          `⚡ ${actingHero.codename} está ${g(actingHero.agent, 'ATORDOADO', 'ATORDOADA', { situation: 'combat' })} pelas descargas de ${boss.name} e perdeu a ação!`,
         );
         continue;
       }
@@ -1192,7 +1193,7 @@ export function simulateBossBattle(
           extra += ' (SOBREVIVEU!)';
         } else if (target.hp === 0) {
           target.alive = false;
-          extra += ' (NOCAUTEADO!)';
+          extra += ` (${g(target.agent, 'NOCAUTEADO', 'NOCAUTEADA', { situation: 'combat' })}!)`;
         } else if (selectedSkill.stunChance) {
           const effectiveStun = clamp(selectedSkill.stunChance * (1 - target.stunResist), 0.05, 0.8);
           if (randomFn() < effectiveStun) {

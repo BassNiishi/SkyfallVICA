@@ -16,6 +16,7 @@ import {
   updateDirectedRelation,
 } from './DirectedRelationService';
 import { applySignatureVoice } from './UtteranceRealizer';
+import { g, pairGroup } from './PronounHelper';
 
 export type RomanticResponseKind =
   | 'accept'
@@ -121,7 +122,7 @@ export function evaluateAutonomousRomanticScene(
             text: applySignatureVoice(
               a,
               relAtoB.jealousy >= 55
-                ? `"Preciso ser honesto com você, ${b.codename}... tenho me sentido desconfortável vendo você tão distante comigo e tão próximo dos outros."`
+                ? `"Preciso ser ${g(a, 'honesto', 'honesta', { situation: 'tense' })} com você, ${b.codename}... tenho me sentido desconfortável vendo você tão distante comigo e tão ${g(b, 'próximo', 'próxima', { situation: 'tense' })} dos outros."`
                 : `"A gente precisa conversar de verdade, ${b.codename}. Ultimamente parece que estamos correndo em direções opostas."`,
               `Ele está chateado e pediu uma conversa séria com ${b.codename}.`,
             ),
@@ -158,7 +159,7 @@ export function evaluateAutonomousRomanticScene(
           options: [
             {
               id: 'opt_rom_space',
-              label: 'Dar privacidade para que eles resolvam a relação entre si.',
+              label: `Dar privacidade para que ${pairGroup(a, b, 'eles', 'elas', { situation: 'tense' }, { situation: 'tense' })} resolvam a relação entre si.`,
               intent: 'ignore',
             },
             {
@@ -198,7 +199,7 @@ export function evaluateAutonomousRomanticScene(
               a,
               hasRivalry
                 ? `"Bora sair um pouco dessa base, ${b.codename}? Topa ${activityA} — e quem perder a aposta paga o lanche!"`
-                : `"Separei um tempo longe dos alarmes pra gente, ${b.codename}. Que tal ${activityA} só nós dois hoje?"`,
+                : `"Separei um tempo longe dos alarmes pra gente, ${b.codename}. Que tal ${activityA} só nós ${pairGroup(a, b, 'dois', 'duas', { situation: 'romantic' }, { situation: 'romantic' })} hoje?"`,
               `Ele convidou ${b.codename} para um encontro especial fora da rotina!`,
             ),
           },
@@ -242,7 +243,7 @@ export function evaluateAutonomousRomanticScene(
           options: [
             {
               id: 'opt_date_privacy',
-              label: 'Deixá-los aproveitar o encontro em paz sem interferir.',
+              label: `${pairGroup(a, b, 'Deixá-los', 'Deixá-las', { situation: 'romantic' }, { situation: 'romantic' })} aproveitar o encontro em paz sem interferir.`,
               intent: 'ignore',
             },
             {
@@ -289,7 +290,7 @@ export function evaluateAutonomousRomanticScene(
           initKind === 'confession'
             ? profA.dna.affectionStyle === 'awkward_shy'
               ? `"${b.codename}, posso falar em particular? ...Eu sei que talvez seja súbito, mas comecei a sentir algo bem maior do que amizade por você."`
-              : `"Olha, ${b.codename}, não sou de ficar escondendo o que sinto: eu tô completamente interessado em você. Quer tentar algo de verdade comigo?"`
+              : `"Olha, ${b.codename}, não sou de ficar escondendo o que sinto: eu tô completamente ${g(a, 'interessado', 'interessada', { situation: 'romantic' })} em você. Quer tentar algo de verdade comigo?"`
             : `"Ei ${b.codename}... tô querendo sair um pouco dessa base pra ${activity}. Você... toparia ir comigo, tipo um encontro?"`,
           `Ele tomou coragem e abriu o coração pra ${b.codename}!`,
         );
@@ -322,7 +323,7 @@ export function evaluateAutonomousRomanticScene(
         } else if (responseKind === 'need_time') {
           replyText = applySignatureVoice(
             b,
-            `"...Fiquei surpreso, ${a.codename}. Eu gosto muito de você, de verdade — mas preciso de um pouco de tempo pra entender meus sentimentos com calma."`,
+            `"...Fiquei ${g(b, 'surpreso', 'surpresa', { situation: 'romantic' })}, ${a.codename}. Eu gosto muito de você, de verdade — mas preciso de um pouco de tempo pra entender meus sentimentos com calma."`,
             `Ele pediu um tempinho pra pensar, com carinho.`,
           );
           nextSocial = updateDirectedRelation(
@@ -359,12 +360,12 @@ export function evaluateAutonomousRomanticScene(
             : responseKind === 'direct_reject'
               ? applySignatureVoice(
                   b,
-                  `"Prefiro ser honesto com você agora, ${a.codename}: eu respeito você, mas não sinto o mesmo. Não quero alimentar falsa expectativa."`,
+                  `"Prefiro ser ${g(b, 'honesto', 'honesta', { situation: 'serious' })} com você agora, ${a.codename}: eu respeito você, mas não sinto o mesmo. Não quero alimentar falsa expectativa."`,
                   `Ele recusou direto, mas com respeito.`,
                 )
               : applySignatureVoice(
                   b,
-                  `"Você é muito importante pra mim, ${a.codename}, e eu valorizo demais a nossa amizade... mas não consigo corresponder desse jeito. Espero que a gente continue próximo."`,
+                  `"Você é muito importante pra mim, ${a.codename}, e eu valorizo demais a nossa amizade... mas não consigo corresponder desse jeito. Espero que continuemos ${pairGroup(a, b, 'próximos', 'próximas')}."`,
                   `Ele recusou com gentileza para não perder a amizade.`,
                 );
           // Rejeição NÃO destrói automaticamente a amizade! Reduz atração gradualmente e registra cooldown.
@@ -410,14 +411,14 @@ export function evaluateAutonomousRomanticScene(
           options: [
             {
               id: 'opt_rom_observe',
-              label: 'Apenas respeitar o momento particular deles sem interferir.',
+              label: `Apenas respeitar o momento particular ${pairGroup(a, b, 'deles', 'delas', { situation: 'romantic' }, { situation: 'romantic' })} sem interferir.`,
               intent: 'ignore',
             },
             {
               id: 'opt_rom_support',
               label:
                 responseKind === 'accept'
-                  ? '"Fico feliz pelos dois. Só mantenham a cabeça no lugar lá fora."'
+                  ? `"Fico feliz ${pairGroup(a, b, 'pelos dois', 'pelas duas', { situation: 'romantic' }, { situation: 'romantic' })}. Só mantenham a cabeça no lugar lá fora."`
                   : '"Coragem falar a verdade cara a cara. A base segue unida."',
               intent: 'empathize',
             },

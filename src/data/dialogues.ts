@@ -13,6 +13,8 @@ import {
   isExclusiveRomancePair,
 } from '../game/systems/RomanceService';
 import { getHeroSocialProfile } from './socialProfiles';
+import { ALL_VICA_HEROES } from './heroes';
+import { g, pairGroup, type HeroGenderLike } from '../game/systems/social/PronounHelper';
 
 export type DialogueReactionTone = 'positive' | 'neutral' | 'negative';
 
@@ -584,7 +586,10 @@ export function getHeroDialogue(
   const profile = HERO_PROFILES[agentId];
   const socialProfile = getHeroSocialProfile(agentId);
   const selfAgent = currentRoster.find((a) => a.id === agentId);
+  const selfHeroDef = ALL_VICA_HEROES.find((h) => h.id === agentId);
+  const selfHero: HeroGenderLike = selfAgent ?? selfHeroDef ?? { id: agentId, gender: 'male' };
   const emo = storyFlags?.social?.emotions?.[agentId];
+  const moodCtx = { mood: emo?.mood, seed: shiftNumber };
   const recentReports = storyFlags?.recentReports ?? [];
   const heroReports = recentReports.filter((r) =>
     r.agentEntries.some((entry) => entry.agentId === agentId),
@@ -632,7 +637,7 @@ export function getHeroDialogue(
   // 1) Saudação REATIVA aos acontecimentos reais do turno e da história!
   let greeting =
     profile?.greeting ??
-    `Operador! ${codename} reportando da Base VICA. Pronto para revisar o próximo turno.`;
+    `Operador! ${codename} reportando da Base VICA. ${g(selfHero, 'Pronto', 'Pronta', moodCtx)} para revisar o próximo turno.`;
 
   if (agentId === 'agent_nick' && storyFlags?.trinityDeceased) {
     greeting =
@@ -696,9 +701,9 @@ export function getHeroDialogue(
     hadRecentFailure ||
     Boolean(storyFlags?.trinityDeceased && agentId === 'agent_nick');
   const opt1Label = wasInjuredRecently
-    ? `"Primeiro cuida desse ferimento, ${codename}. Você vale muito mais pra mim inteiro do que forçando o limite."`
+    ? `"Primeiro cuida desse ferimento, ${codename}. Você vale muito mais pra mim ${g(selfHero, 'inteiro', 'inteira', { mood: emo?.mood, situation: 'serious' })} do que forçando o limite."`
     : hadRecentFailure && lastHeroReport
-      ? `"Não carrega '${lastHeroReport.callTitle}' nas costas sozinho. A decisão final da escala foi minha."`
+      ? `"Não carrega '${lastHeroReport.callTitle}' nas costas ${g(selfHero, 'sozinho', 'sozinha', { mood: emo?.mood, situation: 'serious' })}. A decisão final da escala foi minha."`
       : profile?.soloOptionLabel ??
         `"Você tem feito uma diferença real nesta equipe, ${codename}. Quero que saiba que eu confio em você."`;
 
@@ -716,7 +721,7 @@ export function getHeroDialogue(
         : formatHeroSpeech(
             agentId,
             profile?.soloOptionResponse ??
-              'Obrigado por falar isso de verdade, operador. Faz diferença saber que você enxerga a gente além dos números.',
+              `${g(selfHero, 'Obrigado', 'Obrigada', moodCtx)} por falar isso de verdade, operador. Faz diferença saber que você enxerga a gente além dos números.`,
             'Ele ficou super emocionado com o seu apoio!',
           )
     : formatHeroSpeech(
@@ -886,7 +891,7 @@ export function getHeroDialogue(
     } else if (romElig.eligible && currentAff >= 30 && shiftNumber % 2 === 0) {
       optionPartner = {
         id: `${agentId}_opt_pair_${chosenPartner.id}`,
-        label: `"Você e ${chosenPartner.codename} estão cada vez mais próximos fora das missões — já pensou em chamar pra sair?"`,
+        label: `"Você e ${chosenPartner.codename} estão cada vez mais ${pairGroup(selfHero, chosenPartner, 'próximos', 'próximas', { situation: 'romantic' }, { situation: 'romantic' })} fora das missões — já pensou em chamar pra sair?"`,
         response: formatHeroSpeech(
           agentId,
           `"...Olha o operador bancando o cupido! Mas confesso que passar tempo com ${chosenPartner.codename} tem sido a melhor parte da base."`,
@@ -906,7 +911,7 @@ export function getHeroDialogue(
         id: `${agentId}_opt_pair_${chosenPartner.id}`,
         label:
           customPair?.label ??
-          `"Treina uma jogada combinada com ${chosenPartner.codename} — vocês dois juntos fortalecem o time."`,
+          `"Treina uma jogada combinada com ${chosenPartner.codename} — vocês ${pairGroup(selfHero, chosenPartner, 'dois juntos', 'duas juntas', moodCtx)} fortalecem o time."`,
         response: formatHeroSpeech(
           agentId,
           customPair?.response ??
@@ -959,7 +964,7 @@ export function getHeroDialogue(
         ? `"Esse tropeço em '${lastHeroReport.callTitle}' não pode se repetir. Preciso de bem mais de você."`
         : wasBenched
           ? `"Você ficou no banco porque outros estavam rendendo mais. Prove no próximo turno que merece a vaga."`
-          : `"Sinceramente, acho que você está acomodado demais nesta base. Quero ver muito mais entrega."`;
+          : `"Sinceramente, acho que você está ${g(selfHero, 'acomodado', 'acomodada', { mood: emo?.mood, situation: 'tense' })} demais nesta base. Quero ver muito mais entrega."`;
 
     const harshResponse = toleratesPressure
       ? agentId === 'agent_void'

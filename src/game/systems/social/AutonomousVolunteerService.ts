@@ -15,6 +15,7 @@ import {
   getDirectedRelation,
 } from './DirectedRelationService';
 import { applySignatureVoice } from './UtteranceRealizer';
+import { g, pronouns } from './PronounHelper';
 
 /**
  * Seção 7 — Autonomia de Escala & Voluntários Comprometidos:
@@ -184,7 +185,7 @@ function buildVolunteerQuote(
     case 'romantic_partner':
       return applySignatureVoice(
         hero,
-        `"Espera, Operador — se ${target.codename} vai nessa, eu também vou! Não vou ficar olhando no radar enquanto ele(a) arrisca a pele."`,
+        `"Espera, Operador — se ${target.codename} vai nessa, eu também vou! Não vou ficar olhando no radar enquanto ${pronouns(target, { situation: 'combat' }).subj} arrisca a pele."`,
         `Ele insistiu em acompanhar ${target.codename} na missão!`,
       );
     case 'wants_to_protect':
@@ -196,7 +197,7 @@ function buildVolunteerQuote(
     case 'rival_challenge':
       return applySignatureVoice(
         hero,
-        `"Se ${target.codename} acha que vai resolver isso sozinho e levar todo o crédito, quero ver! Operador, me coloca nessa — quero competir de perto!"`,
+        `"Se ${target.codename} acha que vai resolver isso ${g(target, 'sozinho', 'sozinha', { situation: 'combat' })} e levar todo o crédito, quero ver! Operador, me coloca nessa — quero competir de perto!"`,
         `Ele se ofereceu pra competir direto com ${target.codename}!`,
       );
     case 'high_synergy_partner':

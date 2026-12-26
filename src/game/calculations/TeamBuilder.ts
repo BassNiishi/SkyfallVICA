@@ -1,5 +1,6 @@
 import type { AgentState, CallDefinition, SlotAssignment } from '../models/types';
 import { isInsubordinationOverridden } from '../systems/SatisfactionService';
+import { g, pronouns } from '../systems/social/PronounHelper';
 
 export interface TeamValidationResult {
   valid: boolean;
@@ -14,7 +15,7 @@ export function isAgentSelectable(agent: AgentState): boolean {
 
 export function getAgentUnavailableReason(agent: AgentState): string | null {
   if (agent.injuryLevel >= 2 || agent.availabilityStatus === 'downed') {
-    return 'Incapacitado — aguarde o próximo turno ou construa a Ala Médica Nv.3.';
+    return `${g(agent, 'Incapacitado', 'Incapacitada', { situation: 'combat' })} — aguarde o próximo turno ou construa a Ala Médica Nv.3.`;
   }
   switch (agent.availabilityStatus) {
     case 'traveling':
@@ -26,7 +27,7 @@ export function getAgentUnavailableReason(agent: AgentState): string | null {
     case 'wandering':
       return 'Foi "passear" pelo mapa por conta própria — indisponível temporariamente!';
     case 'assigned':
-      return 'Reservado em outro despacho.';
+      return `${g(agent, 'Reservado', 'Reservada')} em outro despacho.`;
     case 'available':
       return null;
   }
@@ -87,14 +88,14 @@ export function validateTeamAssignments(
         if (override.reason) warnings.push(override.reason);
       } else {
         errors.push(
-          `${agent.codename} RECUSOU esta ocorrência (Satisfação ${agent.satisfaction}%). Escale General no Slot 1 ou Touchdown (Afinidade 50+) para convencê-lo.`,
+          `${agent.codename} RECUSOU esta ocorrência (Satisfação ${agent.satisfaction}%). Escale General no Slot 1 ou Touchdown (Afinidade 50+) para convencê-${pronouns(agent, { situation: 'tense' }).lo}.`,
         );
       }
     }
 
     if (agent.injuryLevel === 1) {
       warnings.push(
-        `Enviar ${agent.codename} ferido reduz sua Satisfação em -10 e arrisca incapacitação.`,
+        `Enviar ${agent.codename} ${g(agent, 'ferido', 'ferida', { situation: 'combat' })} reduz sua Satisfação em -10 e arrisca incapacitação.`,
       );
     }
 

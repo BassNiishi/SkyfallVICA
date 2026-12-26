@@ -38,6 +38,7 @@ import {
 import { planSocialInitiative } from './social/IntentPlanner';
 import { evaluateAutonomousRomanticScene } from './social/RomanticAutonomyEngine';
 import { applySignatureVoice } from './social/UtteranceRealizer';
+import { g, groupAll, pairGroup } from './social/PronounHelper';
 
 export function getVillainRelationKey(heroId: string, bossId: string): string {
   return `${heroId}::${bossId}`;
@@ -270,9 +271,9 @@ export function processShiftSelectionSocial(
       emo.recognition = clamp(emo.recognition + 5, 0, 100);
       if (emo.selectedStreak >= 4) {
         emo.fatigue = clamp(emo.fatigue + 12, 0, 100);
-        emo.mood = 'Sobrecarregado';
+        emo.mood = g(agent, 'Sobrecarregado', 'Sobrecarregada', { situation: 'tense' });
       } else {
-        emo.mood = 'Motivado';
+        emo.mood = g(agent, 'Motivado', 'Motivada', { situation: 'playful' });
         emo.professionalSatisfaction = clamp(emo.professionalSatisfaction + 4, 0, 100);
       }
       opRel.leadershipTrust = clamp(opRel.leadershipTrust + 2, 0, 100);
@@ -282,13 +283,13 @@ export function processShiftSelectionSocial(
       emo.fatigue = clamp(emo.fatigue - 20, 0, 100);
       if (profile.appreciatesRest) {
         emo.stress = clamp(emo.stress - 14, 0, 100);
-        emo.mood = 'Aliviado (Descansando)';
+        emo.mood = g(agent, 'Aliviado (Descansando)', 'Aliviada (Descansando)', { situation: 'casual' });
         opRel.gratitude = clamp(opRel.gratitude + 4, 0, 100);
       } else if (profile.ambition >= 65 || emo.benchedStreak >= 2) {
         emo.frustration = clamp(emo.frustration + (profile.ambition >= 75 ? 16 : 9), 0, 100);
         emo.senseOfUsefulness = clamp(emo.senseOfUsefulness - 10, 0, 100);
         emo.professionalSatisfaction = clamp(emo.professionalSatisfaction - 7, 0, 100);
-        emo.mood = 'Preterido';
+        emo.mood = g(agent, 'Preterido', 'Preterida', { situation: 'tense' });
         opRel.frustration = clamp(opRel.frustration + 8, 0, 100);
         memories = appendMemory(memories, {
           id: `mem_bench_${agent.id}_t${shiftNumber}`,
@@ -357,7 +358,9 @@ export function processMissionOutcomeSocial(
       emo.stress = clamp(emo.stress - 6, 0, 100);
       emo.motivation = clamp(emo.motivation + 6, 0, 100);
       emo.professionalSatisfaction = clamp(emo.professionalSatisfaction + 6, 0, 100);
-      emo.mood = injuredSet.has(id) ? 'Aliviado mas Ferido' : 'Satisfeito';
+      emo.mood = injuredSet.has(id)
+        ? g(ag, 'Aliviado mas Ferido', 'Aliviada mas Ferida', { situation: 'serious' })
+        : g(ag, 'Satisfeito', 'Satisfeita', { situation: 'playful' });
       opRel.leadershipTrust = clamp(opRel.leadershipTrust + 4, 0, 100);
       opRel.professionalRespect = clamp(opRel.professionalRespect + 3, 0, 100);
       tp.belonging = clamp(tp.belonging + 4, 0, 100);
@@ -366,7 +369,7 @@ export function processMissionOutcomeSocial(
       emo.stress = clamp(emo.stress + 14, 0, 100);
       emo.frustration = clamp(emo.frustration + 12, 0, 100);
       emo.guilt = clamp(emo.guilt + (getHeroSocialProfile(id).conflictStyle === 'diplomatic' ? 12 : 4), 0, 100);
-      emo.mood = 'Frustrado';
+      emo.mood = g(ag, 'Frustrado', 'Frustrada', { situation: 'tense' });
       opRel.leadershipTrust = clamp(opRel.leadershipTrust - 6, 0, 100);
       opRel.frustration = clamp(opRel.frustration + 8, 0, 100);
       tp.perceivedMorale = clamp(tp.perceivedMorale - 5, 0, 100);
@@ -815,11 +818,13 @@ export function processBossBattleSocial(
       const emo = { ...(emotions[heroId] ?? createDefaultEmotion(ag)) };
       const opRel = { ...(operatorRelations[heroId] ?? createDefaultOperatorRelation(ag)) };
       if (victory) {
-        emo.mood = downedSet.has(heroId) ? 'Exausto mas Vitorioso' : 'Confiante';
+        emo.mood = downedSet.has(heroId)
+          ? g(ag, 'Exausto mas Vitorioso', 'Exausta mas Vitoriosa', { situation: 'combat' })
+          : 'Confiante';
         emo.motivation = clamp(emo.motivation + 12, 0, 100);
         opRel.leadershipTrust = clamp(opRel.leadershipTrust + 8, 0, 100);
       } else {
-        emo.mood = 'Abalado';
+        emo.mood = g(ag, 'Abalado', 'Abalada', { situation: 'tense' });
         emo.stress = clamp(emo.stress + 22, 0, 100);
         opRel.leadershipTrust = clamp(opRel.leadershipTrust - 7, 0, 100);
       }
@@ -1137,7 +1142,7 @@ export function generateBreakSocialScenes(
       options: [
         {
           id: 'opt_conf_mediate',
-          label: '"Os dois fizeram sua parte sob pressão. Vamos deixar isso para trás."',
+          label: `"${pairGroup(a, b, 'Os dois', 'As duas', { situation: 'tense' }, { situation: 'tense' })} fizeram sua parte sob pressão. Vamos deixar isso para trás."`,
           intent: 'mediate',
         },
         {
@@ -1147,7 +1152,7 @@ export function generateBreakSocialScenes(
         },
         {
           id: 'opt_conf_push',
-          label: '"Talvez vocês dois precisem aprender a trabalhar juntos de verdade."',
+          label: `"Talvez vocês ${pairGroup(a, b, 'dois', 'duas', { situation: 'tense' }, { situation: 'tense' })} precisem aprender a trabalhar ${pairGroup(a, b, 'juntos', 'juntas', { situation: 'tense' }, { situation: 'tense' })} de verdade."`,
           intent: 'push_cooperation',
         },
         {
@@ -1265,7 +1270,7 @@ export function generateBreakSocialScenes(
         options: [
           {
             id: 'opt_org_observe',
-            label: 'Apenas observar de longe — deixar eles viverem a rotina sem interferir.',
+            label: `Apenas observar de longe — deixar ${pairGroup(organicPlan.initiator, organicPlan.target, 'eles', 'elas')} viverem a rotina sem interferir.`,
             intent: 'ignore',
           },
           {
@@ -1543,7 +1548,7 @@ export function generateBreakSocialScenes(
                           key: 'bench_bond_monitors',
                           lineA: `"Acompanhando tudo pelos telões da base com você foi menos entediante, ${chosenB.codename}. Pelo menos deu pra estudar o padrão das crises."`,
                           mayaA: `Ele curtiu assistir o turno da sala de comando com ${chosenB.codename}!`,
-                          lineB: `"Verdade, ${chosenA.codename}. Ficar na reserva dá uma agonia, mas no próximo turno a gente entra descansado e com o dobro de gás!"`,
+                          lineB: `"Verdade, ${chosenA.codename}. Ficar na reserva dá uma agonia, mas no próximo turno voltamos ${pairGroup(chosenA, chosenB, 'descansados', 'descansadas')} e com o dobro de gás!"`,
                           mayaB: 'Ele concordou que no próximo turno vai mostrar serviço!',
                         },
                         {
@@ -1609,7 +1614,7 @@ export function generateBreakSocialScenes(
                       nextTopics.push(mixedKey);
                       const mixedSets = [
                         {
-                          resLine: `"Bem-vindo de volta do turno, ${activeHero.codename}! Vi tudo pelos monitores da base — parecia puxado lá fora."`,
+                          resLine: `"${g(activeHero, 'Bem-vindo', 'Bem-vinda')} de volta do turno, ${activeHero.codename}! Vi tudo pelos monitores da base — parecia puxado lá fora."`,
                           actLine: `"Valeu, ${reserveHero.codename}. Dá um alívio voltar pra base e encontrar gente descansada pronta pra render a gente."`,
                         },
                         {
@@ -1618,7 +1623,7 @@ export function generateBreakSocialScenes(
                         },
                         {
                           resLine: `"Como tava o clima nas ruas hoje, ${activeHero.codename}? Daqui da base parecia um caos total."`,
-                          actLine: `"Foi intenso, ${reserveHero.codename}, mas seguramos a linha. Aproveita que você tá inteiro pro próximo turno!"`,
+                          actLine: `"Foi intenso, ${reserveHero.codename}, mas seguramos a linha. Aproveita que você tá ${g(reserveHero, 'inteiro', 'inteira')} pro próximo turno!"`,
                         },
                       ];
                       const pickM = mixedSets[shiftNumber % mixedSets.length];
@@ -1661,7 +1666,7 @@ export function generateBreakSocialScenes(
                       {
                         key: 'field_bond_debrief',
                         lineA: `"Sobrevivemos a mais um turno inteiro nas ruas, ${chosenB.codename}. A adrenalina mal baixou ainda!"`,
-                        lineB: `"Pois é, ${chosenA.codename} — mas com você segurando o outro flanco eu fico bem mais tranquilo."`,
+                        lineB: `"Pois é, ${chosenA.codename} — mas com você segurando o outro flanco eu fico bem mais ${g(chosenB, 'tranquilo', 'tranquila')}."`,
                       },
                     ];
                     const pickedField =
@@ -1711,8 +1716,8 @@ export function generateBreakSocialScenes(
           {
             id: 'opt_bond_praise',
             label: isRomanceScene
-              ? '"Vocês dois combinam mais do que tentam esconder. Fico feliz de ver essa sintonia na base."'
-              : '"É essa sintonia que mantém a VICA de pé. Excelente trabalho dos dois."',
+              ? `"Vocês ${pairGroup(chosenA, chosenB, 'dois', 'duas', { situation: 'romantic' }, { situation: 'romantic' })} combinam mais do que tentam esconder. Fico feliz de ver essa sintonia na base."`
+              : `"É essa sintonia que mantém a VICA de pé. Excelente trabalho ${pairGroup(chosenA, chosenB, 'dos dois', 'das duas')}."`,
             intent: 'praise',
           },
           {
@@ -1727,7 +1732,7 @@ export function generateBreakSocialScenes(
           },
           {
             id: 'opt_bond_observe',
-            label: 'Apenas observar de longe e deixá-los conversar em paz.',
+            label: `Apenas observar de longe e ${pairGroup(chosenA, chosenB, 'deixá-los', 'deixá-las')} conversar em paz.`,
             intent: 'ignore',
           },
         ],
@@ -1937,7 +1942,7 @@ export function resolveSocialSceneChoice(
       satDelta = scene.noRelationshipImpact ? 0 : scene.kind === 'observed_bonding' ? 2 : -1;
       reply =
         scene.kind === 'observed_bonding'
-          ? '"(Eles seguiram conversando naturalmente sem pressão da central.)"'
+          ? `"(${groupAll(participants, 'Eles', 'Elas')} seguiram conversando naturalmente sem pressão da central.)"`
           : '"(O clima esfriou um pouco sozinho, mas o subtexto ainda ficou no ar.)"';
     }
 
