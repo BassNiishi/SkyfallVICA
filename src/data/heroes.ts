@@ -2257,7 +2257,7 @@ export const CAMPAIGN_PRESETS: readonly CampaignPresetDefinition[] = [
     tagline: 'Esquadrão Principal VICA • 5 Iniciais • 6 Chefões Exclusivos',
     difficultyLabel: 'Padrão',
     description:
-      'Inicia com Touchdown, Playlist, Shinigami Girl, General e Cygni. Campanha própria enfrentando Jake, Labareda, Marshall Rossi, Reaver (recrutável!), Yuriko "Yatagarasu" (recrutável após vencer!) e a Spider Crisis em Ravenswood (Aranha Gigante).',
+      'Conta a história de como um bando de adolescentes, guiados por um agente secreto experiente, se tornaram os heróis mais conhecidos da Terra, num mundo que tinha recém sido agraciado com Super Poderes. Mutações essas provenientes de um Meteoro que aterrissou na Terra!',
     startingHeroIds: SKYFALL_STARTING_IDS,
     teamSize: 5,
   },
@@ -2267,7 +2267,7 @@ export const CAMPAIGN_PRESETS: readonly CampaignPresetDefinition[] = [
     tagline: 'Nova Geração • 6 Heróis • 5 Chefões Próprios',
     difficultyLabel: 'Tática',
     description:
-      'Inicia com Tyler Blake, On Fire, Antonella Diamant, Cyberpunk, Void e Echolight. Campanha própria contra Irmãos Dinamite, Video Gamer, Renan "Rato" Lombard & Pr. Mafra, Will Kill e Toni Maluco.',
+      'Muitos anos depois da Campanha Skyfall, essa equipe é composta por descendentes dos heróis da Skyfall, além de jovens promissores! Enquanto toda a equipe Skyfall está lidando com ameaças interplanetárias, esses jovens vão ter que se provar dignos de proteger a Terra.',
     startingHeroIds: SUPERNOVAS_STARTING_IDS,
     teamSize: 6,
   },
@@ -2277,26 +2277,26 @@ export const CAMPAIGN_PRESETS: readonly CampaignPresetDefinition[] = [
     tagline: 'MODO DIFÍCIL • Caos & Redenção • Chefões Aleatórios',
     difficultyLabel: 'Difícil',
     description:
-      'Inicia com Latex Man, Pedro Pedreiro, Zumbi Específico, Vladimpala e Headshot. Status iniciais terríveis e chefões aleatórios escalados por turno — mas evoluem até virarem heróis funcionais!',
+      'Um grupo excêntrico de super-humanos, em sua maioria com poderes inúteis, luta para se tornar uma equipe funcional, serem respeitados e fazer o bem. Era pra ser uma experiência de comédia e desenvolvimento de personagens... mas o time é muito... muito... ruim...',
     startingHeroIds: OS_PIORES_STARTING_IDS,
     teamSize: 5,
   },
   {
     id: 'random',
     name: 'Campanha Aleatória',
-    tagline: 'Modo Infinito Escalonável • Recrutamento por Raridade (OVR)',
-    difficultyLabel: 'Infinito',
+    tagline: 'Modo Hardcore Infinito • Recrutamento Aleatório (OVR)',
+    difficultyLabel: 'Hardcore',
     description:
-      'Inicia com 5 heróis sorteados, recrutamento aleatório com raridades baseadas no OVR e progressão INFINITA enfrentando todos os chefões em turnos crescentes (T3, T6, T9, T12, T15, T18, T21+...).',
+      'Modo hardcore e infinito do game. Comece com um time aleatório e gaste seus recursos para recrutar aleatoriamente personagens pra equipe! É a experiência mais desafiadora e perder pra um boss aqui é GAME-OVER!',
     teamSize: 5,
   },
   {
     id: 'custom',
     name: 'Campanha Livre',
-    tagline: 'Monte Seu Esquadrão • 5 Heróis à Escolha',
+    tagline: 'Monte Seu Esquadrão • Liberdade Total',
     difficultyLabel: 'Livre',
     description:
-      'Escolha livremente quaisquer 5 heróis disponíveis para enfrentar missões e chefões aleatórios inteligentes que escalam com o avanço dos turnos.',
+      'Aqui você vai poder jogar com os personagens que quiser, todos ficam liberados para serem recrutados. É o modo que te dá a maior liberdade de todas, nele você também pode enfrentar todos os bosses.',
     teamSize: 5,
   },
 ];
