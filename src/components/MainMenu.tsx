@@ -46,8 +46,8 @@ export function MainMenu({
               VICA // Central de Despacho
             </h1>
             <p className="menu-subtitle">
-              Gerencie super-humanos da Skyfall, Supernovas ou Os Piores, coordene escalas por
-              turnos, acompanhe relações sociais vivas e viaje na Aeronave Skyfall.
+              Comande super-humanos da Skyfall, Supernovas ou Os Piores, organize turnos, monitore
+              vínculos vivos e opere a bordo da Aeronave Skyfall.
             </p>
           </div>
         </div>
