@@ -410,6 +410,8 @@ export interface FacilityLevelSpec {
   level: 1 | 2 | 3 | 4 | 5;
   cost: number;
   summary: string;
+  /** Turno do Boss que precisa ser enfrentado na Aeronave Skyfall para liberar este nível (ex.: 6, 9, 12, 15) */
+  requiredBossShift?: number;
 }
 
 export interface FacilityDefinition {

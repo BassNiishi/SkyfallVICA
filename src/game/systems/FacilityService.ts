@@ -1,6 +1,12 @@
+import { getBossById } from '../../data/bosses';
 import { getFacilityDefinition } from '../../data/facilities';
 import { GAME_CONFIG } from '../config/gameConfig';
-import type { FacilityId, FacilityLevels, FacilityLevelSpec } from '../models/types';
+import type {
+  CampaignState,
+  FacilityId,
+  FacilityLevels,
+  FacilityLevelSpec,
+} from '../models/types';
 
 export interface FacilityBonuses {
   xpMultiplier: number;
@@ -91,13 +97,79 @@ export function isFacilityUnlockedForShift(facilityId: FacilityId, shiftNumber: 
   return shiftNumber >= def.minShiftToUnlock;
 }
 
+export type FacilityBossProgressContext = Pick<
+  CampaignState,
+  'campaignBossLineup' | 'defeatedBossIds' | 'battleLogHistory' | 'social'
+>;
+
+/**
+ * Verifica se o jogador já enfrentou (venceu ou batalhou) o Boss do Turno exigido
+ * (ex.: Boss do Turno 6, Turno 9, Turno 12 ou Turno 15 para evoluir o Laboratório de Atributos).
+ */
+export function hasFacedBossAtShift(
+  bossContext: FacilityBossProgressContext | undefined,
+  requiredBossShift: number,
+): boolean {
+  if (!bossContext) return false;
+  const matchingSlots = (bossContext.campaignBossLineup ?? []).filter(
+    (slot) => slot.unlockAtShift >= requiredBossShift,
+  );
+  if (matchingSlots.length === 0) return false;
+
+  const defeatedSet = new Set(bossContext.defeatedBossIds ?? []);
+  const battledIds = new Set((bossContext.battleLogHistory ?? []).map((b) => b.bossId));
+  const villainRelKeys = Object.keys(bossContext.social?.villainRelations ?? {});
+
+  return matchingSlots.some(
+    (slot) =>
+      defeatedSet.has(slot.bossId) ||
+      battledIds.has(slot.bossId) ||
+      villainRelKeys.some((k) => k.endsWith(`::${slot.bossId}`)),
+  );
+}
+
+/**
+ * Retorna se o próximo nível de uma instalação está liberado (turno mínimo + boss enfrentado).
+ */
+export function getFacilityUpgradeLockReason(
+  facilities: FacilityLevels,
+  facilityId: FacilityId,
+  shiftNumber: number,
+  bossContext?: FacilityBossProgressContext,
+): string | null {
+  const def = getFacilityDefinition(facilityId);
+  if (def.minShiftToUnlock !== undefined && shiftNumber < def.minShiftToUnlock) {
+    return `Disponível após concluir o Turno ${def.minShiftToUnlock} (Atual: Turno ${String(shiftNumber).padStart(2, '0')}).`;
+  }
+
+  const next = getNextFacilityUpgrade(facilities, facilityId);
+  if (!next) return null;
+
+  if (next.requiredBossShift !== undefined) {
+    if (!hasFacedBossAtShift(bossContext, next.requiredBossShift)) {
+      const slot = (bossContext?.campaignBossLineup ?? []).find(
+        (s) => s.unlockAtShift === next.requiredBossShift,
+      );
+      const bossName = slot ? getBossById(slot.bossId)?.name : undefined;
+      return `Nível ${next.level} bloqueado: enfrente o Boss do Turno ${next.requiredBossShift}${
+        bossName ? ` (${bossName})` : ''
+      } na Aeronave Skyfall para liberar.`;
+    }
+  }
+
+  return null;
+}
+
 export function canUpgradeFacility(
   facilities: FacilityLevels,
   facilityId: FacilityId,
   credits: number,
   shiftNumber = 1,
+  bossContext?: FacilityBossProgressContext,
 ): boolean {
-  if (!isFacilityUnlockedForShift(facilityId, shiftNumber)) return false;
+  if (getFacilityUpgradeLockReason(facilities, facilityId, shiftNumber, bossContext) !== null) {
+    return false;
+  }
   const next = getNextFacilityUpgrade(facilities, facilityId);
   if (!next) return false;
   return credits >= next.cost;

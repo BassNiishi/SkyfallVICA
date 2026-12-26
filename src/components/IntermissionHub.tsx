@@ -25,6 +25,7 @@ import type { BossBattleResult } from '../game/systems/BossBattleEngine';
 import {
   canUpgradeFacility,
   computeFacilityBonuses,
+  getFacilityUpgradeLockReason,
   getNextFacilityUpgrade,
   isFacilityUnlockedForShift,
 } from '../game/systems/FacilityService';
@@ -918,11 +919,18 @@ export function IntermissionHub({
               const currentLevel = state.facilities[fac.id] ?? 0;
               const nextSpec = getNextFacilityUpgrade(state.facilities, fac.id);
               const shiftUnlocked = isFacilityUnlockedForShift(fac.id, state.shiftNumber);
+              const upgradeLockReason = getFacilityUpgradeLockReason(
+                state.facilities,
+                fac.id,
+                state.shiftNumber,
+                state,
+              );
               const affordable = canUpgradeFacility(
                 state.facilities,
                 fac.id,
                 state.credits,
                 state.shiftNumber,
+                state,
               );
 
               return (
@@ -953,9 +961,9 @@ export function IntermissionHub({
                     </span>
                   </div>
 
-                  {!shiftUnlocked && fac.minShiftToUnlock && (
+                  {upgradeLockReason && (
                     <div className="banner banner-warning" style={{ padding: '6px 9px', fontSize: '0.74rem' }}>
-                      <span>🔒 Disponível após concluir o Turno {fac.minShiftToUnlock} (Atual: Turno {String(state.shiftNumber).padStart(2, '0')}).</span>
+                      <span>🔒 {upgradeLockReason}</span>
                     </div>
                   )}
 
@@ -998,8 +1006,9 @@ export function IntermissionHub({
                         disabled={!affordable}
                         onClick={() => onUpgradeFacility(fac.id)}
                       >
-                        {currentLevel === 0 ? 'Construir' : 'Aprimorar para'} Nv.{nextSpec.level} ($
-                        {nextSpec.cost})
+                        {upgradeLockReason
+                          ? `🔒 Nv.${nextSpec.level} Bloqueado`
+                          : `${currentLevel === 0 ? 'Construir' : 'Aprimorar para'} Nv.${nextSpec.level} ($${nextSpec.cost})`}
                       </button>
                     ) : (
                       <span className="badge badge-emerald" style={{ width: '100%', justifyContent: 'center', padding: 6 }}>

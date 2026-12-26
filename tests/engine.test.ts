@@ -1158,4 +1158,75 @@ describe('Rádio de Campo ao Vivo, Hai "Dumbell", 4 Opções Reativas e Exclusiv
     expect(yurikoDating.accepted).toBe(true);
     expect(yurikoDating.newStage).toBe('dating');
   });
+
+  it('trava Laboratório de Aprimoramento Tático no Nv.1 mais caro e libera Nv.2/3/4/5 ao enfrentar Bosses dos Turnos 6, 9, 12 e 15', () => {
+    let state = enterIntermissionAction({
+      ...createInitialCampaign(1000, VICA_CALLS, { mode: 'skyfall' }),
+      credits: 60000,
+    });
+
+    // Nível 1 custa $2200 e funciona desde o começo
+    const lv1 = upgradeFacilityAction(state, 'stat_lab');
+    expect(lv1.ok).toBe(true);
+    expect(lv1.state.facilities.stat_lab).toBe(1);
+    expect(lv1.state.credits).toBe(60000 - 2200);
+
+    // Nível 2 BLOQUEADO antes de enfrentar o Boss do Turno 6 (Labareda)
+    const lv2Blocked = upgradeFacilityAction(lv1.state, 'stat_lab');
+    expect(lv2Blocked.ok).toBe(false);
+    expect(lv2Blocked.error).toContain('Turno 6');
+
+    // Enfrentar o Boss do Turno 6 (mesmo sem vencer — via battleLogHistory) libera Nv.2!
+    const bossT6 = lv1.state.campaignBossLineup.find((b) => b.unlockAtShift === 6)!;
+    const bossT9 = lv1.state.campaignBossLineup.find((b) => b.unlockAtShift === 9)!;
+    const bossT12 = lv1.state.campaignBossLineup.find((b) => b.unlockAtShift === 12)!;
+    const bossT15 = lv1.state.campaignBossLineup.find((b) => b.unlockAtShift === 15)!;
+
+    state = {
+      ...lv1.state,
+      battleLogHistory: [
+        {
+          id: 'log_t6',
+          shiftNumber: 6,
+          bossId: bossT6.bossId,
+          bossName: 'Labareda',
+          bossCodename: 'Ashley Del Carmo',
+          locationName: 'Setor Industrial',
+          victory: false,
+          participants: ['Touchdown'],
+          lines: [],
+        },
+      ],
+    };
+    const lv2 = upgradeFacilityAction(state, 'stat_lab');
+    expect(lv2.ok).toBe(true);
+    expect(lv2.state.facilities.stat_lab).toBe(2);
+
+    // Nv.3 ainda bloqueado até enfrentar o Boss do Turno 9
+    expect(upgradeFacilityAction(lv2.state, 'stat_lab').ok).toBe(false);
+
+    // Enfrentando Bosses T9, T12 e T15 libera Nv.3, Nv.4 e Nv.5 sequencialmente
+    const lv3 = upgradeFacilityAction(
+      { ...lv2.state, defeatedBossIds: [...lv2.state.defeatedBossIds, bossT9.bossId] },
+      'stat_lab',
+    );
+    expect(lv3.ok).toBe(true);
+    expect(lv3.state.facilities.stat_lab).toBe(3);
+    expect(upgradeFacilityAction(lv3.state, 'stat_lab').ok).toBe(false);
+
+    const lv4 = upgradeFacilityAction(
+      { ...lv3.state, defeatedBossIds: [...lv3.state.defeatedBossIds, bossT12.bossId] },
+      'stat_lab',
+    );
+    expect(lv4.ok).toBe(true);
+    expect(lv4.state.facilities.stat_lab).toBe(4);
+    expect(upgradeFacilityAction(lv4.state, 'stat_lab').ok).toBe(false);
+
+    const lv5 = upgradeFacilityAction(
+      { ...lv4.state, defeatedBossIds: [...lv4.state.defeatedBossIds, bossT15.bossId] },
+      'stat_lab',
+    );
+    expect(lv5.ok).toBe(true);
+    expect(lv5.state.facilities.stat_lab).toBe(5);
+  });
 });

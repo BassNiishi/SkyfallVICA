@@ -49,8 +49,8 @@ import { evaluateComplicationOption, isComplicationOptionAvailable } from './Com
 import {
   canUpgradeFacility,
   computeFacilityBonuses,
+  getFacilityUpgradeLockReason,
   getNextFacilityUpgrade,
-  isFacilityUnlockedForShift,
 } from './FacilityService';
 import {
   applyFailureInjury,
@@ -2088,14 +2088,20 @@ export function upgradeFacilityAction(
   if (state.dayPhase !== 'intermission') {
     return { state, ok: false, error: 'Construção de instalações disponível apenas entre turnos.' };
   }
-  if (!isFacilityUnlockedForShift(facilityId, state.shiftNumber)) {
+  const lockReason = getFacilityUpgradeLockReason(
+    state.facilities,
+    facilityId,
+    state.shiftNumber,
+    state,
+  );
+  if (lockReason) {
     return {
       state,
       ok: false,
-      error: 'Esta instalação só fica disponível após concluir o Turno 6!',
+      error: lockReason,
     };
   }
-  if (!canUpgradeFacility(state.facilities, facilityId, state.credits, state.shiftNumber)) {
+  if (!canUpgradeFacility(state.facilities, facilityId, state.credits, state.shiftNumber, state)) {
     return {
       state,
       ok: false,

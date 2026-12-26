@@ -45,13 +45,33 @@ export const VICA_FACILITIES: readonly FacilityDefinition[] = [
     icon: '🧬',
     categoryLabel: 'Pontos de Atributo',
     description:
-      'Unidade de bio-calibração dedicada exclusivamente a gerar Pontos de Atributo extras para treinar heróis entre turnos.',
+      'Unidade de bio-calibração de altíssimo custo dedicada exclusivamente a gerar Pontos de Atributo extras entre turnos. Inicialmente limitado ao Nível 1 — os níveis 2, 3, 4 e 5 liberam ao enfrentar os Bosses dos Turnos 6, 9, 12 e 15.',
     levels: [
-      { level: 1, cost: 1200, summary: '1 treino de +1 Ponto de Atributo disponível por intervalo.' },
-      { level: 2, cost: 2400, summary: '2 treinos de +1 Ponto de Atributo disponíveis por intervalo.' },
-      { level: 3, cost: 3900, summary: '3 treinos de +1 Ponto de Atributo disponíveis por intervalo.' },
-      { level: 4, cost: 5800, summary: '4 treinos de +1 Ponto de Atributo disponíveis por intervalo.' },
-      { level: 5, cost: 8200, summary: '5 treinos de +1 Ponto de Atributo disponíveis por intervalo.' },
+      { level: 1, cost: 2200, summary: '1 treino de +1 Ponto de Atributo disponível por intervalo.' },
+      {
+        level: 2,
+        cost: 4500,
+        requiredBossShift: 6,
+        summary: '2 treinos de +1 Ponto de Atributo por intervalo (libera ao enfrentar o Boss do Turno 6).',
+      },
+      {
+        level: 3,
+        cost: 7200,
+        requiredBossShift: 9,
+        summary: '3 treinos de +1 Ponto de Atributo por intervalo (libera ao enfrentar o Boss do Turno 9).',
+      },
+      {
+        level: 4,
+        cost: 10500,
+        requiredBossShift: 12,
+        summary: '4 treinos de +1 Ponto de Atributo por intervalo (libera ao enfrentar o Boss do Turno 12).',
+      },
+      {
+        level: 5,
+        cost: 14500,
+        requiredBossShift: 15,
+        summary: '5 treinos de +1 Ponto de Atributo por intervalo (libera ao enfrentar o Boss do Turno 15).',
+      },
     ],
   },
   {
