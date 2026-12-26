@@ -118,10 +118,26 @@ export function AffinityModal({ agents, pairAffinities, onClose }: AffinityModal
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <HeroAvatarPlaceholder agent={a} size={34} />
-                    <span style={{ fontWeight: 700, fontSize: '0.84rem' }}>{a.codename}</span>
+                    <span
+                      style={{
+                        fontWeight: 700,
+                        fontSize: '0.84rem',
+                        color: a.portraitPlaceholder.accentColor,
+                      }}
+                    >
+                      {a.codename}
+                    </span>
                     <span className="text-muted">⇄</span>
                     <HeroAvatarPlaceholder agent={b} size={34} />
-                    <span style={{ fontWeight: 700, fontSize: '0.84rem' }}>{b.codename}</span>
+                    <span
+                      style={{
+                        fontWeight: 700,
+                        fontSize: '0.84rem',
+                        color: b.portraitPlaceholder.accentColor,
+                      }}
+                    >
+                      {b.codename}
+                    </span>
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

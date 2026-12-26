@@ -743,7 +743,12 @@ export function IntermissionHub({
                   <div className="divider" />
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <strong style={{ fontSize: '0.82rem', color: '#67e8f9' }}>
+                      <strong
+                        style={{
+                          fontSize: '0.82rem',
+                          color: selectedHero.portraitPlaceholder.accentColor,
+                        }}
+                      >
                         💬 Conversar com {selectedHero.codename}
                       </strong>
                       <span className="badge badge-muted">
@@ -1011,7 +1016,11 @@ export function IntermissionHub({
                       ★ NOVO REFORÇO • {lastRandomPull.rarity.label.toUpperCase()}
                     </span>
                     <div style={{ fontWeight: 700, fontSize: '1rem', marginTop: 4 }}>
-                      {lastRandomPull.agent.name} ("{lastRandomPull.agent.codename}") — OVR{' '}
+                      {lastRandomPull.agent.name}{' '}
+                      <span style={{ color: lastRandomPull.agent.portraitPlaceholder.accentColor }}>
+                        ("{lastRandomPull.agent.codename}")
+                      </span>{' '}
+                      — OVR{' '}
                       {calculateHeroOvr(lastRandomPull.agent.stats)} • Nv.
                       {lastRandomPull.agent.level}
                     </div>

@@ -102,7 +102,15 @@ export function ShiftRosterSelectorModal({
                 <div className="hero-card-top">
                   <HeroAvatarPlaceholder agent={agent} size={40} />
                   <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ fontWeight: 700, fontSize: '0.84rem' }}>{agent.codename}</div>
+                    <div
+                      style={{
+                        fontWeight: 700,
+                        fontSize: '0.84rem',
+                        color: agent.portraitPlaceholder.accentColor,
+                      }}
+                    >
+                      {agent.codename}
+                    </div>
                     <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
                       Nv.{agent.level} • {LOYALTY_LABELS[loyalty]} ({agent.satisfaction}%)
                     </div>
