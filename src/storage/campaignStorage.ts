@@ -129,6 +129,7 @@ function normalizeLoadedCampaign(loaded: CampaignState): CampaignState {
       ...agent,
       name: def.name,
       codename: def.codename,
+      gender: def.gender,
       description: def.description,
       portraitPath: def.portraitPath,
       portraitFocus: def.portraitFocus,

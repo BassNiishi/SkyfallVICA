@@ -196,15 +196,28 @@ export const HERO_SOCIAL_PROFILES: Record<string, HeroSocialProfile> = {
   },
   agent_onfire: {
     agentId: 'agent_onfire',
-    temperament: 'Empático, carismático e sensível ao clima do grupo',
-    communicationStyle: 'Afetuoso e mediador',
-    goals: 'Manter a harmonia entre os Supernovas',
+    temperament: 'Empática, carismática e sensível ao clima do grupo',
+    communicationStyle: 'Afetuosa e mediadora; fica chocada quando vê versões jovens dos pais Eddie e Scarlet',
+    goals: 'Manter a harmonia entre os Supernovas e proteger Tyler',
     fears: 'Ver a equipe se fragmentar em brigas',
     values: 'Empatia, música e união',
     ambition: 48,
     appreciatesRest: true,
     praiseStyle: 'humble',
     conflictStyle: 'diplomatic',
+  },
+  agent_cyberpunk: {
+    agentId: 'agent_cyberpunk',
+    temperament: 'Provocativa por fora graças ao Simbionte, mas tímida e reservada para romance sério',
+    communicationStyle:
+      'Irônica, flertadeira com homens de boa química (especialmente Tyler), mas recua sem graça quando o papo fica sentimental',
+    goals: 'Dominar as redes e controlar os impulsos do Simbionte sem se expor demais',
+    fears: 'Baixar a guarda emocionalmente e se machucar',
+    values: 'Liberdade, astúcia e conexão genuína (embora esconda isso)',
+    ambition: 64,
+    appreciatesRest: true,
+    praiseStyle: 'tsundere',
+    conflictStyle: 'defensive',
   },
   agent_kael: {
     agentId: 'agent_kael',
@@ -326,6 +339,10 @@ export const VILLAIN_SOCIAL_PROFILES: Record<string, VillainSocialProfile> = {
       'Jake: "Dessa vez eu não vou subestimar vocês. Vou fritar cada circuito dessa equipe!"',
     specialHeroTaunts: {
       agent_eddie: 'Jake: "Fones de ouvido no meio de uma tempestade elétrica, garoto? Que ideia brilhante!"',
+      agent_zap:
+        'Jake: "Espera... Zero?! Você herdou a minha faísca, sobrinho-neto? Vem mostrar pro seu tio-avô do que você é feito!"',
+      agent_mistshot:
+        'Jake: "Artemis... nunca imaginei encarar minha sobrinha-neta fardada pela VICA! Seu gelo não segura meus raios!"',
     },
   },
   boss_labareda: {
@@ -371,6 +388,8 @@ export const VILLAIN_SOCIAL_PROFILES: Record<string, VillainSocialProfile> = {
     specialHeroTaunts: {
       agent_eddie:
         'Reaver: "*Olhos fixos em Playlist* ...O rápido da floresta... gosto do som dele!"',
+      agent_kael:
+        'Reaver: "*Sibilo cortado ao farejar o ar* ...Esse sangue tóxico... igual ao de Reaver... você é... filhote de Reaver?!"',
     },
   },
   boss_yuriko: {

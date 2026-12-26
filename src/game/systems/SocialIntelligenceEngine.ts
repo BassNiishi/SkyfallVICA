@@ -510,6 +510,15 @@ export function generateHeroBossReplies(
     if (hero.id === 'agent_trevor' && boss.id === 'boss_yuriko') {
       return `${hero.codename}: "Você conhece as regras de engajamento, Yuriko. Abaixe a lâmina antes que a situação piore."`;
     }
+    if (hero.id === 'agent_zap' && boss.id === 'boss_jake') {
+      return `${hero.codename}: "CARAMBA, TIO-AVÔ JAKE?! Eu nunca imaginei ter que dar choque em parente no meio da rua!"`;
+    }
+    if (hero.id === 'agent_mistshot' && boss.id === 'boss_jake') {
+      return `${hero.codename}: "Você pode ser meu tio-avô, Jake, mas minhas lanças de gelo não vão hesitar se você ameaçar civis."`;
+    }
+    if (hero.id === 'agent_kael' && boss.id === 'boss_reaver') {
+      return `${hero.codename}: "...Então é você mesmo. O monstro de quem a minha mãe passou a vida inteira me protegendo. Eu não sou igual a você!"`;
+    }
 
     if (stage === 'phase2') {
       const phase2Map: Record<string, string> = {
@@ -989,12 +998,25 @@ export function generateBreakSocialScenes(
       const isYurikoNick =
         (chosenA.id === 'agent_yuriko' && chosenB.id === 'agent_nick') ||
         (chosenA.id === 'agent_nick' && chosenB.id === 'agent_yuriko');
+      const isNaySofia =
+        (chosenA.id === 'agent_crow' && chosenB.id === 'agent_sofia') ||
+        (chosenA.id === 'agent_sofia' && chosenB.id === 'agent_crow');
+      const isKaelReaver =
+        (chosenA.id === 'agent_kael' && chosenB.id === 'agent_reaver') ||
+        (chosenA.id === 'agent_reaver' && chosenB.id === 'agent_kael');
+      const isCyberTyler =
+        (chosenA.id === 'agent_cyberpunk' && chosenB.id === 'agent_tyler') ||
+        (chosenA.id === 'agent_tyler' && chosenB.id === 'agent_cyberpunk');
       const romElig = evaluateRomanceEligibility(chosenA, chosenB);
       const currentRel = social.heroPairs[pairKey];
       const currentAff = chosenA.affinity[chosenB.id] ?? currentRel?.friendship ?? 0;
       const currentRomStage = computeRomanceStage(chosenA, chosenB, currentRel, currentAff);
       const isRomanceScene =
-        isEddieEmber || isYurikoNick || (romElig.eligible && currentAff >= 40 && (currentRel?.attraction ?? 0) >= 28);
+        isEddieEmber ||
+        isYurikoNick ||
+        isNaySofia ||
+        isCyberTyler ||
+        (romElig.eligible && currentAff >= 40 && (currentRel?.attraction ?? 0) >= 28);
 
       const sceneTitle = isEddieEmber
         ? currentRomStage === 'dating'
@@ -1004,9 +1026,17 @@ export function generateBreakSocialScenes(
           ? currentRomStage === 'dating'
             ? '❤️ Momento Privado: Yatagarasu & Touchdown'
             : '💘 Treino Noturno: Yatagarasu & Touchdown'
-          : isRomanceScene
-            ? `💘 Clima na Base: ${chosenA.codename} & ${chosenB.codename}`
-            : `Convivência na Base: ${chosenA.codename} & ${chosenB.codename}`;
+          : isNaySofia
+            ? currentRomStage === 'dating'
+              ? '❤️ Silêncio Compartilhado: Shifter & Shinigami Girl'
+              : '💘 Chá no Laboratório: Shifter & Shinigami Girl'
+            : isKaelReaver
+              ? '🩸 Sangue & Origem: Min-Jun Kael & Reaver'
+              : isCyberTyler
+                ? '💘 Tela & Espada: Cyberpunk & Tyler Blake'
+                : isRomanceScene
+                  ? `💘 Clima na Base: ${chosenA.codename} & ${chosenB.codename}`
+                  : `Convivência na Base: ${chosenA.codename} & ${chosenB.codename}`;
 
       const sceneLines: SocialSceneLine[] = isEddieEmber
         ? [
@@ -1054,7 +1084,52 @@ export function generateBreakSocialScenes(
                       : '"Você fala demais, Rossi. ...Mas sua postura defensiva melhorou."',
               },
             ]
-          : [
+          : isNaySofia
+            ? [
+                {
+                  speakerId: 'agent_crow',
+                  speakerName: 'Shifter',
+                  accentColor: '#cbd5e1',
+                  text: '*ajusta o frasco de chá sobre a bancada, levemente corada* "Notei que a energia sombria pesa menos quando há silêncio. Você... gostaria de ficar aqui comigo um pouco, Sofia?"',
+                },
+                {
+                  speakerId: 'agent_sofia',
+                  speakerName: 'Shinigami Girl',
+                  accentColor: '#9333ea',
+                  text: '*olha para as próprias mãos e depois sorri discretamente sob a máscara* "...Sim, Nay. Perto de você o silêncio não parece solidão."',
+                },
+              ]
+            : isKaelReaver
+              ? [
+                  {
+                    speakerId: 'agent_kael',
+                    speakerName: 'Min-Jun Kael',
+                    accentColor: '#dc2626',
+                    text: '"Eu cresci ouvindo que meu pai era um predador sem alma. Agora você senta nesse refeitório tentando usar um garfo... o que eu deveria sentir olhando pra você, Reaver?"',
+                  },
+                  {
+                    speakerId: 'agent_reaver',
+                    speakerName: 'Reaver',
+                    accentColor: '#e11d48',
+                    text: '*abaixa as garras devagar, voz calma e ingênua* "Reaver não sabe ser pai ainda... mas Reaver sente orgulho do sangue forte de Kael. Reaver quer aprender a ser humano por você."',
+                  },
+                ]
+              : isCyberTyler
+                ? [
+                    {
+                      speakerId: 'agent_cyberpunk',
+                      speakerName: 'Cyberpunk',
+                      accentColor: '#2dd4bf',
+                      text: '[Avatar surge no monitor inclinado] "Oi, espadachim mal-humorado~ Meu Simbionte quase deu sobrecarga vendo você lutar hoje..."',
+                    },
+                    {
+                      speakerId: 'agent_tyler',
+                      speakerName: 'Tyler Blake',
+                      accentColor: '#818cf8',
+                      text: '"Você provoca o tempo todo atrás da tela, Cyberpunk. Por que foge toda vez que eu chego perto de falar sério?" — Cyberpunk: "E-ei!! Quem disse que eu tô fugindo?! *tela pisca vermelha*"',
+                    },
+                  ]
+                : [
               {
                 speakerId: chosenA.id,
                 speakerName: chosenA.codename,

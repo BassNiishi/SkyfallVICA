@@ -7,7 +7,11 @@ import {
 } from '../../data/bosses';
 import { getCallDefinitionById, VICA_CALLS } from '../../data/calls';
 import { generateShiftChatter, getHeroDialogue, type DialogueReactionTone } from '../../data/dialogues';
-import { buildEventReactiveRadioEntry, sendOperatorRadioMessage } from './FieldRadioEngine';
+import {
+  buildEventReactiveRadioEntry,
+  generateMemoryDrivenRadioConversation,
+  sendOperatorRadioMessage,
+} from './FieldRadioEngine';
 import { advancePairRomance, isExclusiveRomancePair } from './RomanceService';
 import { INITIAL_FACILITIES } from '../../data/facilities';
 import {
@@ -1371,6 +1375,35 @@ export function advanceCampaignTime(
         }
         return agent;
       });
+    }
+  }
+
+  // Conversas espontâneas baseadas em MEMÓRIAS REAIS, acontecimentos recentes e laços canônicos (sem repetir!)
+  const prevRadioBeat = Math.floor(state.clockMs / 26000);
+  const nextRadioBeat = Math.floor(nextClockMs / 26000);
+  if (nextRadioBeat > prevRadioBeat && nextClockMs >= 20000) {
+    const activeSet = new Set(activeShiftHeroIds);
+    const activeShiftAgents = agents.filter((a) => activeSet.has(a.id));
+    const spontaneous = generateMemoryDrivenRadioConversation(
+      {
+        ...state,
+        agents,
+        pairAffinities,
+        social,
+        reports,
+      },
+      activeShiftAgents,
+      nextClockMs,
+      randomFn,
+    );
+    if (spontaneous) {
+      for (const entry of spontaneous.entries) {
+        pushShiftLog(entry);
+      }
+      social = {
+        ...social,
+        recentTopicKeys: [...social.recentTopicKeys, spontaneous.topicKey].slice(-40),
+      };
     }
   }
 

@@ -924,15 +924,15 @@ export function getHeroDialogue(
   const nonExclTeammate = exclPartnerId && teammates.find((t) => t.id !== exclPartnerId);
 
   if (exclPartnerId && nonExclTeammate && selfAgent && shiftNumber % 2 === 0) {
-    optionHarsh = {
-      id: `${agentId}_opt_wrong_ship`,
-      label: `"Por que você não tenta se aproximar romanticamente de ${nonExclTeammate.codename}? Acho que vocês dariam um bom casal."`,
-      response: getRomanceRejectionLine(selfAgent, nonExclTeammate.codename),
-      satisfactionDelta: -6,
-      trustDelta: -5,
-      respectDelta: -4,
-      reactionTone: 'negative',
-    };
+      optionHarsh = {
+        id: `${agentId}_opt_wrong_ship`,
+        label: `"Por que você não tenta se aproximar romanticamente de ${nonExclTeammate.codename}? Acho que vocês dariam um bom casal."`,
+        response: getRomanceRejectionLine(selfAgent, nonExclTeammate.codename, nonExclTeammate.gender),
+        satisfactionDelta: -6,
+        trustDelta: -5,
+        respectDelta: -4,
+        reactionTone: 'negative',
+      };
   } else {
     const toleratesPressure = agentId === 'agent_trevor' || agentId === 'agent_void';
     const harshLabel =

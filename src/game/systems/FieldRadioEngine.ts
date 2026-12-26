@@ -18,6 +18,7 @@ import {
   computePairPersonalityCompatibility,
   computeRomanceStage,
   evaluateRomanceEligibility,
+  getCanonicalFamilyBond,
   getExclusivePartnerId,
   getRomanceRejectionLine,
   isExclusiveRomancePair,
@@ -142,6 +143,8 @@ function buildLiveHeroRadioReaction(
     recentReport?.agentEntries.some((entry) => entry.agentId === hero.id) ?? false;
   const emo = state.social?.emotions?.[hero.id];
   const mood = emo?.mood ?? 'Focado';
+  const variationIdx = (state.shiftChatter.length + rawMessage.length + hero.id.length) % 3;
+  const heroMem = state.social?.memories?.find((m) => m.participants.includes(hero.id));
 
   // Caso especial: Vector espião antes da redenção
   if (hero.startsAsSpy && !hero.spyRedeemed) {
@@ -218,11 +221,48 @@ function buildLiveHeroRadioReaction(
       const elig = evaluateRomanceEligibility(hero, partnerInRoster);
       if (!elig.eligible) {
         return {
-          reply: getRomanceRejectionLine(hero, partnerInRoster.codename),
+          reply: getRomanceRejectionLine(hero, partnerInRoster.codename, partnerInRoster.gender),
           satDelta: elig.reason === 'exclusive_locked' ? -2 : -1,
           trustDelta: -1,
           respectDelta: 0,
           kind: 'banter',
+        };
+      }
+
+      // Nay (Shifter) & Sofia (Shinigami Girl): ótima química, mas ambas tímidas!
+      if (
+        (hero.id === 'agent_crow' && partnerInRoster.id === 'agent_sofia') ||
+        (hero.id === 'agent_sofia' && partnerInRoster.id === 'agent_crow')
+      ) {
+        return {
+          reply:
+            hero.id === 'agent_crow'
+              ? '*toca a gola do uniforme, discretamente corada* "E-eu apenas aprecio a calma e a precisão da Sofia, operador... não exagere no rádio."'
+              : '*desvia o olhar por um instante, voz baixa* "...A Nay é... diferente dos outros aqui. Ela não me olha com medo. Mas este canal é aberto, operador."',
+          satDelta: 4,
+          trustDelta: 4,
+          respectDelta: 2,
+          kind: 'romance',
+          affinityPartnerId: partnerInRoster.id,
+          affinityDelta: 5,
+          romanceAttractionDelta: 8,
+        };
+      }
+
+      // Cyberpunk + Simbionte: flerta fácil com homens de boa química (especialmente Tyler), mas fica tímida se ficar sério!
+      if (hero.id === 'agent_cyberpunk' && partnerInRoster.gender === 'male') {
+        const isTyler = partnerInRoster.id === 'agent_tyler';
+        return {
+          reply: isTyler
+            ? '"Hihi, o Tyler todo bravinho deixa meu Simbionte ligado no 220... m-mas ei! Se ele olhar sério pra mim eu desligo a câmera na hora, tá?!"'
+            : `"Haha, culpa do Simbionte, chefia — ${partnerInRoster.codename} até que tem química comigo... só não inventa de falar de namoro sério que eu travo!"`,
+          satDelta: 4,
+          trustDelta: 3,
+          respectDelta: 1,
+          kind: 'romance',
+          affinityPartnerId: partnerInRoster.id,
+          affinityDelta: 5,
+          romanceAttractionDelta: 7,
         };
       }
 
@@ -527,8 +567,38 @@ function buildLiveHeroRadioReaction(
     };
   }
 
-  // Resposta contextual geral mencionando colega ou comentário livre do Operador
+  // Resposta contextual geral mencionando colega (incluindo laços familiares canônicos!) ou memória real
   if (mentionedTeammate) {
+    const familyBond = getCanonicalFamilyBond(hero.id, mentionedTeammate.id);
+    if (familyBond === 'parents_and_child_blake') {
+      const isKid = hero.id === 'agent_tyler' || hero.id === 'agent_onfire';
+      return {
+        reply: isKid
+          ? `"Espera... trabalhar lado a lado com ${mentionedTeammate.codename} tão jovem assim ainda dá um nó na minha cabeça! ${hero.id === 'agent_onfire' ? 'É tão estranho ver eles antes de tudo...' : 'Não vou deixar eles saberem demais sobre o futuro.'}"`
+          : `"Espera aí, ${mentionedTeammate.codename} fica me olhando como se já me conhecesse há vinte anos... e por que tem tanta coisa parecida comigo e com a Scarlet?!"`,
+        satDelta: 3,
+        trustDelta: 3,
+        respectDelta: 2,
+        kind: 'social',
+        affinityPartnerId: mentionedTeammate.id,
+        affinityDelta: 5,
+      };
+    }
+    if (familyBond === 'father_and_son_reaver_kael') {
+      return {
+        reply:
+          hero.id === 'agent_kael'
+            ? '"...Eu não pedi pra dividir equipe com o Reaver. Minha mãe passou a vida inteira tentando me manter longe dele... mas admito que ele não parece o monstro das notícias."'
+            : '"Reaver sente cheiro do próprio sangue em Kael... Kael tem medo de Reaver, mas Reaver nunca vai machucar o filhote!"',
+        satDelta: 2,
+        trustDelta: 3,
+        respectDelta: 2,
+        kind: 'social',
+        affinityPartnerId: mentionedTeammate.id,
+        affinityDelta: 4,
+      };
+    }
+
     const compat = computePairPersonalityCompatibility(
       hero.id,
       mentionedTeammate.id,
@@ -551,13 +621,24 @@ function buildLiveHeroRadioReaction(
     };
   }
 
-  const shortEcho = rawMessage.length > 48 ? `${rawMessage.slice(0, 48)}...` : rawMessage;
+  // Referenciar memória real ou última missão para evitar respostas genéricas repetitivas!
+  const memorySnippets = [
+    heroMem
+      ? `"Ainda tô pensando no que rolou (${heroMem.summary.slice(0, 72)}...). Mas pode contar comigo agora, operador."`
+      : null,
+    heroInLastReport && recentReport
+      ? `"Depois de '${recentReport.callTitle}', já peguei o ritmo deste turno. Qual é a próxima jogada?"`
+      : null,
+    activeMission
+      ? `"Recebido no canal! Tô focado aqui em ${activeMission} — te aviso assim que fechar."`
+      : `"Na escuta, operador (humor: ${mood.toLowerCase()}). Se precisar de mim em alguma ocorrência, é só mandar."`,
+  ].filter((s): s is string => Boolean(s));
+
   return {
     reply: applyCharacterSpeechQuirk(
       hero,
-      activeMission
-        ? `"Copiado no rádio ("${shortEcho}"). Mantendo o ritmo aqui em ${activeMission}!"`
-        : `"Na escuta, operador! ("${shortEcho}") — tô atento ao painel de ocorrências."`,
+      memorySnippets[variationIdx % memorySnippets.length] ??
+        `"Na escuta, operador — tô atento ao painel."`,
       'Ele ouviu seu recado no rádio e deu sinal de positivo!',
     ),
     satDelta: 2,
@@ -658,6 +739,28 @@ export function sendOperatorRadioMessage(
       text: reaction.reply,
       kind: reaction.kind,
     });
+
+    // Ciúme instantâneo da Yuriko se alguém tentar flertar/empurrar romance pro Nick com outra pessoa!
+    if (
+      intent === 'romance_flirt' &&
+      hero.id === 'agent_nick' &&
+      otherMentioned &&
+      otherMentioned.id !== 'agent_yuriko'
+    ) {
+      const yurikoOnDuty = onDutyAgents.find((a) => a.id === 'agent_yuriko');
+      if (yurikoOnDuty) {
+        nextEntries.push({
+          id: `yuriko_jealous_${state.clockMs}_${Math.floor(Math.random() * 10000)}`,
+          shiftNumber: state.shiftNumber,
+          timestampMs: state.clockMs,
+          agentId: yurikoOnDuty.id,
+          codename: yurikoOnDuty.codename,
+          accentColor: yurikoOnDuty.portraitPlaceholder.accentColor,
+          text: `"Mantenha distância do Nick, ${otherMentioned.codename} — e operador, não teste minha paciência nesse canal."`,
+          kind: 'conflict',
+        });
+      }
+    }
 
     // Cooldown suave de 18s de simulação por herói para efeitos mecânicos (evita farm infinito sem travar conversa!)
     const prevEffectMs = lastEffectMap[hero.id] ?? -999_999;
@@ -895,4 +998,374 @@ export function buildEventReactiveRadioEntry(
           ),
     kind: 'conflict',
   };
+}
+
+
+/**
+ * Gera conversas espontâneas e NÃO-REPETITIVAS no Rádio de Campo durante o turno,
+ * motivadas por MEMÓRIAS REAIS, acontecimentos recentes do turno e laços canônicos da equipe
+ * (tanto herói ↔ herói quanto herói → Operador!).
+ */
+export function generateMemoryDrivenRadioConversation(
+  state: CampaignState,
+  activeShiftAgents: readonly AgentState[],
+  clockMs: number,
+  randomFn: () => number,
+): { entries: ShiftChatterEntry[]; topicKey: string } | null {
+  const onDuty = activeShiftAgents.filter((a) => a.availabilityStatus !== 'downed');
+  if (onDuty.length === 0) return null;
+
+  const usedTopics = new Set(state.social?.recentTopicKeys ?? []);
+  const byId = new Map(onDuty.map((a) => [a.id, a]));
+  const makeEntry = (
+    agent: AgentState,
+    text: string,
+    kind: ShiftChatterEntry['kind'],
+    offsetIdx: number,
+  ): ShiftChatterEntry => ({
+    id: `spont_${agent.id}_${clockMs}_${offsetIdx}_${Math.floor(randomFn() * 9999)}`,
+    shiftNumber: state.shiftNumber,
+    timestampMs: clockMs + offsetIdx,
+    agentId: agent.id,
+    codename: agent.codename,
+    accentColor: agent.portraitPlaceholder.accentColor,
+    text,
+    kind,
+  });
+
+  // 1) Tyler / Sam ("On Fire") encontrando versões jovens dos pais (Eddie / Scarlet) em Campanha Livre/Aleatória
+  const kidsBlake = [byId.get('agent_tyler'), byId.get('agent_onfire')].filter(
+    (a): a is AgentState => Boolean(a),
+  );
+  const parentsBlake = [byId.get('agent_eddie'), byId.get('agent_ember')].filter(
+    (a): a is AgentState => Boolean(a),
+  );
+  if (kidsBlake.length > 0 && parentsBlake.length > 0) {
+    const kid = kidsBlake[0];
+    const parent = parentsBlake[0];
+    const topicKey = `radio_blake_young_${kid.id}_${parent.id}`;
+    if (!usedTopics.has(topicKey)) {
+      if (kid.id === 'agent_onfire' && parent.id === 'agent_ember') {
+        return {
+          topicKey,
+          entries: [
+            makeEntry(
+              kid,
+              '"Espera... mãe?! Você ainda tava usando essa jaqueta e fumando nessa época?! Que bizarro ver você tão jovem assim!"',
+              'social',
+              0,
+            ),
+            makeEntry(
+              parent,
+              '*quase derruba o cigarro* "C-como é que é?! Eu não sou mãe de ninguém, garota! ...Espera, por que esse violino tem a mesma energia que eu e o Eddie?!"',
+              'social',
+              1,
+            ),
+          ],
+        };
+      }
+      return {
+        topicKey,
+        entries: [
+          makeEntry(
+            kid,
+            parent.id === 'agent_eddie'
+              ? `"Olhar pro meu pai jovem sem uma única ruga e com esse fone retrô tá dando curto-circuito na minha cabeça..."`
+              : `"Espera... mãe, você era ainda mais ácida nessa idade? É estranho demais lutar ao seu lado assim."`,
+            'social',
+            0,
+          ),
+          makeEntry(
+            parent,
+            parent.id === 'agent_eddie'
+              ? `"Ôpa, calma lá, ${kid.codename}! 'PAI'?! Eu mal terminei de pagar meu fone novo! ...Peraí, você tem os olhos da Scarlet?!"`
+              : `"Ei! Quem você tá chamando de mãe no canal aberto?! ...Espera, esse sobrenome Blake... nem brinca comigo!"`,
+            'social',
+            1,
+          ),
+        ],
+      };
+    }
+  }
+
+  // 2) Min-Jun Kael & Reaver (Pai & Filho!)
+  const kael = byId.get('agent_kael');
+  const reaver = byId.get('agent_reaver');
+  if (kael && reaver) {
+    const topicKey = `radio_kael_reaver_t${Math.ceil(state.shiftNumber / 3)}`;
+    if (!usedTopics.has(topicKey)) {
+      return {
+        topicKey,
+        entries: [
+          makeEntry(
+            kael,
+            '"...Não se aproxima demais de mim no campo, Reaver. Minha mãe passou a vida inteira tentando me manter longe de tudo que você representa."',
+            'social',
+            0,
+          ),
+          makeEntry(
+            reaver,
+            '"Reaver sente o mesmo sangue forte em Kael... Reaver era fera antes. Agora Reaver tenta aprender a ser bom... para proteger o filhote."',
+            'social',
+            1,
+          ),
+        ],
+      };
+    }
+  }
+
+  // 3) Ciúme sutil e dosado da Scarlet (Ember) em relação à Sofia — só se Eddie+Sofia têm boa afinidade e SEM repetir toda hora!
+  const ember = byId.get('agent_ember');
+  const eddie = byId.get('agent_eddie');
+  const sofia = byId.get('agent_sofia');
+  if (ember && eddie && sofia) {
+    const eddieSofiaAff = getPairAffinity(state.pairAffinities, 'agent_eddie', 'agent_sofia');
+    const topicKey = `radio_scarlet_sofia_jealousy_cycle_${Math.floor(state.shiftNumber / 4)}`;
+    if (eddieSofiaAff >= 35 && !usedTopics.has(topicKey) && randomFn() < 0.45) {
+      return {
+        topicKey,
+        entries: [
+          makeEntry(
+            ember,
+            '"Curioso como você e a Sofia estão super sincronizados ultimamente, né Eddie? Só não esquece quem realmente esquenta esse esquadrão."',
+            'social',
+            0,
+          ),
+          makeEntry(
+            eddie,
+            '"Haha, relaxa, Scarlet! A Sofia salvou minha pele no campo, mas você sabe perfeitamente que só existe uma dona do meu coração."',
+            'romance',
+            1,
+          ),
+          makeEntry(
+            sofia,
+            '"...Não tenho interesse algum no seu namorado, Scarlet. Apenas garanto que ele não morra antes da hora."',
+            'social',
+            2,
+          ),
+        ],
+      };
+    }
+  }
+
+  // 4) Cyberpunk (Simbionte) flertando com Nick -> Nick recusa + Yuriko fica ciumenta!
+  const cyber = byId.get('agent_cyberpunk');
+  const nick = byId.get('agent_nick');
+  const yuriko = byId.get('agent_yuriko');
+  if (cyber && nick && yuriko) {
+    const topicKey = `radio_yuriko_jealous_cyber_nick`;
+    if (!usedTopics.has(topicKey)) {
+      return {
+        topicKey,
+        entries: [
+          makeEntry(
+            cyber,
+            '"Ei capitãozinho~ Meu Simbionte tá adorando essa sua postura de líder no monitor... que tal um treino privado depois?"',
+            'flirt',
+            0,
+          ),
+          makeEntry(
+            nick,
+            '"O-opa, agradeço a brincadeira, Cyberpunk, mas meu coração já tem dona aqui!"',
+            'banter',
+            1,
+          ),
+          makeEntry(
+            yuriko,
+            '"Se o seu avatar encostar um pixel a mais no Nick, Cyberpunk, eu pessoalmente vou encontrar o seu servidor e cortar os cabos."',
+            'conflict',
+            2,
+          ),
+        ],
+      };
+    }
+  }
+
+  // 5) Cyberpunk (Simbionte) flertando com Tyler (ou outro masculino compatível) — e ficando tímida quando fica sério!
+  if (cyber) {
+    const tyler = byId.get('agent_tyler');
+    const maleCandidate =
+      tyler ??
+      onDuty.find(
+        (m) =>
+          m.gender === 'male' &&
+          m.id !== 'agent_eddie' &&
+          m.id !== 'agent_nick' &&
+          m.id !== 'agent_ervas' &&
+          evaluateRomanceEligibility(cyber, m).eligible,
+      );
+    if (maleCandidate) {
+      const topicKey = `radio_cyber_symbiont_${maleCandidate.id}`;
+      if (!usedTopics.has(topicKey)) {
+        return {
+          topicKey,
+          entries: [
+            makeEntry(
+              cyber,
+              maleCandidate.id === 'agent_tyler'
+                ? '"Hihi, Tyler todo sério afiando a espada... o Simbionte quase frita meus circuitos olhando pra você~"'
+                : `"Ei ${maleCandidate.codename}, meu Simbionte aprovou sua performance hoje — tô pensando em te mandar uns atalhos VIP..."`,
+              'flirt',
+              0,
+            ),
+            makeEntry(
+              maleCandidate,
+              maleCandidate.id === 'agent_tyler'
+                ? '"...Se você aparecer pessoalmente em vez de provocar por tela, a gente conversa, Cyberpunk." — Cyberpunk: "E-ei!! Pera aí, não era pra responder tão sério! *avatar cora e minimiza*"'
+                : `"Se quiser conversar sem o avatar de piada depois do turno, tô por aqui." — Cyberpunk: "H-hmph! T-tá bom, deixa eu voltar pros servidores!"`,
+              'romance',
+              1,
+            ),
+          ],
+        };
+      }
+    }
+  }
+
+  // 6) Nay (Shifter) & Sofia (Shinigami Girl) — química boa, ambas tímidas!
+  const crow = byId.get('agent_crow');
+  if (crow && sofia) {
+    const topicKey = `radio_nay_sofia_shy_t${Math.ceil(state.shiftNumber / 3)}`;
+    if (!usedTopics.has(topicKey)) {
+      return {
+        topicKey,
+        entries: [
+          makeEntry(
+            crow,
+            '"Sofia... sintetizei um chá de camomila sem aditivos no laboratório. Se quiser dividir quando o turno encerrar... sem pressão."',
+            'romance',
+            0,
+          ),
+          makeEntry(
+            sofia,
+            '"...Você sempre presta atenção nos detalhes silenciosos, Nay. Eu... gostaria disso. Obrigada."',
+            'romance',
+            1,
+          ),
+        ],
+      };
+    }
+  }
+
+  // 7) Zap ou Artemis ("Mist Shot") lembrando do Tio-Avô Jake após enfrentá-lo!
+  const jakeNephew = byId.get('agent_zap') ?? byId.get('agent_mistshot');
+  const facedJake =
+    state.defeatedBossIds.includes('boss_jake') ||
+    (state.battleLogHistory ?? []).some((b) => b.bossId === 'boss_jake');
+  if (jakeNephew && facedJake) {
+    const topicKey = `radio_jake_family_${jakeNephew.id}`;
+    if (!usedTopics.has(topicKey)) {
+      return {
+        topicKey,
+        entries: [
+          makeEntry(
+            jakeNephew,
+            jakeNephew.id === 'agent_zap'
+              ? '"Operador, ainda tô meio pirado de ter trocado raios com o meu tio-avô Jake... família de super-humanos é uma loucura total!"'
+              : '"Operador, enfrentar o tio-avô Jake em campo mexeu mais comigo do que eu esperava. Como a VICA lida quando a ameaça tem o nosso próprio sangue?"',
+            'social',
+            0,
+          ),
+        ],
+      };
+    }
+  }
+
+  // 8) Conversas impulsionadas por MEMÓRIAS REAIS / MISSÕES RECENTES (Herói → Operador ou Herói ↔ Colega)
+  const latestReport = state.reports[0];
+  if (latestReport) {
+    const topicKey = `radio_report_${latestReport.id}`;
+    if (!usedTopics.has(topicKey)) {
+      const participantsOnDuty = latestReport.agentEntries
+        .map((e) => byId.get(e.agentId))
+        .filter((a): a is AgentState => Boolean(a));
+
+      if (participantsOnDuty.length >= 2) {
+        const [a, b] = participantsOnDuty;
+        return {
+          topicKey,
+          entries: [
+            makeEntry(
+              a,
+              applyCharacterSpeechQuirk(
+                a,
+                latestReport.outcome === 'resolved'
+                  ? `"Ei ${b.codename}, aquela virada em '${latestReport.callTitle}' foi absurda! A gente mandou muito bem juntos."`
+                  : `"${b.codename}, ainda tô remoendo '${latestReport.callTitle}'... o que você acha que faltou pra gente fechar aquilo?"`,
+                `Ele puxou papo com ${b.codename} sobre '${latestReport.callTitle}'!`,
+              ),
+              'social',
+              0,
+            ),
+            makeEntry(
+              b,
+              applyCharacterSpeechQuirk(
+                b,
+                latestReport.outcome === 'resolved'
+                  ? `"Com a sua cobertura em '${latestReport.callTitle}' ficou fácil, ${a.codename}. Operador, pode escalar a gente junto de novo!"`
+                  : `"Acontece sob pressão, ${a.codename}. Na próxima a gente entra mais sincronizado — né, operador?"`,
+                `Ele respondeu animado pra ${a.codename} no rádio!`,
+              ),
+              'social',
+              1,
+            ),
+          ],
+        };
+      }
+
+      if (participantsOnDuty.length === 1) {
+        const solo = participantsOnDuty[0];
+        return {
+          topicKey,
+          entries: [
+            makeEntry(
+              solo,
+              solo.id === 'agent_hai'
+                ? `"Ei operador! Depois de '${latestReport.callTitle}', me responde no chat aí — você achou que eu mandei bem ou tá só esperando o próximo alarme?"`
+                : applyCharacterSpeechQuirk(
+                    solo,
+                    latestReport.outcome === 'resolved'
+                      ? `"Operador, saindo de '${latestReport.callTitle}' com a adrenalina lá em cima! Algum ajuste que você quer que eu faça pro resto do turno?"`
+                      : `"Operador, desculpa por '${latestReport.callTitle}'... me dá um toque no rádio se ainda confia em mim pra próxima."`,
+                    `Ele te chamou no rádio pra falar sobre '${latestReport.callTitle}'!`,
+                  ),
+              'social',
+              0,
+            ),
+          ],
+        };
+      }
+    }
+  }
+
+  // 9) Memória narrativa persistente de turnos anteriores (evita 100% repetição!)
+  const mem = (state.social?.memories ?? []).find(
+    (m) =>
+      !usedTopics.has(`radio_mem_${m.id}`) &&
+      m.participants.some((pid) => byId.has(pid)),
+  );
+  if (mem) {
+    const speaker = mem.participants
+      .map((pid) => byId.get(pid))
+      .find((a): a is AgentState => Boolean(a));
+    if (speaker) {
+      return {
+        topicKey: `radio_mem_${mem.id}`,
+        entries: [
+          makeEntry(
+            speaker,
+            applyCharacterSpeechQuirk(
+              speaker,
+              `"Operador, sabe o que não sai da minha cabeça desde o Turno ${String(mem.shiftNumber).padStart(2, '0')}? (${mem.summary.slice(0, 88)}). O que você pensa sobre isso agora?"`,
+              `Ele lembrou do Turno ${mem.shiftNumber} e quis conversar com você no rádio!`,
+            ),
+            'social',
+            0,
+          ),
+        ],
+      };
+    }
+  }
+
+  return null;
 }

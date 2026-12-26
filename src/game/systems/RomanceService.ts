@@ -21,12 +21,19 @@ export const EXCLUSIVE_ROMANCE_PAIRS: ReadonlyArray<readonly [string, string]> =
 
 /** Pares bloqueados por vínculo familiar / lore incompatível para romance */
 const FORBIDDEN_ROMANCE_PAIRS: ReadonlyArray<readonly [string, string]> = [
+  // Família Blake (Eddie & Scarlet são pais de Tyler & Sam; Trevor é irmão de Eddie)
   ['agent_eddie', 'agent_trevor'],
   ['agent_eddie', 'agent_tyler'],
-  ['agent_trevor', 'agent_tyler'],
-  ['agent_tyler', 'agent_onfire'],
   ['agent_eddie', 'agent_onfire'],
+  ['agent_ember', 'agent_tyler'],
+  ['agent_ember', 'agent_onfire'],
+  ['agent_trevor', 'agent_tyler'],
   ['agent_trevor', 'agent_onfire'],
+  ['agent_tyler', 'agent_onfire'],
+  // Reaver é pai biológico de Min-Jun Kael
+  ['agent_reaver', 'agent_kael'],
+  // Família Rossi (Nick & Adam são irmãos)
+  ['agent_nick', 'agent_void'],
 ];
 
 /** Personagens que por background não iniciam/aceitam romance aleatório */
@@ -37,14 +44,16 @@ const NON_ROMANTIC_HERO_IDS = new Set<string>([
   'agent_vladimpala',
 ]);
 
-/** Pares orgânicos não-exclusivos com química de background compatível */
+/** Pares orgânicos não-exclusivos com química canônica / de background */
 const ORGANIC_ROMANCE_PAIRS: ReadonlyArray<readonly [string, string]> = [
-  ['agent_tyler', 'agent_cyberpunk'],
+  ['agent_tyler', 'agent_cyberpunk'], // Queda especial da Cyberpunk por Tyler!
+  ['agent_crow', 'agent_sofia'], // Nay (Shifter) e Sofia (Shinigami Girl) — boa química, ambas tímidas!
   ['agent_antonella', 'agent_void'],
   ['agent_hai', 'agent_crow'],
   ['agent_frostbite', 'agent_mistshot'],
-  ['agent_sofia', 'agent_cygni'],
   ['agent_pedro', 'agent_remix'],
+  ['agent_cygni', 'agent_hai'], // Cygni (atração pelo mesmo sexo)
+  ['agent_cygni', 'agent_frostbite'],
 ];
 
 function matchesPair(
@@ -67,15 +76,54 @@ export function isExclusiveRomancePair(idA: string, idB: string): boolean {
   return matchesPair(EXCLUSIVE_ROMANCE_PAIRS, idA, idB);
 }
 
+/** Verifica parentesco canônico para impedir romance e alimentar diálogos reativos */
+export function getCanonicalFamilyBond(
+  idA: string,
+  idB: string,
+): 'parents_and_child_blake' | 'father_and_son_reaver_kael' | 'siblings' | null {
+  const parentsBlake = new Set(['agent_eddie', 'agent_ember']);
+  const kidsBlake = new Set(['agent_tyler', 'agent_onfire']);
+  if ((parentsBlake.has(idA) && kidsBlake.has(idB)) || (parentsBlake.has(idB) && kidsBlake.has(idA))) {
+    return 'parents_and_child_blake';
+  }
+  if ((idA === 'agent_reaver' && idB === 'agent_kael') || (idA === 'agent_kael' && idB === 'agent_reaver')) {
+    return 'father_and_son_reaver_kael';
+  }
+  if (
+    matchesPair(
+      [
+        ['agent_eddie', 'agent_trevor'],
+        ['agent_tyler', 'agent_onfire'],
+        ['agent_nick', 'agent_void'],
+      ],
+      idA,
+      idB,
+    )
+  ) {
+    return 'siblings';
+  }
+  return null;
+}
+
 export interface RomanceEligibility {
   eligible: boolean;
   exclusive: boolean;
-  reason: 'canonical_exclusive' | 'organic_compatible' | 'exclusive_locked' | 'background_incompatible';
+  reason:
+    | 'canonical_exclusive'
+    | 'organic_compatible'
+    | 'symbiont_flirt'
+    | 'exclusive_locked'
+    | 'orientation_mismatch'
+    | 'background_incompatible';
 }
 
 /**
- * Avalia se dois heróis podem flertar ou entrar em relacionamento romântico,
- * aplicando a trava de exclusividade estrita de Eddie⇄Scarlet e Yuriko⇄Touchdown.
+ * Avalia se dois heróis podem flertar ou entrar em relacionamento romântico:
+ * - Exclusividade absoluta de Eddie⇄Scarlet e Yuriko⇄Touchdown
+ * - Cygni sente atração pelo mesmo sexo (rejeita qualquer avanço feminino)
+ * - Nay (Shifter) & Sofia (Shinigami Girl) têm ótima química (ambas tímidas)
+ * - Cyberpunk tem queda por Tyler e (pelo Simbionte) pode flertar com qualquer homem com boa química
+ * - Proíbe vínculos familiares (Pais/Filhos Blake, Reaver/Kael, irmãos) e E.R.V.A.S. com mulheres
  */
 export function evaluateRomanceEligibility(
   heroA: Pick<AgentState, 'id' | 'gender' | 'refusesWomen'>,
@@ -102,6 +150,14 @@ export function evaluateRomanceEligibility(
     return { eligible: false, exclusive: false, reason: 'background_incompatible' };
   }
 
+  // Cygni (Davey/Tate) sente atração pelo mesmo sexo -> rejeita qualquer avanço feminino!
+  if (
+    (heroA.id === 'agent_cygni' && heroB.gender === 'female') ||
+    (heroB.id === 'agent_cygni' && heroA.gender === 'female')
+  ) {
+    return { eligible: false, exclusive: false, reason: 'orientation_mismatch' };
+  }
+
   // E.R.V.A.S. tem fobia severa de mulheres
   if (
     (heroA.refusesWomen && heroB.gender === 'female') ||
@@ -112,6 +168,17 @@ export function evaluateRomanceEligibility(
 
   if (matchesPair(ORGANIC_ROMANCE_PAIRS, heroA.id, heroB.id)) {
     return { eligible: true, exclusive: false, reason: 'organic_compatible' };
+  }
+
+  // Cyberpunk + Simbionte: pode flertar com QUALQUER personagem masculino com boa química!
+  const isCyberAndMale =
+    (heroA.id === 'agent_cyberpunk' && heroB.gender === 'male') ||
+    (heroB.id === 'agent_cyberpunk' && heroA.gender === 'male');
+  if (isCyberAndMale) {
+    const compat = computePairPersonalityCompatibility(heroA.id, heroB.id);
+    if (compat.score >= 50) {
+      return { eligible: true, exclusive: false, reason: 'symbiont_flirt' };
+    }
   }
 
   // Outros pares compatíveis por personalidade podem desenvolver clima com interação intensa
@@ -137,21 +204,29 @@ export function computeRomanceStage(
 
   if (relation.resentment >= 35) return 'none';
 
-  // Namoro / Relacionamento Romântico oficial
-  const datingAffMin = check.exclusive ? 65 : 75;
-  const datingAttrMin = check.exclusive ? 62 : 70;
+  const involvesCyberpunk = heroA.id === 'agent_cyberpunk' || heroB.id === 'agent_cyberpunk';
+  const isNaySofia =
+    (heroA.id === 'agent_crow' && heroB.id === 'agent_sofia') ||
+    (heroA.id === 'agent_sofia' && heroB.id === 'agent_crow');
+
+  // Cyberpunk (Simbionte) flerta fácil, mas é reservada e tímida para assumir namoro sério (exige mais confiança!)
+  // Nay & Sofia também são tímidas e constroem com calma
+  const datingAffMin = check.exclusive ? 65 : involvesCyberpunk ? 78 : isNaySofia ? 70 : 75;
+  const datingAttrMin = check.exclusive ? 62 : involvesCyberpunk ? 72 : isNaySofia ? 60 : 70;
+  const datingTrustMin = involvesCyberpunk ? 62 : 48;
+
   if (
     relation.romanceStage === 'dating' ||
     (affinityPoints >= datingAffMin &&
       relation.attraction >= datingAttrMin &&
-      relation.trust >= 48)
+      relation.trust >= datingTrustMin)
   ) {
     return 'dating';
   }
 
-  // Clima / Flerte mútuo
-  const sparkAffMin = check.exclusive ? 22 : 42;
-  const sparkAttrMin = check.exclusive ? 28 : 42;
+  // Clima / Flerte mútuo (Cyberpunk entra em flerte mais cedo pelo Simbionte!)
+  const sparkAffMin = check.exclusive ? 22 : involvesCyberpunk ? 24 : isNaySofia ? 30 : 42;
+  const sparkAttrMin = check.exclusive ? 28 : involvesCyberpunk ? 25 : isNaySofia ? 28 : 42;
   if (affinityPoints >= sparkAffMin && relation.attraction >= sparkAttrMin) {
     return 'spark';
   }
@@ -169,10 +244,6 @@ export interface PairCompatibilitySummary {
   chanceChemistryBonus: number;
 }
 
-/**
- * Calcula compatibilidade de personalidade (e interações reais quando `relation` é fornecida)
- * entre dois heróis — influencia o desbloqueio e a escala das sinergias.
- */
 export function computePairPersonalityCompatibility(
   idA: string,
   idB: string,
@@ -183,14 +254,29 @@ export function computePairPersonalityCompatibility(
 
   let score = 52;
 
-  // Casais canônicos têm química natural crescente
   if (isExclusiveRomancePair(idA, idB)) {
     score += 18;
   } else if (matchesPair(ORGANIC_ROMANCE_PAIRS, idA, idB)) {
-    score += 12;
+    score += 14;
   }
 
-  // Estilos de conflito
+  // Química especial Nay (Shifter) & Sofia (Shinigami Girl)
+  if (
+    (idA === 'agent_crow' && idB === 'agent_sofia') ||
+    (idA === 'agent_sofia' && idB === 'agent_crow')
+  ) {
+    score += 8;
+  }
+
+  // Laço familiar Blake gera sintonia natural (mas não romântica)
+  if (getCanonicalFamilyBond(idA, idB) === 'parents_and_child_blake') {
+    score += 12;
+  }
+  // Tensão emocional inicial entre Kael e Reaver até se entenderem
+  if (getCanonicalFamilyBond(idA, idB) === 'father_and_son_reaver_kael') {
+    score -= 10;
+  }
+
   if (pA.conflictStyle === 'diplomatic' || pB.conflictStyle === 'diplomatic') {
     score += 10;
   }
@@ -198,10 +284,9 @@ export function computePairPersonalityCompatibility(
     score -= 14;
   }
   if (pA.conflictStyle === 'avoidant' && pB.conflictStyle === 'avoidant') {
-    score += 4;
+    score += 6;
   }
 
-  // Estilos de reconhecimento / elogio
   if (pA.praiseStyle === pB.praiseStyle) {
     score += 6;
   }
@@ -212,12 +297,10 @@ export function computePairPersonalityCompatibility(
     score += 8;
   }
 
-  // Diferença de ambição extrema gera atrito se ambos forem orgulhosos
   if (pA.ambition >= 80 && pB.ambition >= 80) {
     score -= 10;
   }
 
-  // Conflito canônico Void vs Zap
   if (
     (idA === 'agent_void' && idB === 'agent_zap') ||
     (idA === 'agent_zap' && idB === 'agent_void')
@@ -225,7 +308,6 @@ export function computePairPersonalityCompatibility(
     score -= 30;
   }
 
-  // Interações reais da campanha ajustam a química dinamicamente!
   if (relation) {
     score += Math.round((relation.trust - 30) * 0.2);
     score += Math.round((relation.friendship - 25) * 0.18);
@@ -244,6 +326,10 @@ export function computePairPersonalityCompatibility(
   let label = 'Sintonia Profissional';
   if (relation?.romanceStage === 'dating') {
     label = '❤️ Casal em Sintonia';
+  } else if (getCanonicalFamilyBond(idA, idB) === 'parents_and_child_blake') {
+    label = '🧬 Laço Familiar Blake';
+  } else if (getCanonicalFamilyBond(idA, idB) === 'father_and_son_reaver_kael') {
+    label = '🩸 Sangue de Pai & Filho';
   } else if (score >= 82) {
     label = 'Sintonia Rara';
   } else if (score >= 64) {
@@ -252,10 +338,7 @@ export function computePairPersonalityCompatibility(
     label = 'Choque de Personalidade';
   }
 
-  // Multiplicador de ganho de pontos de sinergia (0.8x até 1.35x)
   const affinityGainMultiplier = Number((0.75 + (score / 100) * 0.6).toFixed(2));
-
-  // Química extra para sinergias de chance em níveis altos (+0% até +2%)
   const chanceChemistryBonus = score >= 82 ? 0.02 : score >= 64 ? 0.01 : 0;
 
   return {
@@ -266,9 +349,6 @@ export function computePairPersonalityCompatibility(
   };
 }
 
-/**
- * Atualiza o estado de romance de um par no SocialIntelligenceState após uma interação positiva/romântica.
- */
 export function advancePairRomance(
   social: SocialIntelligenceState,
   heroA: AgentState,
@@ -282,6 +362,7 @@ export function advancePairRomance(
   newStage: RomanceStage;
   previousStage: RomanceStage;
   exclusiveBlocked: boolean;
+  orientationBlocked: boolean;
 } {
   const elig = evaluateRomanceEligibility(heroA, heroB);
   const key = getPairAffinityKey(heroA.id, heroB.id);
@@ -304,6 +385,7 @@ export function advancePairRomance(
       newStage: 'none',
       previousStage: 'none',
       exclusiveBlocked: elig.reason === 'exclusive_locked',
+      orientationBlocked: elig.reason === 'orientation_mismatch',
     };
   }
 
@@ -334,10 +416,20 @@ export function advancePairRomance(
     newStage: nextStage,
     previousStage: prevStage,
     exclusiveBlocked: false,
+    orientationBlocked: false,
   };
 }
 
-export function getRomanceRejectionLine(hero: AgentState, suitorCodename?: string): string {
+export function getRomanceRejectionLine(
+  hero: AgentState,
+  suitorCodename?: string,
+  suitorGender?: AgentState['gender'],
+): string {
+  if (hero.id === 'agent_cygni' && suitorGender === 'female') {
+    return suitorCodename
+      ? `Davey: "Ôpa, valeu pelo carinho, ${suitorCodename}, mas eu curto caras — fico só na amizade mesmo!" — Tate: "É isso aí, parceria de campo 100%, romance feminino 0%!"`
+      : 'Davey: "Agradeço a intenção, mas eu sinto atração por caras — melhor deixar isso claro!" — Tate: "Manda a próxima missão que o Davey já ficou sem graça!"';
+  }
   if (hero.id === 'agent_eddie') {
     return suitorCodename
       ? `"Ôpa, valeu o carinho, mas meu coração já tem dona — e ela sabe tacar fogo em quem chega perto demais, né ${suitorCodename}?"`
@@ -361,5 +453,5 @@ export function getRomanceRejectionLine(hero: AgentState, suitorCodename?: strin
   if (hero.id === 'agent_ervas') {
     return '"Ernesto Raimundo Venceslau Armando da Silva!" — 🦜 Maya: "Ele entrou em pânico total e disse que tá fora de cogitação!"';
   }
-  return `"Prefiro manter tudo estritamente profissional por aqui, operador."`;
+  return '"Prefiro manter tudo estritamente profissional por aqui, operador."';
 }

@@ -1246,4 +1246,57 @@ describe('Rádio de Campo ao Vivo, Hai "Dumbell", 4 Opções Reativas e Exclusiv
       expect(computeFacilityBonuses(state.facilities).recruitmentIntelLevel).toBe(lvl);
     }
   });
+
+  it('valida novos retratos (ER.V.A.S., On Fire, Tyler, Void), Cygni mesmo sexo, Nay⇄Sofia, Cyberpunk Simbionte, família Blake/Reaver-Kael e rádio por memória sem repetição', () => {
+    const ervas = ALL_VICA_HEROES.find((h) => h.id === 'agent_ervas')!;
+    const onfire = ALL_VICA_HEROES.find((h) => h.id === 'agent_onfire')!;
+    const tyler = ALL_VICA_HEROES.find((h) => h.id === 'agent_tyler')!;
+    const voidHero = ALL_VICA_HEROES.find((h) => h.id === 'agent_void')!;
+    const cygni = ALL_VICA_HEROES.find((h) => h.id === 'agent_cygni')!;
+    const sofia = ALL_VICA_HEROES.find((h) => h.id === 'agent_sofia')!;
+    const crow = ALL_VICA_HEROES.find((h) => h.id === 'agent_crow')!;
+    const cyber = ALL_VICA_HEROES.find((h) => h.id === 'agent_cyberpunk')!;
+    const kael = ALL_VICA_HEROES.find((h) => h.id === 'agent_kael')!;
+    const reaver = ALL_VICA_HEROES.find((h) => h.id === 'agent_reaver')!;
+    const eddie = ALL_VICA_HEROES.find((h) => h.id === 'agent_eddie')!;
+    const ember = ALL_VICA_HEROES.find((h) => h.id === 'agent_ember')!;
+
+    expect(ervas.portraitPath).toBe('/art/heroes/ervas.png');
+    expect(onfire.portraitPath).toBe('/art/heroes/onfire.png');
+    expect(onfire.gender).toBe('female');
+    expect(tyler.portraitPath).toBe('/art/heroes/tyler.png');
+    expect(voidHero.portraitPath).toBe('/art/heroes/void.png');
+
+    // Cygni rejeita qualquer avanço feminino (atração pelo mesmo sexo)
+    expect(evaluateRomanceEligibility(cygni, sofia).eligible).toBe(false);
+    expect(evaluateRomanceEligibility(cygni, cyber).eligible).toBe(false);
+
+    // Nay (Shifter) & Sofia têm química orgânica elegível
+    expect(evaluateRomanceEligibility(crow, sofia).eligible).toBe(true);
+
+    // Cyberpunk (Simbionte) pode flertar com Tyler ou outro masculino não-exclusivo compatível
+    expect(evaluateRomanceEligibility(cyber, tyler).eligible).toBe(true);
+    expect(evaluateRomanceEligibility(cyber, voidHero).eligible).toBe(true);
+    // Mas NUNCA com Eddie ou Nick (exclusivos!)
+    expect(evaluateRomanceEligibility(cyber, eddie).eligible).toBe(false);
+
+    // Pais e filhos NUNCA entram em romance (Eddie/Scarlet -> Tyler/Sam; Reaver -> Kael)
+    expect(evaluateRomanceEligibility(eddie, onfire).eligible).toBe(false);
+    expect(evaluateRomanceEligibility(ember, tyler).eligible).toBe(false);
+    expect(evaluateRomanceEligibility(reaver, kael).eligible).toBe(false);
+
+    // Conversa espontânea no rádio: Tyler reconhece Eddie jovem e NÃO repete no próximo beat!
+    let mixCamp = createInitialCampaign(1000, VICA_CALLS, {
+      mode: 'custom',
+      customHeroIds: ['agent_tyler', 'agent_eddie', 'agent_crow', 'agent_sofia', 'agent_kael'],
+    });
+    mixCamp = advanceCampaignTime(mixCamp, 27_000, { calls: [], randomFn: () => 0.2 });
+    const countAfterFirst = mixCamp.shiftChatter.length;
+    expect(countAfterFirst).toBeGreaterThanOrEqual(2);
+    expect(mixCamp.social.recentTopicKeys.some((k) => k.includes('radio_blake_young'))).toBe(true);
+
+    // No segundo beat, muda de assunto (ex.: Nay & Sofia) sem repetir o diálogo anterior!
+    mixCamp = advanceCampaignTime(mixCamp, 27_000, { calls: [], randomFn: () => 0.2 });
+    expect(mixCamp.social.recentTopicKeys.some((k) => k.includes('radio_nay_sofia'))).toBe(true);
+  });
 });

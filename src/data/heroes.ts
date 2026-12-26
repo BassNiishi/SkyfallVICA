@@ -615,13 +615,15 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     codename: 'Tyler Blake',
     title: 'Espadachim da Magia Negra',
     faction: 'supernovas',
+    portraitPath: '/art/heroes/tyler.png',
+    portraitFocus: { x: 46, y: 23, zoom: 1.82 },
     description:
       'Irmão mais velho de Samantha (On Fire). Sem sua mutação original por um pacto demoníaco do pai, domina esgrima e Magia Negra ensinada por Shinigami. Solitário, revoltado e letal.',
     portraitPlaceholder: {
       initials: 'TB',
       code: 'SUP-01',
-      accentColor: '#dc2626',
-      secondaryColor: '#450a0a',
+      accentColor: '#818cf8',
+      secondaryColor: '#1e1b4b',
       emblem: 'darkblade',
       roleLabel: 'ESGRIMA / MAGIA NEGRA',
     },
@@ -678,11 +680,13 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
   },
   {
     id: 'agent_onfire',
-    gender: 'male',
+    gender: 'female',
     name: 'Samantha "Sam" Blake',
     codename: 'On Fire',
     title: 'Violinista Piro-Acústica',
     faction: 'supernovas',
+    portraitPath: '/art/heroes/onfire.png',
+    portraitFocus: { x: 45, y: 26, zoom: 1.85 },
     description:
       'Irmã mais nova de Tyler Blake. Materializa energia sonora e fogo pelo violino. Empática e bondosa (TEA grau 1 com Hiperfoco), luta para proteger quem ama.',
     portraitPlaceholder: {
@@ -821,7 +825,7 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     title: 'Hacker Tecnomante Remota',
     faction: 'supernovas',
     description:
-      'Hacker anarquista que nunca aparece fisicamente, atuando remotamente via avatar provocativo através de redes e comunicadores. Irônica, anti-hierarquia e brilhante.',
+      'Hacker anarquista que atua remotamente via avatar provocativo graças ao seu Simbionte — que lhe dá poderes de invasão digital e eleva seu impulso de flerte, embora no fundo ela seja tímida e reservada para relacionamentos sérios. Tem uma queda especial por Tyler.',
     portraitPlaceholder: {
       initials: 'CP',
       code: 'SUP-04',
@@ -887,13 +891,15 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     codename: 'Void',
     title: 'Controlador Gravitacional',
     faction: 'supernovas',
+    portraitPath: '/art/heroes/void.png',
+    portraitFocus: { x: 69, y: 34, zoom: 1.98 },
     description:
       'Irmão mais novo do Símbolo da Paz da Terra e veterano dos Supernovas. Manipula gravidade (implosões, peso extra, mini buracos negros). Competitivo, orgulhoso e impaciente.',
     portraitPlaceholder: {
       initials: 'AR',
       code: 'SUP-05',
-      accentColor: '#818cf8',
-      secondaryColor: '#312e81',
+      accentColor: '#a855f7',
+      secondaryColor: '#4c1d95',
       emblem: 'gravity',
       roleLabel: 'GRAVIDADE / FORÇA',
     },
@@ -1811,13 +1817,15 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     codename: 'E.R.V.A.S.',
     title: 'Colosso & Maya (Papagaia Telepata)',
     faction: 'os_piores',
+    portraitPath: '/art/heroes/ervas.png',
+    portraitFocus: { x: 54, y: 19, zoom: 1.62 },
     description:
       'Grandão e fortão cuja única frase que sabe falar e repete constantemente é seu próprio nome completo ("Ernesto Raimundo Venceslau Armando da Silva.") e desenvolveu pavor de mulheres pela mutação. Sua fiel escudeira — uma papagaia mutante telepata chamada Maya — fala em voz alta tudo o que Ernesto realmente pensa!',
     portraitPlaceholder: {
       initials: 'ER',
       code: 'PIO-09',
-      accentColor: '#22c55e',
-      secondaryColor: '#14532d',
+      accentColor: '#65a30d',
+      secondaryColor: '#365314',
       emblem: 'parrot',
       roleLabel: 'FORÇA / MAYA',
     },
