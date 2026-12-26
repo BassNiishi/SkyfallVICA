@@ -1924,17 +1924,17 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
   {
     id: 'agent_hai',
     gender: 'male',
-    name: 'Hai',
-    codename: 'Hai',
+    name: 'Hai Nguyen',
+    codename: 'Dumbell',
     title: 'Manipulador de Massa Sem Limites',
     faction: 'skyfall',
     description:
-      'Manipula indefinidamente a massa de qualquer coisa que tocar (inclusive a si mesmo, pessoas e objetos). Especialista em resgate e assistência em ambientes urbanos e selvagens — encara cada batalha como um grande playground!',
+      'Manipula indefinidamente a massa de qualquer coisa que tocar (inclusive a si mesmo, pessoas e objetos). Especialista em resgate urbano e selvagem — é super bem-humorado, encara o campo como um playground e vive quebrando a quarta parede comentando o próprio jogo!',
     portraitPlaceholder: {
-      initials: 'HA',
+      initials: 'HN',
       code: 'SKY-07',
-      accentColor: '#14b8a6',
-      secondaryColor: '#134e4a',
+      accentColor: '#06b6d4',
+      secondaryColor: '#155e75',
       emblem: 'mass',
       roleLabel: 'MASSA / RESGATE',
     },

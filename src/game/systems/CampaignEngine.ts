@@ -6,7 +6,9 @@ import {
   type BossDefinition,
 } from '../../data/bosses';
 import { getCallDefinitionById, VICA_CALLS } from '../../data/calls';
-import { generateShiftChatter, getHeroDialogue } from '../../data/dialogues';
+import { generateShiftChatter, getHeroDialogue, type DialogueReactionTone } from '../../data/dialogues';
+import { buildEventReactiveRadioEntry, sendOperatorRadioMessage } from './FieldRadioEngine';
+import { advancePairRomance, isExclusiveRomancePair } from './RomanceService';
 import { INITIAL_FACILITIES } from '../../data/facilities';
 import {
   ALL_VICA_HEROES,
@@ -417,6 +419,7 @@ export function dispatchTeamToCall(
     state.facilities,
     state.pairAffinities,
     state.deployedHeroIdsThisShift,
+    state.social,
   );
   if (!evaluation.valid) {
     return { state, dispatch: null, errors: evaluation.errors };
@@ -571,14 +574,17 @@ export function dispatchTeamToCall(
     };
   });
 
-  const dispatchChatter = generateShiftChatter(
+  const dispatchChatter = buildEventReactiveRadioEntry(
     nextAgents,
     state.pairAffinities,
+    state.social,
     state.clockMs,
+    state.shiftNumber,
     {
       type: 'dispatch',
       agentIds: finalAssignments.map((a) => a.agentId),
       callTitle: call.title,
+      sectorName: call.sector.name,
     },
   );
   const appendedChatter: ShiftChatterEntry[] = [
@@ -1121,15 +1127,50 @@ export function advanceCampaignTime(
         }
       }
 
-      // Afinidade universal entre TODAS as duplas que participaram juntas
+      // Afinidade universal entre TODAS as duplas que participaram juntas (escalada pela personalidade/interação!)
+      const activeParticipants = participatingIds.filter((id) => agents.some((a) => a.id === id));
       const affinityResult = applyMissionAffinityGains(
         agents,
         pairAffinities,
-        participatingIds.filter((id) => agents.some((a) => a.id === id)),
+        activeParticipants,
         resolution.success,
+        false,
+        social,
       );
       agents = affinityResult.updatedAgents;
       pairAffinities = affinityResult.updatedPairAffinities;
+
+      // Avança romance organicamente quando pares elegíveis vencem juntos em campo
+      if (resolution.success && activeParticipants.length >= 2 && social) {
+        for (let i = 0; i < activeParticipants.length; i++) {
+          for (let j = i + 1; j < activeParticipants.length; j++) {
+            const heroA = agents.find((a) => a.id === activeParticipants[i]);
+            const heroB = agents.find((a) => a.id === activeParticipants[j]);
+            if (!heroA || !heroB) continue;
+            const pairPts = getPairAffinity(pairAffinities, heroA.id, heroB.id);
+            const romRes = advancePairRomance(
+              social,
+              heroA,
+              heroB,
+              pairPts,
+              isExclusiveRomancePair(heroA.id, heroB.id) ? 7 : 4,
+              state.shiftNumber,
+            );
+            social = romRes.social;
+            if (romRes.accepted && romRes.newStage === 'dating' && romRes.previousStage !== 'dating') {
+              pushShiftLog({
+                id: `rom_mission_${heroA.id}_${heroB.id}_${nextClockMs}`,
+                timestampMs: nextClockMs,
+                agentId: heroA.id,
+                codename: `${heroA.codename} ❤️ ${heroB.codename}`,
+                accentColor: '#f43f5e',
+                text: `Após superar "${resolvedCall.title}" lado a lado, ${heroA.codename} e ${heroB.codename} assumiram um relacionamento romântico!`,
+                kind: 'romance',
+              });
+            }
+          }
+        }
+      }
 
       // Event Processor da Inteligência Social (memórias individuais, relações multidimensionais e emoções)
       const injuredIdsInCall = agentEntries
@@ -1139,13 +1180,30 @@ export function advanceCampaignTime(
         social,
         agents,
         resolvedCall,
-        participatingIds.filter((id) => agents.some((a) => a.id === id)),
+        activeParticipants,
         outcome,
         injuredIdsInCall,
         dispatch.forcedIntruderIds ?? [],
         state.shiftNumber,
         storySpecialNote,
       );
+
+      // Rádio de campo reativo ao resultado real da ocorrência!
+      const outcomeRadio = buildEventReactiveRadioEntry(
+        agents,
+        pairAffinities,
+        social,
+        nextClockMs,
+        state.shiftNumber,
+        {
+          type: 'mission_outcome',
+          agentIds: activeParticipants,
+          callTitle: resolvedCall.title,
+          success: resolution.success,
+          injuredIds: injuredIdsInCall,
+        },
+      );
+      if (outcomeRadio) pushShiftLog(outcomeRadio);
 
       const report: MissionReport = {
         id: `rep_${resolvedCall.id}_${nextClockMs}`,
@@ -1313,15 +1371,6 @@ export function advanceCampaignTime(
         }
         return agent;
       });
-    }
-
-    // Fala ambiente dos heróis ativos durante o turno
-    const ambientChat = generateShiftChatter(activeShiftAgents, pairAffinities, nextClockMs, {
-      type: 'ambient',
-      randomFn,
-    });
-    if (ambientChat) {
-      pushShiftLog(ambientChat);
     }
   }
 
@@ -1561,11 +1610,26 @@ export function resolveSocialSceneAction(
  * Conversa com um herói na Base VICA entre turnos.
  * 100% consciente da equipe atual: só gera afinidade entre heróis que REALMENTE estão no elenco!
  */
+export function sendOperatorRadioMessageAction(
+  state: CampaignState,
+  targetAgentId: string | 'all',
+  message: string,
+): { state: CampaignState; ok: boolean; error?: string } {
+  return sendOperatorRadioMessage(state, targetAgentId, message);
+}
+
 export function talkToHeroAction(
   state: CampaignState,
   agentId: string,
   optionId: string,
-): { state: CampaignState; ok: boolean; responseText?: string; error?: string } {
+): {
+  state: CampaignState;
+  ok: boolean;
+  responseText?: string;
+  reactionTone?: DialogueReactionTone;
+  romanceNotice?: string;
+  error?: string;
+} {
   if (state.dayPhase !== 'intermission') {
     return { state, ok: false, error: 'Conversas com heróis só ficam disponíveis entre turnos.' };
   }
@@ -1590,6 +1654,8 @@ export function talkToHeroAction(
     {
       trinityDeceased: state.trinityDeceased,
       generalDeparted: (state.departedHeroIds ?? []).includes('agent_trevor'),
+      recentReports: state.reports,
+      social: state.social,
     },
   );
   const option = dialogue.options.find((o) => o.id === optionId);
@@ -1603,29 +1669,71 @@ export function talkToHeroAction(
   });
 
   let nextPairs = { ...state.pairAffinities };
+  let nextSocial = {
+    ...state.social,
+    operatorRelations: { ...state.social.operatorRelations },
+    heroPairs: { ...state.social.heroPairs },
+  };
+  let romanceNotice: string | undefined;
+
+  if (nextSocial && nextSocial.operatorRelations[target.id]) {
+    const curOp = nextSocial.operatorRelations[target.id];
+    nextSocial.operatorRelations[target.id] = {
+      ...curOp,
+      leadershipTrust: clamp(curOp.leadershipTrust + (option.trustDelta ?? 0), 0, 100),
+      professionalRespect: clamp(curOp.professionalRespect + (option.respectDelta ?? 0), 0, 100),
+      closeness: clamp(
+        curOp.closeness + (option.reactionTone === 'positive' ? 6 : option.reactionTone === 'negative' ? -5 : 1),
+        0,
+        100,
+      ),
+      frustration: clamp(
+        curOp.frustration + (option.reactionTone === 'negative' ? 10 : -4),
+        0,
+        100,
+      ),
+    };
+  }
+
   if (option.partnerAgentId && option.affinityBonus && option.affinityBonus > 0) {
-    const partnerExists = nextAgents.some((a) => a.id === option.partnerAgentId);
-    if (partnerExists) {
-      const currentPts = getPairAffinity(nextPairs, target.id, option.partnerAgentId);
-      nextPairs = setPairAffinity(
-        nextPairs,
-        target.id,
-        option.partnerAgentId,
-        currentPts + option.affinityBonus,
-      );
+    const partner = nextAgents.find((a) => a.id === option.partnerAgentId);
+    if (partner) {
+      const currentPts = getPairAffinity(nextPairs, target.id, partner.id);
+      const updatedPts = Math.min(100, currentPts + option.affinityBonus);
+      nextPairs = setPairAffinity(nextPairs, target.id, partner.id, updatedPts);
       nextAgents = syncAgentAffinitiesFromPairs(nextAgents, nextPairs);
+
+      if (nextSocial && option.romanceAttractionDelta) {
+        const romRes = advancePairRomance(
+          nextSocial,
+          target,
+          partner,
+          updatedPts,
+          option.romanceAttractionDelta,
+          state.shiftNumber,
+        );
+        nextSocial = romRes.social;
+        if (romRes.accepted && romRes.newStage === 'dating' && romRes.previousStage !== 'dating') {
+          romanceNotice = `❤️ ${target.codename} e ${partner.codename} entraram oficialmente em um relacionamento romântico!`;
+        } else if (romRes.accepted && romRes.newStage === 'spark' && romRes.previousStage === 'none') {
+          romanceNotice = `💘 Clima romântico aceso entre ${target.codename} e ${partner.codename}!`;
+        }
+      }
     }
   }
 
   return {
     ok: true,
     responseText: option.response,
+    reactionTone: option.reactionTone,
+    romanceNotice,
     state: {
       ...state,
       intermissionChatsRemaining: state.intermissionChatsRemaining - 1,
       chattedHeroIdsThisIntermission: [...state.chattedHeroIdsThisIntermission, agentId],
       pairAffinities: nextPairs,
       agents: nextAgents,
+      social: nextSocial,
     },
   };
 }
@@ -2315,6 +2423,7 @@ export function applyBossBattleResultAction(
     battle.participantIds,
     battle.victory,
     battle.victory,
+    state.social,
   );
   nextAgents = affRes.updatedAgents;
 

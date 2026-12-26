@@ -1,15 +1,43 @@
-import type { AgentState, ShiftChatterEntry } from '../game/models/types';
-import { getPairAffinity } from '../game/systems/ProgressionService';
+import type {
+  AgentState,
+  MissionReport,
+  ShiftChatterEntry,
+  SocialIntelligenceState,
+} from '../game/models/types';
+import { getPairAffinity, getPairAffinityKey } from '../game/systems/ProgressionService';
+import {
+  computeRomanceStage,
+  evaluateRomanceEligibility,
+  getExclusivePartnerId,
+  getRomanceRejectionLine,
+  isExclusiveRomancePair,
+} from '../game/systems/RomanceService';
+import { getHeroSocialProfile } from './socialProfiles';
+
+export type DialogueReactionTone = 'positive' | 'neutral' | 'negative';
 
 export interface HeroDialogueOption {
   id: string;
   label: string;
   response: string;
   satisfactionDelta: number;
-  /** Se presente, aumenta afinidade universal entre este herói e este colega REAL da equipe */
+  /** Tom real da reação (NÃO mostrado antes da escolha — usado apenas após responder!) */
+  reactionTone: DialogueReactionTone;
+  trustDelta?: number;
+  respectDelta?: number;
+  /** Se presente, altera afinidade universal entre este herói e este colega REAL da equipe */
   partnerAgentId?: string;
   partnerCodename?: string;
   affinityBonus?: number;
+  /** Se presente, avança atração/romance (respeitando exclusividade de Eddie⇄Scarlet e Yuriko⇄Touchdown!) */
+  romanceAttractionDelta?: number;
+}
+
+export interface HeroDialogueContext {
+  trinityDeceased?: boolean;
+  generalDeparted?: boolean;
+  recentReports?: readonly MissionReport[];
+  social?: SocialIntelligenceState;
 }
 
 export interface HeroDialoguePrompt {
@@ -501,16 +529,56 @@ const HERO_PROFILES: Record<string, HeroSoloProfile> = {
  * Gera o diálogo entre turnos de um herói levando em conta QUEM REALMENTE ESTÁ NA EQUIPE ATUAL!
  * Nunca referencia (nem gera afinidade com) heróis ausentes como Touchdown se não estiverem no elenco.
  */
+function formatHeroSpeech(agentId: string, text: string, mayaTranslation?: string): string {
+  if (agentId === 'agent_ervas') {
+    return `Ernesto Raimundo Venceslau Armando da Silva. — 🦜 Maya: "${mayaTranslation ?? text}"`;
+  }
+  if (agentId === 'agent_remix') {
+    const clean = text.replace(/^"|"$/g, '');
+    const words = clean.split(' ');
+    const cut = words.slice(0, Math.max(3, Math.min(words.length - 1, 7))).join(' ');
+    return `${cut.replace(/^([a-zA-ZÀ-ÿ])/, '$1-$1')}... a-ah, d-deixa...`;
+  }
+  return text;
+}
+
+function deterministicShuffle4<T>(items: T[], seed: number): T[] {
+  const arr = [...items];
+  let s = Math.abs(seed) + 17;
+  for (let i = arr.length - 1; i > 0; i--) {
+    s = (s * 1664525 + 1013904223) % 4294967296;
+    const j = s % (i + 1);
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
 export function getHeroDialogue(
   agentId: string,
   codename: string,
   currentRoster: readonly AgentState[] = [],
   shiftNumber = 1,
   pairAffinities: Record<string, number> = {},
-  storyFlags?: { trinityDeceased?: boolean; generalDeparted?: boolean },
+  storyFlags?: HeroDialogueContext,
 ): HeroDialoguePrompt {
   const profile = HERO_PROFILES[agentId];
+  const socialProfile = getHeroSocialProfile(agentId);
   const selfAgent = currentRoster.find((a) => a.id === agentId);
+  const emo = storyFlags?.social?.emotions?.[agentId];
+  const recentReports = storyFlags?.recentReports ?? [];
+  const heroReports = recentReports.filter((r) =>
+    r.agentEntries.some((entry) => entry.agentId === agentId),
+  );
+  const lastHeroReport = heroReports[0];
+  const wasInjuredRecently =
+    (selfAgent?.injuryLevel ?? 0) > 0 ||
+    Boolean(lastHeroReport?.agentEntries.find((e) => e.agentId === agentId && e.injuryApplied));
+  const hadRecentFailure = Boolean(lastHeroReport && lastHeroReport.outcome !== 'resolved');
+  const hadRecentWin = Boolean(lastHeroReport && lastHeroReport.outcome === 'resolved');
+  const wasBenched = (emo?.benchedStreak ?? 0) >= 1;
+
   // E.R.V.A.S. recusa conversar com mulheres; e mulheres não são emparelhadas com ele
   const teammates = currentRoster.filter((a) => {
     if (a.id === agentId) return false;
@@ -519,9 +587,17 @@ export function getHeroDialogue(
     return true;
   });
 
+  // Se houver par romântico exclusivo na equipe, priorizar com frequência natural
+  const exclPartnerId = getExclusivePartnerId(agentId);
+  const exclPartnerInRoster = exclPartnerId
+    ? teammates.find((t) => t.id === exclPartnerId)
+    : undefined;
+
   let chosenPartner: AgentState | undefined;
   if (teammates.length > 0) {
-    if (profile?.preferredPartners) {
+    if (exclPartnerInRoster && shiftNumber % 2 === 1) {
+      chosenPartner = exclPartnerInRoster;
+    } else if (profile?.preferredPartners) {
       const presentPreferred = profile.preferredPartners
         .map((id) => teammates.find((t) => t.id === id))
         .filter((t): t is AgentState => Boolean(t));
@@ -534,170 +610,395 @@ export function getHeroDialogue(
     }
   }
 
-  // Reação dinâmica do Eddie (Playlist) aos avanços da Scarlet (Ember) conforme afinidade!
-  let partnerLabelOverride: string | undefined;
-  let partnerResponseOverride: string | undefined;
-  if (agentId === 'agent_eddie' && chosenPartner?.id === 'agent_ember') {
-    const aff = getPairAffinity(pairAffinities, 'agent_eddie', 'agent_ember');
-    if (aff >= 45) {
-      partnerLabelOverride = '"Parece que você finalmente entrou no ritmo dos flertes da Ember, Eddie..."';
-      partnerResponseOverride =
-        'Haha, agora o jogo virou! Se ela quer brincar com fogo, eu devolvo na mesma frequência — vou convidar ela pra sair depois do turno!';
-    }
-  }
-  if (agentId === 'agent_vector') {
-    const vec = currentRoster.find((a) => a.id === 'agent_vector');
-    if (vec?.spyRedeemed) {
-      return {
-        agentId,
-        greeting:
-          'Minha irmã está segura graças a vocês. Esquece o espião — de agora em diante, meus vetores lutam 100% pela VICA.',
-        options: [
-          {
-            id: `${agentId}_opt_solo`,
-            label: '"Bem-vindo de verdade à equipe, Lee. Agora ninguém segura a gente."',
-            response: 'Não vou desperdiçar essa segunda chance. Pode mandar os alvos mais difíceis pra mim.',
-            satisfactionDelta: 14,
-          },
-          ...(chosenPartner
-            ? [
-                {
-                  id: `${agentId}_opt_pair_${chosenPartner.id}`,
-                  label: `"Sincroniza suas rotas de alta velocidade com ${chosenPartner.codename}."`,
-                  response: `Fechado. Com ${chosenPartner.codename} cobrindo a retaguarda, ninguém escapa.`,
-                  satisfactionDelta: 9,
-                  partnerAgentId: chosenPartner.id,
-                  partnerCodename: chosenPartner.codename,
-                  affinityBonus: 12,
-                },
-              ]
-            : []),
-        ],
-      };
-    }
-  }
+  // 1) Saudação REATIVA aos acontecimentos reais do turno e da história!
+  let greeting =
+    profile?.greeting ??
+    `Operador! ${codename} reportando da Base VICA. Pronto para revisar o próximo turno.`;
 
   if (agentId === 'agent_nick' && storyFlags?.trinityDeceased) {
-    return {
+    greeting =
+      '*Segura a foto da mãe com os olhos vermelhos* "O laboratório no subsolo do St. Bernard... a Trinity se foi, operador. E foi tudo por causa da obsessão do meu pai..."';
+  } else if (agentId === 'agent_eddie' && storyFlags?.generalDeparted) {
+    greeting =
+      '*Sem os fones no ouvido, encarando a cadeira vazia do Trevor* "Eu passei do ponto naquela missão, operador. O Trevor foi embora por minha culpa..."';
+  } else if (agentId === 'agent_vector' && selfAgent?.spyRedeemed) {
+    greeting =
+      'Minha irmã está segura graças a vocês. Esquece o espião — de agora em diante, meus vetores lutam 100% pela VICA.';
+  } else if (agentId === 'agent_hai') {
+    greeting = wasInjuredRecently
+      ? 'Ai, ai, tomei uns pontos no último turno! Ei, operador — ou melhor, VOCÊ aí clicando no mouse — dá uma curada em mim antes que minha barra de moral vire meme!'
+      : hadRecentWin && lastHeroReport
+        ? `Mandei bem demais em "${lastHeroReport.callTitle}", né?! Inclusive, adorei que agora tem 4 opções aqui sem spoiler verde embaixo — finalmente um desafio pro jogador!`
+        : hadRecentFailure && lastHeroReport
+          ? `Pô, "${lastHeroReport.callTitle}" deu ruim na rolagem! Se eu pudesse zerar a massa do RNG eu zerava agora mesmo. Qual é a boa?`
+          : 'Fala, chefe! Tava olhando a ficha aqui — sabia que eu sou oficialmente Hai Nguyen, o Dumbell? Clica com carinho numa dessas 4 opções aí embaixo!';
+  } else if (wasInjuredRecently) {
+    greeting = formatHeroSpeech(
       agentId,
-      greeting:
-        '*Segura a foto da mãe com os olhos vermelhos* "O laboratório no subsolo do St. Bernard... eu cheguei tarde demais. A Trinity se foi, operador. E foi tudo por causa da obsessão do meu pai..."',
-      options: [
-        {
-          id: `${agentId}_opt_solo`,
-          label: '"Sinto muito pela Trinity, Nick. Você não precisa carregar essa dor sozinho — a equipe está com você."',
-          response:
-            '*Respira fundo, segurando as lágrimas* "...Obrigado. Minha mãe sempre dizia que o verdadeiro capitão protege quem sobrou. Não vou deixar a equipe cair."',
-          satisfactionDelta: 14,
-        },
-        ...(chosenPartner
-          ? [
-              {
-                id: `${agentId}_opt_pair_${chosenPartner.id}`,
-                label: `"Passa um tempo com ${chosenPartner.codename} hoje — não se isole nesse luto."`,
-                response: `Você tem razão... ${chosenPartner.codename} sempre me entende. Vou conversar com eles.`,
-                satisfactionDelta: 10,
-                partnerAgentId: chosenPartner.id,
-                partnerCodename: chosenPartner.codename,
-                affinityBonus: 12,
-              },
-            ]
-          : []),
-      ],
-    };
+      lastHeroReport
+        ? `*Pressionando o curativo* "Ainda estou sentindo o impacto de '${lastHeroReport.callTitle}'. Preciso saber se você vai me poupar ou me mandar direto pro fogo de novo."`
+        : '*Pressionando o curativo* "Esse último turno cobrou caro no meu corpo. O que você tem a dizer, operador?"',
+      'Ele tá todo dolorido do último turno e quer saber se você se importa!',
+    );
+  } else if (hadRecentFailure && lastHeroReport) {
+    greeting = formatHeroSpeech(
+      agentId,
+      `"Ainda estou remoendo o que deu errado em '${lastHeroReport.callTitle}'. Não gosto de voltar pra base de mãos vazias."`,
+      `Ele tá chateado até agora por causa de '${lastHeroReport.callTitle}'!`,
+    );
+  } else if (wasBenched && !socialProfile.appreciatesRest && socialProfile.ambition >= 60) {
+    greeting = formatHeroSpeech(
+      agentId,
+      `"Fiquei assistindo o Turno ${String(shiftNumber).padStart(2, '0')} inteiro do banco, operador. Vai me explicar por que me deixou de fora?"`,
+      'Ele ficou bem incomodado por ficar no banco no último turno!',
+    );
+  } else if (hadRecentWin && lastHeroReport) {
+    greeting = formatHeroSpeech(
+      agentId,
+      `"Depois do resultado em '${lastHeroReport.callTitle}', o clima no vestiário subiu bastante. Como vamos encarar o próximo turno?"`,
+      `Ele tá todo animado depois da vitória em '${lastHeroReport.callTitle}'!`,
+    );
   }
 
-  if (agentId === 'agent_eddie' && storyFlags?.generalDeparted) {
-    return {
-      agentId,
-      greeting:
-        '*Sem os fones no ouvido, encarando a cadeira vazia do Trevor* "Eu... eu passei do ponto naquela missão, operador. O Trevor foi embora por minha culpa..."',
-      options: [
-        {
-          id: `${agentId}_opt_solo`,
-          label: '"Vocês dois estavam no limite antes dessa crise, Eddie. Honre o que o General ensinou lá fora."',
-          response:
-            '*Coloca os fones devagar, determinado* "...Certo. Vou provar pro Trevor que consigo segurar a linha mesmo sem ele aqui."',
-          satisfactionDelta: 12,
-        },
-        ...(chosenPartner
-          ? [
-              {
-                id: `${agentId}_opt_pair_${chosenPartner.id}`,
-                label: `"Apoie-se em ${chosenPartner.codename} neste turno — o time precisa continuar unido."`,
-                response: `Fechado. Eu e ${chosenPartner.codename} vamos segurar essa bronca juntos.`,
-                satisfactionDelta: 9,
-                partnerAgentId: chosenPartner.id,
-                partnerCodename: chosenPartner.codename,
-                affinityBonus: 12,
-              },
-            ]
-          : []),
-      ],
-    };
-  }
+  // 2) Construir SEMPRE 4 OPÇÕES distintas avaliadas pela personalidade REAL do herói!
+  const isSkepticalOrStrict =
+    socialProfile.praiseStyle === 'skeptical' ||
+    agentId === 'agent_yuriko' ||
+    agentId === 'agent_trevor' ||
+    agentId === 'agent_vector';
+  const isTsundere = socialProfile.praiseStyle === 'tsundere';
+  const isConfrontational = socialProfile.conflictStyle === 'confrontational';
+  const isWarmReceptive = !isSkepticalOrStrict;
 
-  const soloOption: HeroDialogueOption = {
-    id: `${agentId}_opt_solo`,
-    label:
-      profile?.soloOptionLabel ??
-      `"Ótimo trabalho em campo, ${codename}. A VICA conta com você."`,
-    response:
-      profile?.soloOptionResponse ??
-      'Valeu pelo reconhecimento, operador! Vou dar o meu melhor no próximo turno.',
-    satisfactionDelta: profile?.soloSatDelta ?? 12,
+  // OPÇÃO 1: Empática / Reconhecimento caloroso
+  const opt1Positive =
+    isWarmReceptive ||
+    wasInjuredRecently ||
+    hadRecentFailure ||
+    Boolean(storyFlags?.trinityDeceased && agentId === 'agent_nick');
+  const opt1Label = wasInjuredRecently
+    ? `"Primeiro cuida desse ferimento, ${codename}. Você vale muito mais pra mim inteiro do que forçando o limite."`
+    : hadRecentFailure && lastHeroReport
+      ? `"Não carrega '${lastHeroReport.callTitle}' nas costas sozinho. A decisão final da escala foi minha."`
+      : profile?.soloOptionLabel ??
+        `"Você tem feito uma diferença real nesta equipe, ${codename}. Quero que saiba que eu confio em você."`;
+
+  const opt1Response = opt1Positive
+    ? isTsundere
+      ? formatHeroSpeech(
+          agentId,
+          agentId === 'agent_cornelio'
+            ? 'H-hmph! Não ache que elogios baratos amolecem meus 30cm de autoridade... mas continue falando assim!'
+            : 'Tsc... não precisa ficar fazendo discurso bonito. Mas... valeu por notar.',
+          'Ele tentou disfarçar, mas amou o apoio!',
+        )
+      : agentId === 'agent_hai'
+        ? 'Opa, resposta coração quentinho detectada! +1000 pontos de carisma pro jogador! Valeu mesmo, chefe!'
+        : formatHeroSpeech(
+            agentId,
+            profile?.soloOptionResponse ??
+              'Obrigado por falar isso de verdade, operador. Faz diferença saber que você enxerga a gente além dos números.',
+            'Ele ficou super emocionado com o seu apoio!',
+          )
+    : formatHeroSpeech(
+        agentId,
+        'Elogios emocionais não resolvem ameaças em campo, operador. Prefiro fatos e preparo objetivo.',
+        'Ele achou o papo meio meloso demais...',
+      );
+
+  const optionEmpathy: HeroDialogueOption = {
+    id: `${agentId}_opt_empathy`,
+    label: opt1Label,
+    response: opt1Response,
+    satisfactionDelta: opt1Positive ? 11 : -2,
+    trustDelta: opt1Positive ? 9 : 0,
+    respectDelta: opt1Positive ? 4 : -3,
+    reactionTone: opt1Positive ? 'positive' : 'neutral',
   };
 
-  const options: HeroDialogueOption[] = [soloOption];
+  // OPÇÃO 2: Tática / Direta e Profissional (heróis frios/estratégicos ADORAM; caóticos/carentes ficam neutros!)
+  const opt2Positive =
+    isSkepticalOrStrict ||
+    agentId === 'agent_crow' ||
+    agentId === 'agent_cygni' ||
+    agentId === 'agent_headshot' ||
+    agentId === 'agent_tyler' ||
+    agentId === 'agent_sofia';
+  const opt2Label =
+    hadRecentWin && lastHeroReport
+      ? `"A execução em '${lastHeroReport.callTitle}' foi limpa. Vamos revisar os números para otimizar o próximo turno."`
+      : `"Sem rodeios: revise seu equipamento e me diga exatamente em qual tipo de crise você rende melhor."`;
 
+  const opt2Response = opt2Positive
+    ? formatHeroSpeech(
+        agentId,
+        agentId === 'agent_yuriko'
+          ? 'Objetividade eficiente. Quando você opera com esse foco, sei que meu trabalho em campo não será desperdiçado.'
+          : agentId === 'agent_trevor'
+            ? 'É assim que um comando de verdade fala. Disciplina e clareza salvam vidas.'
+            : 'Finalmente alguém focado em resultados concretos. Vou preparar os ajustes imediatamente.',
+        'Ele curtiu demais seu foco tático!',
+      )
+    : agentId === 'agent_hai'
+      ? 'Nossa, modo planilha corporativa ativado! Tá bom, tá bom, vou alongar e fingir que sou sério... por uns 5 segundos!'
+      : formatHeroSpeech(
+          agentId,
+          'Certo... bem direto ao ponto, né? Vou dar uma olhada nos relatórios antes do próximo alarme.',
+          'Ele achou meio seco, mas concordou em se preparar.',
+        );
+
+  const optionTactical: HeroDialogueOption = {
+    id: `${agentId}_opt_tactical`,
+    label: opt2Label,
+    response: opt2Response,
+    satisfactionDelta: opt2Positive ? 11 : 2,
+    trustDelta: opt2Positive ? 6 : 1,
+    respectDelta: opt2Positive ? 10 : 3,
+    reactionTone: opt2Positive ? 'positive' : 'neutral',
+  };
+
+  // OPÇÃO 3: Vínculo de Dupla / Romance (sempre respeitando elenco real e EXCLUSIVIDADE Eddie⇄Scarlet e Yuriko⇄Touchdown!)
+  let optionPartner: HeroDialogueOption;
   if (chosenPartner) {
+    const pairKey = getPairAffinityKey(agentId, chosenPartner.id);
+    const pairRel = storyFlags?.social?.heroPairs?.[pairKey];
+    const currentAff = getPairAffinity(pairAffinities, agentId, chosenPartner.id);
+    const romElig = selfAgent
+      ? evaluateRomanceEligibility(selfAgent, chosenPartner)
+      : { eligible: false, exclusive: false, reason: 'background_incompatible' as const };
+    const romStage = selfAgent
+      ? computeRomanceStage(selfAgent, chosenPartner, pairRel, currentAff)
+      : 'none';
     const customPair = profile?.partnerLines?.[chosenPartner.id];
-    options.push({
-      id: `${agentId}_opt_pair_${chosenPartner.id}`,
-      label:
-        partnerLabelOverride ??
-        customPair?.label ??
-        `"Treina uma jogada combinada com ${chosenPartner.codename} — vocês dois juntos fortalecem o time!"`,
-      response:
-        partnerResponseOverride ??
-        customPair?.response ??
-        `Boa ideia! Trabalhar mais de perto com ${chosenPartner.codename} vai nos deixar ainda mais sincronizados lá fora.`,
-      satisfactionDelta: 8,
-      partnerAgentId: chosenPartner.id,
-      partnerCodename: chosenPartner.codename,
-      affinityBonus: 12,
-    });
+
+    if (isExclusiveRomancePair(agentId, chosenPartner.id)) {
+      if (agentId === 'agent_eddie' && chosenPartner.id === 'agent_ember') {
+        const dating = romStage === 'dating';
+        const spark = romStage === 'spark' || currentAff >= 35;
+        optionPartner = {
+          id: `${agentId}_opt_pair_${chosenPartner.id}`,
+          label: dating
+            ? '"Você e a Scarlet nem tentam mais disfarçar o sorriso quando voltam juntos de missão, né Eddie?"'
+            : spark
+              ? '"Parece que você finalmente começou a responder aos flertes da Scarlet na mesma altura, Eddie..."'
+              : '"A Scarlet andou te provocando de novo no corredor, Eddie — vai deixar ela ganhar essa?"',
+          response: dating
+            ? 'Haha, nem adianta esconder de você, chefia! A Scarlet é a única pessoa capaz de acelerar meu coração mais rápido que meus fones.'
+            : spark
+              ? 'Haha, agora o jogo virou! Se ela quer brincar com fogo, eu devolvo na mesma frequência — vou chamar ela pra um café depois do turno!'
+              : 'Q-que?! Ela faz isso só pra me desconcentrar! ...Mas admito que o sorriso ácido dela tem um certo charme.',
+          satisfactionDelta: 10,
+          trustDelta: 6,
+          respectDelta: 2,
+          reactionTone: 'positive',
+          partnerAgentId: chosenPartner.id,
+          partnerCodename: chosenPartner.codename,
+          affinityBonus: 12,
+          romanceAttractionDelta: 16,
+        };
+      } else if (agentId === 'agent_ember' && chosenPartner.id === 'agent_eddie') {
+        const dating = romStage === 'dating';
+        optionPartner = {
+          id: `${agentId}_opt_pair_${chosenPartner.id}`,
+          label: dating
+            ? '"O Eddie não para de sorrir desde que vocês assumiram. Fico feliz por vocês dois, Scarlet."'
+            : '"Você pega pesado com todo mundo, mas o Eddie sempre arranca um sorriso seu no corredor."',
+          response: dating
+            ? '*dá uma tragada tentando disfarçar o sorriso* "Aquele idiota barulhento me tira do sério... mas é o meu idiota agora. E ninguém mexe nele."'
+            : '*revira os olhos, corando de leve* "Ele só é menos insuportável que o resto dos homens daqui. ...Talvez eu convide ele pra treinar depois."',
+          satisfactionDelta: 10,
+          trustDelta: 6,
+          respectDelta: 3,
+          reactionTone: 'positive',
+          partnerAgentId: chosenPartner.id,
+          partnerCodename: chosenPartner.codename,
+          affinityBonus: 12,
+          romanceAttractionDelta: 16,
+        };
+      } else if (agentId === 'agent_yuriko' && chosenPartner.id === 'agent_nick') {
+        const dating = romStage === 'dating';
+        const spark = romStage === 'spark' || currentAff >= 35;
+        optionPartner = {
+          id: `${agentId}_opt_pair_${chosenPartner.id}`,
+          label: dating
+            ? '"Você e o Nick formam o equilíbrio perfeito aqui dentro. Fico tranquilo sabendo que ele tem você por perto."'
+            : spark
+              ? '"Percebi que você só abaixa a guarda de verdade quando o Touchdown está por perto, Yuriko."'
+              : '"O Touchdown pediu umas dicas de postura e reflexo, se você tiver tempo."',
+          response: dating
+            ? '*suaviza o olhar por um instante* "...O Nick me lembrou que nem todo vínculo é uma fraqueza. Eu o protegerei com tudo o que tenho."'
+            : spark
+              ? '*pausa breve, desviando o olhar* "...Ele é teimoso e caloroso demais para o próprio bem. Mas confio nele como em ninguém mais aqui."'
+              : '...Ele aprende rápido, tenho que admitir. Posso mostrar o básico de neutralização pra ele.',
+          satisfactionDelta: 10,
+          trustDelta: 7,
+          respectDelta: 5,
+          reactionTone: 'positive',
+          partnerAgentId: chosenPartner.id,
+          partnerCodename: chosenPartner.codename,
+          affinityBonus: 12,
+          romanceAttractionDelta: 16,
+        };
+      } else {
+        const dating = romStage === 'dating';
+        const spark = romStage === 'spark' || currentAff >= 35;
+        optionPartner = {
+          id: `${agentId}_opt_pair_${chosenPartner.id}`,
+          label: dating
+            ? '"A Yuriko nunca confiou em ninguém como confia em você, Nick. Vocês dois se fazem bem."'
+            : spark
+              ? '"Você sempre dá um jeito de arrancar respeito até da Yatagarasu — tem algo a mais aí, capitão?"'
+              : '"Passa no tatame com a Yuriko — vocês dois têm uma cobertura de campo impressionante."',
+          response: dating
+            ? '*sorri sincero* "Estar com a Yuriko me dá forças até nos dias mais sombrios. Não troco ela por nada neste mundo."'
+            : spark
+              ? '*coça a nuca meio sem graça* "Ela parece durona por fora, mas tem uma honra absurda... não consigo tirar ela da cabeça, operador."'
+              : 'Boa ideia! Treinar com a Yuriko me obriga a ficar 100% afiado — e gosto demais da companhia dela.',
+          satisfactionDelta: 11,
+          trustDelta: 7,
+          respectDelta: 4,
+          reactionTone: 'positive',
+          partnerAgentId: chosenPartner.id,
+          partnerCodename: chosenPartner.codename,
+          affinityBonus: 12,
+          romanceAttractionDelta: 16,
+        };
+      }
+    } else if (romElig.eligible && currentAff >= 30 && shiftNumber % 2 === 0) {
+      optionPartner = {
+        id: `${agentId}_opt_pair_${chosenPartner.id}`,
+        label: `"Você e ${chosenPartner.codename} estão cada vez mais próximos fora das missões — já pensou em chamar pra sair?"`,
+        response: formatHeroSpeech(
+          agentId,
+          `"...Olha o operador bancando o cupido! Mas confesso que passar tempo com ${chosenPartner.codename} tem sido a melhor parte da base."`,
+          `Ele ficou todo corado quando você falou de ${chosenPartner.codename}!`,
+        ),
+        satisfactionDelta: 9,
+        trustDelta: 5,
+        respectDelta: 1,
+        reactionTone: 'positive',
+        partnerAgentId: chosenPartner.id,
+        partnerCodename: chosenPartner.codename,
+        affinityBonus: 11,
+        romanceAttractionDelta: 14,
+      };
+    } else {
+      optionPartner = {
+        id: `${agentId}_opt_pair_${chosenPartner.id}`,
+        label:
+          customPair?.label ??
+          `"Treina uma jogada combinada com ${chosenPartner.codename} — vocês dois juntos fortalecem o time."`,
+        response: formatHeroSpeech(
+          agentId,
+          customPair?.response ??
+            `Boa ideia! Trabalhar mais de perto com ${chosenPartner.codename} vai melhorar nossa leitura em campo.`,
+          `Ele topou na hora treinar junto com ${chosenPartner.codename}!`,
+        ),
+        satisfactionDelta: 8,
+        trustDelta: 4,
+        respectDelta: 4,
+        reactionTone: 'positive',
+        partnerAgentId: chosenPartner.id,
+        partnerCodename: chosenPartner.codename,
+        affinityBonus: 11,
+      };
+    }
   } else {
-    options.push({
+    optionPartner = {
       id: `${agentId}_opt_focus`,
-      label: '"Revisa os relatórios de missão para entrar ainda mais afiado amanhã."',
-      response: 'Pode deixar comigo. Estarei pronto quando o alarme tocar.',
-      satisfactionDelta: 10,
-    });
+      label: '"Tira um tempo na área comum pra conversar com o restante da base antes do próximo turno."',
+      response: formatHeroSpeech(
+        agentId,
+        'Justo. Conhecer melhor quem luta ao meu lado nunca é tempo perdido.',
+        'Ele concordou em socializar mais na base!',
+      ),
+      satisfactionDelta: 7,
+      trustDelta: 4,
+      respectDelta: 2,
+      reactionTone: 'positive',
+    };
   }
+
+  // OPÇÃO 4: Pressão Dura / Provocação ou Sugestão Inadequada (NEGATIVA para a maioria; ou rejeição de exclusividade!)
+  let optionHarsh: HeroDialogueOption;
+  const nonExclTeammate = exclPartnerId && teammates.find((t) => t.id !== exclPartnerId);
+
+  if (exclPartnerId && nonExclTeammate && selfAgent && shiftNumber % 2 === 0) {
+    optionHarsh = {
+      id: `${agentId}_opt_wrong_ship`,
+      label: `"Por que você não tenta se aproximar romanticamente de ${nonExclTeammate.codename}? Acho que vocês dariam um bom casal."`,
+      response: getRomanceRejectionLine(selfAgent, nonExclTeammate.codename),
+      satisfactionDelta: -6,
+      trustDelta: -5,
+      respectDelta: -4,
+      reactionTone: 'negative',
+    };
+  } else {
+    const toleratesPressure = agentId === 'agent_trevor' || agentId === 'agent_void';
+    const harshLabel =
+      hadRecentFailure && lastHeroReport
+        ? `"Esse tropeço em '${lastHeroReport.callTitle}' não pode se repetir. Preciso de bem mais de você."`
+        : wasBenched
+          ? `"Você ficou no banco porque outros estavam rendendo mais. Prove no próximo turno que merece a vaga."`
+          : `"Sinceramente, acho que você está acomodado demais nesta base. Quero ver muito mais entrega."`;
+
+    const harshResponse = toleratesPressure
+      ? agentId === 'agent_void'
+        ? 'Heh! Finalmente um desafio à minha altura. Me coloca na pior crise do próximo turno e observa quem manda.'
+        : 'Cobrança dura, mas justa. Ninguém aqui pode se dar ao luxo de relaxar.'
+      : isConfrontational
+        ? formatHeroSpeech(
+            agentId,
+            '"Olha como fala comigo, operador. Eu arrisco a pele lá fora enquanto você clica em botões aí dentro."',
+            'Ele ficou furioso com essa cobrança pesada!',
+          )
+        : agentId === 'agent_hai'
+          ? 'Ui! Essa doeu até na minha barra de satisfação! Calma aí, chefe — aposto que você clicou nessa só pra testar a rota negativa, né?!'
+          : formatHeroSpeech(
+              agentId,
+              '"...Entendi o recado. Se é só cobrança que você tem pra mim hoje, vou voltar pro meu canto."',
+              'Ele murchou na hora... não gostou nada desse jeito duro.',
+            );
+
+    optionHarsh = {
+      id: `${agentId}_opt_harsh`,
+      label: harshLabel,
+      response: harshResponse,
+      satisfactionDelta: toleratesPressure ? 2 : isConfrontational ? -9 : -6,
+      trustDelta: toleratesPressure ? 2 : -7,
+      respectDelta: toleratesPressure ? 5 : -4,
+      reactionTone: toleratesPressure ? 'neutral' : 'negative',
+    };
+  }
+
+  // Embaralhar deterministicamente as 4 opções para o jogador interpretar a personalidade!
+  let seed = shiftNumber * 31;
+  for (let i = 0; i < agentId.length; i++) {
+    seed += agentId.charCodeAt(i) * (i + 1);
+  }
+  const orderedOptions = deterministicShuffle4(
+    [optionEmpathy, optionTactical, optionPartner, optionHarsh],
+    seed,
+  );
 
   return {
     agentId,
-    greeting:
-      profile?.greeting ??
-      `Operador! ${codename} reportando da Base VICA. Pronto para revisar o próximo turno.`,
-    options,
+    greeting,
+    options: orderedOptions,
   };
 }
 
 /**
- * Gera falas e interações vivas durante o turno (rádio de campo, flertes Ember/Playlist,
- * papagaia do E.R.V.A.S., Cornélio tsundere, passeios pelo mapa e provocações do espião Vector!).
+ * Gera registros de rádio para eventos especiais do turno (passeio por insubordinação e sabotagem de espião).
+ * (As antigas falas pré-programadas aleatórias foram removidas em favor do Rádio de Campo em Tempo Real!)
  */
 export function generateShiftChatter(
-  agents: readonly AgentState[],
-  pairAffinities: Record<string, number>,
+  _agents: readonly AgentState[],
+  _pairAffinities: Record<string, number>,
   clockMs: number,
   trigger:
-    | { type: 'dispatch'; agentIds: string[]; callTitle: string }
     | { type: 'wander'; agent: AgentState; reason: string }
-    | { type: 'spy_sabotage'; agent: AgentState; text: string }
-    | { type: 'ambient'; randomFn: () => number },
+    | { type: 'spy_sabotage'; agent: AgentState; text: string },
 ): ShiftChatterEntry | null {
   const id = `chat_${clockMs}_${Math.floor(Math.random() * 10000)}`;
 
@@ -713,135 +1014,13 @@ export function generateShiftChatter(
     };
   }
 
-  if (trigger.type === 'spy_sabotage') {
-    return {
-      id,
-      timestampMs: clockMs,
-      agentId: trigger.agent.id,
-      codename: trigger.agent.codename,
-      accentColor: trigger.agent.portraitPlaceholder.accentColor,
-      text: trigger.text,
-      kind: 'spy',
-    };
-  }
-
-  if (trigger.type === 'dispatch') {
-    const team = trigger.agentIds
-      .map((aid) => agents.find((a) => a.id === aid))
-      .filter((a): a is AgentState => Boolean(a));
-    if (team.length === 0) return null;
-
-    // Interação especial: Ember + Playlist despachados juntos!
-    const eddie = team.find((a) => a.id === 'agent_eddie');
-    const ember = team.find((a) => a.id === 'agent_ember');
-    if (eddie && ember) {
-      const aff = getPairAffinity(pairAffinities, 'agent_eddie', 'agent_ember');
-      if (aff >= 45) {
-        return {
-          id,
-          timestampMs: clockMs,
-          agentId: eddie.id,
-          codename: 'Playlist ⇄ Ember',
-          accentColor: '#f97316',
-          text: 'Ember: "Vai aguentar meu calor hoje, gatinho?" — Playlist: "Só se você dançar no meu ritmo depois do turno, Scarlet ;)"',
-          kind: 'flirt',
-        };
-      }
-      return {
-        id,
-        timestampMs: clockMs,
-        agentId: ember.id,
-        codename: 'Ember ⇄ Playlist',
-        accentColor: '#f97316',
-        text: 'Ember: "Tenta não babar enquanto eu esquento as coisas, Eddie." — Playlist: "E-ei!! Foca na ocorrência! *fica vermelho debaixo do fone*"',
-        kind: 'flirt',
-      };
-    }
-
-    const lead = team[0];
-    const quickLines: Record<string, string> = {
-      agent_ervas: 'E.R.V.A.S.: "Ernesto Raimundo Venceslau Armando da Silva." — 🦜 Maya: "Ele disse que vai segurar a frente — só torce pra não ter vilã mulher!"',
-      agent_cornelio: '"Não pensem que estou fazendo isso por vocês, seus heróis ridículos! Abertura de caminho pros meus 30cm!"',
-      agent_espremedor: '"Beleza, hora de mostrar pra todo mundo que dedões gigantes também impõem respeito!"',
-      agent_remix: '"P-pode d-deixar c-comigo, c-central! Eu tô i-indo... a-ah, enfim, tô indo!"',
-      agent_focototal: '"Olhos na mira! ...Ok, um olho na mira e o outro vigiando o flanco!"',
-      agent_hai: '"Oba, playground novo! Deixa o peso pesado comigo!"',
-      agent_ember: '*apaga o cigarro* "Bora resolver logo isso antes que eu perca o fôlego."',
-      agent_vector: lead.spyRedeemed
-        ? '"Vetores alinhados. Chego lá antes de piscarem."'
-        : '"Tsc... indo pra ocorrência. Não prometo seguir o protocolo de vocês."',
-      agent_crow: '"Compostos da tabela periódica prontos. Iniciando incursão."',
-      agent_kael: '"...A caminho. Vou manter distância curta e resolver rápido."',
-      agent_reaver: '"Reaver vai ajudar humanos! Sem morder civis desta vez!"',
-      agent_vladimpala: lead.isSoberForShift
-        ? '"Sóbrio e letal. Vamos acabar com isso rápido."'
-        : '"*Hic!* Tô indo, tô indo... alguém segura minha Skol Beats!"',
-    };
-    const line =
-      quickLines[lead.id] ?? `"${lead.codename} a caminho de ${trigger.callTitle}!"`;
-    return {
-      id,
-      timestampMs: clockMs,
-      agentId: lead.id,
-      codename: lead.codename,
-      accentColor: lead.portraitPlaceholder.accentColor,
-      text: line,
-      kind: 'dispatch',
-    };
-  }
-
-  // Ambient banter entre heróis disponíveis na base durante o turno!
-  const avail = agents.filter((a) => a.availabilityStatus === 'available');
-  if (avail.length === 0) return null;
-
-  const hasEddie = avail.some((a) => a.id === 'agent_eddie');
-  const hasEmber = avail.some((a) => a.id === 'agent_ember');
-  if (hasEddie && hasEmber && trigger.randomFn() < 0.35) {
-    const aff = getPairAffinity(pairAffinities, 'agent_eddie', 'agent_ember');
-    return {
-      id,
-      timestampMs: clockMs,
-      agentId: 'agent_ember',
-      codename: 'Ember ⇄ Playlist',
-      accentColor: '#f97316',
-      text:
-        aff >= 45
-          ? 'Ember: "Tô esperando meu show particular, Eddie." — Playlist: "Reserva a primeira fila, Scarlet!"'
-          : 'Ember: "Esse fone combina com você, gracinha." — Playlist: "A-ah, valeu?! *quase derruba o café*"',
-      kind: 'flirt',
-    };
-  }
-
-  const speaker = avail[Math.min(avail.length - 1, Math.floor(trigger.randomFn() * avail.length))];
-  const ambientPool: Record<string, string> = {
-    agent_cygni: 'Davey: "Monitorando os sensores..." — Tate: "Manda a gente logo, tô entediado aqui dentro!"',
-    agent_sofia: '"O véu está quieto por enquanto... mas nunca dura muito."',
-    agent_trevor: '"Mantenham os comunicadores abertos. Quero disciplina neste turno."',
-    agent_nick: '"Se alguém precisar de cobertura, me chama no rádio!"',
-    agent_eddie: '"Ajustando a playlist tática no fone... manda a próxima, chefia!"',
-    agent_ervas: 'E.R.V.A.S.: "Ernesto Raimundo Venceslau Armando da Silva." — 🦜 Maya: "Ele tá com fome e pediu biscoito!"',
-    agent_cornelio: '"Hmph! Ninguém elogia meus 30cm de pura autoridade nesta base..."',
-    agent_espremedor: '"Tô alongando os dedões aqui — ninguém vai rir de mim hoje."',
-    agent_remix: '"A-a-aquecendo a v-voz p-pro c-caso de... ah, deixa..."',
-    agent_focototal: '"Juro que acertei o alvo de dardos... quer dizer, a parede do lado."',
-    agent_hai: '"Alguém quer apostar quantas toneladas eu consigo levantar hoje?"',
-    agent_ember: '*tosse após tragar* "Que tédio... manda alguma briga boa logo."',
-    agent_kael: '"...Tudo calmo demais. Melhor ficar atento."',
-    agent_crow: '"Catalogando ligas metálicas de resposta rápida no laboratório."',
-    agent_reaver: '"Reaver aprendeu a usar a cadeira sem quebrar hoje!"',
-    agent_pedro: '"Se precisar rebocar alguma parede destruída, tô de prontidão, patrão!"',
-    agent_headshot: '"Pela décima vez: meu codinome no rádio é MINDSET!"',
-  };
-  const text = ambientPool[speaker.id];
-  if (!text) return null;
-
   return {
     id,
     timestampMs: clockMs,
-    agentId: speaker.id,
-    codename: speaker.codename,
-    accentColor: speaker.portraitPlaceholder.accentColor,
-    text,
-    kind: 'banter',
+    agentId: trigger.agent.id,
+    codename: trigger.agent.codename,
+    accentColor: trigger.agent.portraitPlaceholder.accentColor,
+    text: trigger.text,
+    kind: 'spy',
   };
 }

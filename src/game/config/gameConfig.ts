@@ -91,13 +91,20 @@ export const GAME_CONFIG = {
   },
   affinity: {
     maxPoints: 100,
-    /** Ganho universal entre TODAS as duplas que atuam juntas */
-    gainOnSuccess: 10,
-    gainOnFailure: 4,
+    /** Ganho base entre duplas que atuam juntas (escalado pela compatibilidade de personalidade!) */
+    gainOnSuccess: 9,
+    gainOnFailure: 3,
     gainOnBossVictory: 14,
-    /** Limiares de Skills em Conjunto (Combo) para qualquer par de heróis */
-    duoComboTier1Min: 30,
-    duoComboTier2Min: 65,
+    /** Limiares mais altos para desbloquear sinergias (os heróis precisam se conhecer primeiro!) */
+    duoComboTier1Min: 35,
+    duoComboTier2Min: 68,
+    duoComboTier3Min: 95,
+    /** Cap rígido de atributos por sinergia: NUNCA pode passar de 3 atributos! */
+    maxSynergyStatBonus: 3,
+    /** Primeiro nível de sinergia: +1 atributo OU +8% de chance (nunca os dois juntos) */
+    tier1ChanceBonus: 0.08,
+    tier2ChanceBonus: 0.12,
+    tier3ChanceBonus: 0.16,
     tiers: [
       {
         level: 0,

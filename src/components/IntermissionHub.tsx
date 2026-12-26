@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { type BossDefinition } from '../data/bosses';
-import { getHeroDialogue } from '../data/dialogues';
+import { getHeroDialogue, type DialogueReactionTone } from '../data/dialogues';
 import { VICA_FACILITIES } from '../data/facilities';
 import {
   buildScaledBossRecruitProfile,
@@ -55,7 +55,13 @@ interface IntermissionHubProps {
   onTalkToHero: (
     agentId: string,
     optionId: string,
-  ) => { ok: boolean; responseText?: string; error?: string };
+  ) => {
+    ok: boolean;
+    responseText?: string;
+    reactionTone?: DialogueReactionTone;
+    romanceNotice?: string;
+    error?: string;
+  };
   onResolveSocialScene: (sceneId: string, optionId: string) => { ok: boolean; error?: string };
   onUpgradeFacility: (facilityId: FacilityId) => void;
   onRecruitHero: (heroId: string) => void;
@@ -98,6 +104,8 @@ export function IntermissionHub({
     agentId: string;
     codename: string;
     text: string;
+    reactionTone?: DialogueReactionTone;
+    romanceNotice?: string;
   } | null>(null);
 
   const selectedHero =
@@ -127,7 +135,13 @@ export function IntermissionHub({
   const handleChooseDialogue = (agentId: string, codename: string, optionId: string) => {
     const res = onTalkToHero(agentId, optionId);
     if (res.ok && res.responseText) {
-      setLastDialogueReply({ agentId, codename, text: res.responseText });
+      setLastDialogueReply({
+        agentId,
+        codename,
+        text: res.responseText,
+        reactionTone: res.reactionTone,
+        romanceNotice: res.romanceNotice,
+      });
     }
   };
 
@@ -488,6 +502,8 @@ export function IntermissionHub({
                 {
                   trinityDeceased: state.trinityDeceased,
                   generalDeparted: (state.departedHeroIds ?? []).includes('agent_trevor'),
+                  recentReports: state.reports,
+                  social: state.social,
                 },
               );
               const heroEmo = state.social?.emotions?.[selectedHero.id];
@@ -757,9 +773,25 @@ export function IntermissionHub({
                     </div>
 
                     {lastDialogueReply && lastDialogueReply.agentId === selectedHero.id ? (
-                      <div className="banner banner-emerald" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
-                        <strong>{lastDialogueReply.codename}:</strong>
+                      <div
+                        className={`banner ${
+                          lastDialogueReply.reactionTone === 'negative'
+                            ? 'banner-warning'
+                            : lastDialogueReply.reactionTone === 'neutral'
+                              ? 'banner-info'
+                              : 'banner-emerald'
+                        }`}
+                        style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 5 }}
+                      >
+                        <strong style={{ color: selectedHero.portraitPlaceholder.accentColor }}>
+                          {lastDialogueReply.codename}:
+                        </strong>
                         <span>"{lastDialogueReply.text}"</span>
+                        {lastDialogueReply.romanceNotice && (
+                          <span style={{ fontSize: '0.76rem', color: '#fda4af', fontWeight: 700 }}>
+                            {lastDialogueReply.romanceNotice}
+                          </span>
+                        )}
                       </div>
                     ) : alreadyChatted ? (
                       <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
@@ -796,12 +828,6 @@ export function IntermissionHub({
                               }
                             >
                               <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>{opt.label}</span>
-                              <span className="mono" style={{ fontSize: '0.7rem', color: 'var(--accent-emerald)' }}>
-                                +{opt.satisfactionDelta} Satisfação
-                                {opt.affinityBonus && opt.partnerCodename
-                                  ? ` • +${opt.affinityBonus} Afinidade (${selectedHero.codename} ⇄ ${opt.partnerCodename})`
-                                  : ''}
-                              </span>
                             </button>
                           ))}
                         </div>

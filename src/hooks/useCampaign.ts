@@ -16,6 +16,7 @@ import {
   resolveComplicationChoice,
   resolveSocialSceneAction,
   selectShiftRosterAction,
+  sendOperatorRadioMessageAction,
   spendAgentStatPointAction,
   startNextShiftAction,
   talkToHeroAction,
@@ -318,10 +319,32 @@ export function useCampaign(isInGame: boolean) {
       }
       setState(res.state);
       void persistNow(res.state);
-      showFeedback('Conversa concluída! Relação com a equipe atualizada.');
-      return { ok: true, responseText: res.responseText };
+      if (res.romanceNotice) {
+        showFeedback(res.romanceNotice);
+      } else {
+        showFeedback('Conversa concluída! A reação foi registrada na relação com a equipe.');
+      }
+      return {
+        ok: true,
+        responseText: res.responseText,
+        reactionTone: res.reactionTone,
+        romanceNotice: res.romanceNotice,
+      };
     },
     [persistNow, showFeedback],
+  );
+
+  const sendRadioMessage = useCallback(
+    (targetAgentId: string | 'all', message: string) => {
+      const res = sendOperatorRadioMessageAction(stateRef.current, targetAgentId, message);
+      if (!res.ok) {
+        return { ok: false, error: res.error };
+      }
+      setState(res.state);
+      void persistNow(res.state);
+      return { ok: true };
+    },
+    [persistNow],
   );
 
   const resolveSocialScene = useCallback(
@@ -553,6 +576,7 @@ export function useCampaign(isInGame: boolean) {
     chooseComplicationOption,
     enterIntermission,
     talkToHero,
+    sendRadioMessage,
     resolveSocialScene,
     trainHeroStatLab,
     selectShiftRoster,

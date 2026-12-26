@@ -4,9 +4,11 @@ import {
   ALL_STAT_KEYS,
   type AffinityChangeEntry,
   type AgentState,
+  type SocialIntelligenceState,
   type StatKey,
 } from '../models/types';
 import type { RandomFn } from './ProbabilityResolver';
+import { computePairPersonalityCompatibility } from './RomanceService';
 
 /** Chave canônica ordenada para afinidade entre dois agentes quaisquer */
 export function getPairAffinityKey(agentA: string, agentB: string): string {
@@ -197,6 +199,7 @@ export function applyMissionAffinityGains(
   participatingIds: string[],
   success: boolean,
   isBossVictory = false,
+  social?: SocialIntelligenceState,
 ): {
   updatedAgents: AgentState[];
   updatedPairAffinities: Record<string, number>;
@@ -206,7 +209,7 @@ export function applyMissionAffinityGains(
     return { updatedAgents: agents, updatedPairAffinities: pairAffinities, changes: [] };
   }
 
-  const delta = isBossVictory
+  const baseDelta = isBossVictory
     ? GAME_CONFIG.affinity.gainOnBossVictory
     : success
       ? GAME_CONFIG.affinity.gainOnSuccess
@@ -223,6 +226,10 @@ export function applyMissionAffinityGains(
       const agA = agentMap.get(idA);
       const agB = agentMap.get(idB);
       if (!agA || !agB) continue;
+
+      const pairKey = getPairAffinityKey(idA, idB);
+      const compat = computePairPersonalityCompatibility(idA, idB, social?.heroPairs?.[pairKey]);
+      const delta = Math.max(1, Math.round(baseDelta * compat.affinityGainMultiplier));
 
       const prev = getPairAffinity(nextPairs, idA, idB);
       const next = clamp(prev + delta, 0, GAME_CONFIG.affinity.maxPoints);

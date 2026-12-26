@@ -145,6 +145,11 @@ describe('Aeronave Skyfall — Chefões por Campanha, Distância de 3 Turnos e A
     state = {
       ...state,
       shiftNumber: 3,
+      pairAffinities: {
+        ...state.pairAffinities,
+        'agent_eddie::agent_trevor': 40,
+        'agent_cygni::agent_trevor': 40,
+      },
       agents: state.agents.map((a) => ({
         ...a,
         level: 3,

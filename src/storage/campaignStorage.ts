@@ -127,6 +127,9 @@ function normalizeLoadedCampaign(loaded: CampaignState): CampaignState {
     if (!def) return agent;
     return {
       ...agent,
+      name: def.name,
+      codename: def.codename,
+      description: def.description,
       portraitPath: def.portraitPath,
       portraitFocus: def.portraitFocus,
       portraitPlaceholder: def.portraitPlaceholder,

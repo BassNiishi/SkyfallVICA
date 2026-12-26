@@ -16,6 +16,12 @@ import type {
 } from '../models/types';
 import type { RandomFn } from './ProbabilityResolver';
 import { getPairAffinity, getPairAffinityKey, setPairAffinity, syncAgentAffinitiesFromPairs } from './ProgressionService';
+import {
+  advancePairRomance,
+  computeRomanceStage,
+  evaluateRomanceEligibility,
+  isExclusiveRomancePair,
+} from './RomanceService';
 
 export function getVillainRelationKey(heroId: string, bossId: string): string {
   return `${heroId}::${bossId}`;
@@ -97,9 +103,19 @@ export function createInitialSocialState(
       const key = getPairAffinityKey(a.id, b.id);
       const baseAff = getPairAffinity(pairAffinities, a.id, b.id);
       const rel = createDefaultPairRelation(baseAff || 16);
-      // Nuances canônicas iniciais
+      // Nuances canônicas iniciais (incluindo exclusividade romântica de Eddie⇄Scarlet e Yuriko⇄Touchdown)
+      const romElig = evaluateRomanceEligibility(a, b);
+      if (romElig.exclusive) {
+        rel.romanceExclusive = true;
+      }
       if ((a.id === 'agent_eddie' && b.id === 'agent_ember') || (a.id === 'agent_ember' && b.id === 'agent_eddie')) {
         rel.attraction = 38;
+        rel.romanceStage = computeRomanceStage(a, b, rel, baseAff);
+      }
+      if ((a.id === 'agent_yuriko' && b.id === 'agent_nick') || (a.id === 'agent_nick' && b.id === 'agent_yuriko')) {
+        rel.attraction = 26;
+        rel.respect = Math.max(rel.respect, 36);
+        rel.romanceStage = computeRomanceStage(a, b, rel, baseAff);
       }
       if ((a.id === 'agent_void' && b.id === 'agent_zap') || (a.id === 'agent_zap' && b.id === 'agent_void')) {
         rel.rivalry = 55;
@@ -156,6 +172,14 @@ export function ensureAgentInSocialState(
         (agent.id === 'agent_ember' && mate.id === 'agent_eddie')
       ) {
         rel.attraction = 40;
+        rel.romanceExclusive = true;
+      }
+      if (
+        (agent.id === 'agent_yuriko' && mate.id === 'agent_nick') ||
+        (agent.id === 'agent_nick' && mate.id === 'agent_yuriko')
+      ) {
+        rel.attraction = 28;
+        rel.romanceExclusive = true;
       }
       heroPairs[key] = rel;
     }
@@ -806,78 +830,140 @@ export function generateBreakSocialScenes(
       if (compatible.length > 0) {
         const chosenB = compatible[Math.floor(randomFn() * compatible.length)];
         const pairKey = getPairAffinityKey(chosenA.id, chosenB.id);
-        const isFlirtPair =
-          (chosenA.id === 'agent_eddie' && chosenB.id === 'agent_ember') ||
-          (chosenA.id === 'agent_ember' && chosenB.id === 'agent_eddie');
+      const isEddieEmber =
+        (chosenA.id === 'agent_eddie' && chosenB.id === 'agent_ember') ||
+        (chosenA.id === 'agent_ember' && chosenB.id === 'agent_eddie');
+      const isYurikoNick =
+        (chosenA.id === 'agent_yuriko' && chosenB.id === 'agent_nick') ||
+        (chosenA.id === 'agent_nick' && chosenB.id === 'agent_yuriko');
+      const romElig = evaluateRomanceEligibility(chosenA, chosenB);
+      const currentRel = social.heroPairs[pairKey];
+      const currentAff = chosenA.affinity[chosenB.id] ?? currentRel?.friendship ?? 0;
+      const currentRomStage = computeRomanceStage(chosenA, chosenB, currentRel, currentAff);
+      const isRomanceScene =
+        isEddieEmber || isYurikoNick || (romElig.eligible && currentAff >= 40 && (currentRel?.attraction ?? 0) >= 28);
 
-        scenes.push({
-          id: `scene_bond_${pairKey}_t${shiftNumber}`,
-          shiftNumber,
-          kind: 'observed_bonding',
-          title: isFlirtPair
-            ? 'Intervalo no Terraço: Ember & Playlist'
-            : `Convivência na Base: ${chosenA.codename} & ${chosenB.codename}`,
-          contextTag: 'Interação Espontânea • Break Social',
-          participantIds: [chosenA.id, chosenB.id],
-          lines: isFlirtPair
-            ? [
-                {
-                  speakerId: 'agent_ember',
-                  speakerName: 'Ember',
-                  accentColor: '#f97316',
-                  text: '"Sobreviveu a mais um turno sem derrubar o fone, Eddie? Até que você não é tão desastrado quanto parece."',
-                },
-                {
-                  speakerId: 'agent_eddie',
-                  speakerName: 'Playlist',
-                  accentColor: '#22d3ee',
-                  text:
-                    (social.heroPairs[pairKey]?.attraction ?? 0) >= 50
-                      ? '"Hehe, se quiser continuar me observando tão de perto, Scarlet, eu pago o café depois do expediente."'
-                      : '"Q-que?! E-eu tava totalmente no controle! *tenta esconder o rosto vermelho atrás da caneca*"',
-                },
-              ]
-            : [
-                {
-                  speakerId: chosenA.id,
-                  speakerName: chosenA.codename,
-                  accentColor: chosenA.portraitPlaceholder.accentColor,
-                  text: speakErvasSafe(
-                    chosenA,
-                    `"Valeu pela cobertura no último turno, ${chosenB.codename}. Esse trabalho fica menos pesado quando dá pra confiar em quem tá do lado."`,
-                    `Ele agradeceu muito ${chosenB.codename} pela parceria e ofereceu um biscoito!`,
-                  ),
-                },
-                {
-                  speakerId: chosenB.id,
-                  speakerName: chosenB.codename,
-                  accentColor: chosenB.portraitPlaceholder.accentColor,
-                  text: speakErvasSafe(
-                    chosenB,
-                    `"Tamo no mesmo barco, ${chosenA.codename}. Se o Operador escalar a gente junto de novo, a gente dá conta."`,
-                    'Ele sorriu e disse que sempre vai proteger os colegas!',
-                  ),
-                },
-              ],
-          options: [
+      const sceneTitle = isEddieEmber
+        ? currentRomStage === 'dating'
+          ? '❤️ Casal no Terraço: Ember & Playlist'
+          : '💘 Intervalo no Terraço: Ember & Playlist'
+        : isYurikoNick
+          ? currentRomStage === 'dating'
+            ? '❤️ Momento Privado: Yatagarasu & Touchdown'
+            : '💘 Treino Noturno: Yatagarasu & Touchdown'
+          : isRomanceScene
+            ? `💘 Clima na Base: ${chosenA.codename} & ${chosenB.codename}`
+            : `Convivência na Base: ${chosenA.codename} & ${chosenB.codename}`;
+
+      const sceneLines: SocialSceneLine[] = isEddieEmber
+        ? [
             {
-              id: 'opt_bond_praise',
-              label: '"É essa sintonia que mantém a VICA de pé. Excelente trabalho dos dois."',
-              intent: 'praise',
+              speakerId: 'agent_ember',
+              speakerName: 'Ember',
+              accentColor: '#ef4444',
+              text:
+                currentRomStage === 'dating'
+                  ? '"Ei, loirinho... promete que não vai fazer graça demais no próximo turno. Não tô a fim de te buscar na ala médica de novo."'
+                  : '"Sobreviveu a mais um turno sem derrubar o fone, Eddie? Até que você não é tão desastrado quanto parece."',
             },
             {
-              id: 'opt_bond_push',
-              label: '"Aproveitem o ritmo e treinem uma jogada combinada para o próximo turno."',
-              intent: 'push_cooperation',
+              speakerId: 'agent_eddie',
+              speakerName: 'Playlist',
+              accentColor: '#22c55e',
+              text:
+                currentRomStage === 'dating'
+                  ? '"Prometo, Scarlet. E depois do expediente o café e a playlist lenta são por minha conta ;)"'
+                  : (currentRel?.attraction ?? 0) >= 48
+                    ? '"Hehe, se quiser continuar me observando tão de perto, Scarlet, eu pago o café depois do expediente."'
+                    : '"Q-que?! E-eu tava totalmente no controle! *tenta esconder o rosto vermelho atrás da caneca*"',
             },
-            {
-              id: 'opt_bond_observe',
-              label: 'Apenas observar de longe e deixá-los conversar em paz.',
-              intent: 'ignore',
-            },
-          ],
-          resolved: false,
-        });
+          ]
+        : isYurikoNick
+          ? [
+              {
+                speakerId: 'agent_nick',
+                speakerName: 'Touchdown',
+                accentColor: '#f97316',
+                text:
+                  currentRomStage === 'dating'
+                    ? '"Trouxe chá verde sem açúcar do jeito que você gosta, Yuriko. Mesmo nos dias pesados, olhar pra você me dá calma."'
+                    : '"Yuriko, obrigado por cobrir meu flanco hoje. Sei que você prefere agir sozinha, mas... eu gosto de lutar do seu lado."',
+              },
+              {
+                speakerId: 'agent_yuriko',
+                speakerName: 'Yatagarasu',
+                accentColor: '#6366f1',
+                text:
+                  currentRomStage === 'dating'
+                    ? '*toca de leve a mão de Nick antes de pegar a xícara* "...Você é o único nesta fundação com quem eu abaixo a guarda, Nick."'
+                    : (currentRel?.attraction ?? 0) >= 42
+                      ? '*desvia o olhar por um segundo, suavizando o tom* "...Com você na retaguarda, o risco é aceitável. Fique vivo, capitão."'
+                      : '"Você fala demais, Rossi. ...Mas sua postura defensiva melhorou."',
+              },
+            ]
+          : [
+              {
+                speakerId: chosenA.id,
+                speakerName: chosenA.codename,
+                accentColor: chosenA.portraitPlaceholder.accentColor,
+                text: speakErvasSafe(
+                  chosenA,
+                  chosenA.id === 'agent_hai'
+                    ? `"Ei ${chosenB.codename}, repara se o jogador lá em cima vai clicar na opção legal ou deixar a gente no vácuo! Haha!"`
+                    : `"Valeu pela cobertura no último turno, ${chosenB.codename}. Esse trabalho fica menos pesado quando dá pra confiar em quem tá do lado."`,
+                  `Ele agradeceu muito ${chosenB.codename} pela parceria e ofereceu um biscoito!`,
+                ),
+              },
+              {
+                speakerId: chosenB.id,
+                speakerName: chosenB.codename,
+                accentColor: chosenB.portraitPlaceholder.accentColor,
+                text: speakErvasSafe(
+                  chosenB,
+                  chosenB.id === 'agent_hai'
+                    ? `"Relaxa ${chosenA.codename}! Se der ruim, eu zero o peso do prédio e a gente ainda ganha XP extra!"`
+                    : `"Tamo no mesmo barco, ${chosenA.codename}. Se o Operador escalar a gente junto de novo, a gente dá conta."`,
+                  'Ele sorriu e disse que sempre vai proteger os colegas!',
+                ),
+              },
+            ];
+
+      scenes.push({
+        id: `scene_bond_${pairKey}_t${shiftNumber}`,
+        shiftNumber,
+        kind: 'observed_bonding',
+        title: sceneTitle,
+        contextTag: isRomanceScene
+          ? 'Vínculo Romântico • Break Social'
+          : 'Interação Espontânea • Break Social',
+        participantIds: [chosenA.id, chosenB.id],
+        lines: sceneLines,
+        options: [
+          {
+            id: 'opt_bond_praise',
+            label: isRomanceScene
+              ? '"Vocês dois combinam mais do que tentam esconder. Fico feliz de ver essa sintonia na base."'
+              : '"É essa sintonia que mantém a VICA de pé. Excelente trabalho dos dois."',
+            intent: 'praise',
+          },
+          {
+            id: 'opt_bond_push',
+            label: '"Aproveitem o ritmo e treinem uma jogada combinada para o próximo turno."',
+            intent: 'push_cooperation',
+          },
+          {
+            id: 'opt_bond_firm',
+            label: '"Menos conversa paralela no corredor — mantenham o foco estritamente profissional."',
+            intent: 'firm',
+          },
+          {
+            id: 'opt_bond_observe',
+            label: 'Apenas observar de longe e deixá-los conversar em paz.',
+            intent: 'ignore',
+          },
+        ],
+        resolved: false,
+      });
       }
     }
   }
@@ -1061,6 +1147,33 @@ export function resolveSocialSceneChoice(
     if (pairDelta !== 0) {
       const cur = getPairAffinity(nextPairs, a.id, b.id);
       nextPairs = setPairAffinity(nextPairs, a.id, b.id, cur + pairDelta);
+    }
+
+    // Se for um par elegível para romance e a cena foi positiva/observada em paz, avança o romance!
+    if (
+      scene.kind === 'observed_bonding' &&
+      (option.intent === 'praise' || option.intent === 'ignore' || option.intent === 'push_cooperation')
+    ) {
+      const updatedAff = getPairAffinity(nextPairs, a.id, b.id);
+      const romRes = advancePairRomance(
+        { ...social, heroPairs },
+        a,
+        b,
+        updatedAff,
+        isExclusiveRomancePair(a.id, b.id) ? 16 : 10,
+        scene.shiftNumber,
+      );
+      if (romRes.accepted) {
+        heroPairs[key] = romRes.social.heroPairs[key];
+        if (romRes.newStage === 'dating' && romRes.previousStage !== 'dating') {
+          resolutionLines.push({
+            speakerId: a.id,
+            speakerName: `${a.codename} ❤️ ${b.codename}`,
+            accentColor: '#f43f5e',
+            text: `O vínculo entre ${a.codename} e ${b.codename} evoluiu oficialmente para um Relacionamento Romântico!`,
+          });
+        }
+      }
     }
   }
 

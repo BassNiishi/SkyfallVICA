@@ -11,6 +11,8 @@ const KIND_LABELS: Record<ShiftChatterEntry['kind'], string> = {
   dispatch: 'Despacho',
   banter: 'Rádio',
   flirt: 'Interação',
+  romance: '❤️ Romance',
+  operator_radio: '📡 Operador',
   wander: 'Passeio',
   spy: 'Espionagem',
   story: 'Evento',

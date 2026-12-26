@@ -7,6 +7,7 @@ import {
   type FacilityLevels,
   type ProbabilityModelConfig,
   type SlotAssignment,
+  type SocialIntelligenceState,
   type StatVector,
   type SynergyDefinition,
   type TeamEvaluation,
@@ -85,6 +86,7 @@ export function evaluateTeamForCall(
   facilities: FacilityLevels = INITIAL_FACILITIES,
   pairAffinities: Record<string, number> = {},
   deployedHeroIdsThisShift?: readonly string[],
+  social?: SocialIntelligenceState,
 ): TeamEvaluation {
   const agentMap = new Map(allAgents.map((a) => [a.id, a]));
   const validation = validateTeamAssignments(call, assignments, agentMap);
@@ -148,6 +150,7 @@ export function evaluateTeamForCall(
     synergies,
     pairAffinities,
     agentMap,
+    social,
   );
 
   const combinedTeamBonus = createZeroStats();

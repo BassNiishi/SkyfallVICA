@@ -1354,3 +1354,130 @@ button:focus-visible,
   object-fit: contain;
   display: block;
 }
+
+/* =========================================================================
+   RÁDIO DE CAMPO AO VIVO (CONVERSA EM TEMPO REAL DURANTE O TURNO)
+   ========================================================================= */
+.field-radio-panel {
+  background: rgba(7, 11, 18, 0.78);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 10px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.field-radio-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.field-radio-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 8px #22c55e;
+  display: inline-block;
+}
+
+.radio-targets-bar {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.radio-target-chip {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.radio-target-chip:hover {
+  border-color: var(--accent-cyan);
+}
+
+.radio-target-chip.active {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: var(--accent-cyan);
+  color: var(--text-primary);
+}
+
+.field-radio-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 155px;
+  min-height: 54px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.radio-msg-row {
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+  border-left: 2px solid var(--accent-cyan);
+  padding: 3px 0 3px 8px;
+  border-radius: 0 4px 4px 0;
+}
+
+.radio-msg-row.from-operator {
+  background: rgba(56, 189, 248, 0.08);
+  color: var(--text-primary);
+}
+
+.radio-quick-row {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.radio-quick-btn {
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  border-radius: 6px;
+  padding: 3px 7px;
+  font-size: 0.68rem;
+  cursor: pointer;
+}
+
+.radio-quick-btn:hover {
+  border-color: var(--accent-cyan);
+  color: var(--text-primary);
+}
+
+.radio-input-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.radio-text-input {
+  flex: 1;
+  min-width: 0;
+  background: rgba(5, 9, 16, 0.92);
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  padding: 7px 10px;
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  font-family: inherit;
+}
+
+.radio-text-input:focus {
+  outline: none;
+  border-color: var(--accent-cyan);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.18);
+}

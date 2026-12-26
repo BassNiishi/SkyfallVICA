@@ -147,11 +147,12 @@ export const HERO_SOCIAL_PROFILES: Record<string, HeroSocialProfile> = {
   },
   agent_hai: {
     agentId: 'agent_hai',
-    temperament: 'Divertido, destemido e prestativo',
-    communicationStyle: 'Bem-humorado, trata o caos com leveza',
-    goals: 'Salvar o máximo de pessoas se divertindo no processo',
-    fears: 'Ficar parado enquanto há gente precisando de resgate',
-    values: 'Alegria, coragem e assistência',
+    temperament: 'Engraçado, bem-humorado, destemido e quebra constantemente a quarta parede',
+    communicationStyle:
+      'Brincalhão e meta-linguístico — fala diretamente com o jogador, comenta os botões, atributos e RNG do jogo',
+    goals: 'Salvar o máximo de pessoas se divertindo e arrancar risadas até de quem tá clicando na tela',
+    fears: 'Ficar parado no banco sem tempo de tela enquanto o turno rola',
+    values: 'Alegria, coragem, bom humor e resgate criativo',
     ambition: 62,
     appreciatesRest: false,
     praiseStyle: 'loves_praise',

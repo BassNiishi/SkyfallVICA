@@ -1,69 +1,120 @@
 import type { SynergyDefinition } from '../game/models/types';
 
+/**
+ * Regras oficiais de Sinergia VICA:
+ * 1) Heróis precisam se conhecer primeiro — todas as sinergias positivas exigem >= 35 pontos de afinidade (Nv.1),
+ *    evoluindo em 68+ (Nv.2) e 95+ (Nv.3), com velocidade e escala influenciadas pela personalidade e interações!
+ * 2) Exclusão estrita: cada sinergia concede OU Taxa de Acerto ('chance': Nv.1 +8%, Nv.2 +12–14%, Nv.3 +16–18%)
+ *    OU Atributos ('stats': Nv.1 +1, Nv.2 +2, Nv.3 +3 MÁXIMO) — NUNCA ambos ao mesmo tempo!
+ */
 export const VICA_SYNERGIES: readonly SynergyDefinition[] = [
   // Skyfall
   {
     id: 'syn_irmaos_blake',
     name: 'Dinastia Blake',
     description:
-      'Eddie e Trevor operam em sincronia intuitiva: +6% de chance de sucesso e -15% de descanso.',
+      'Eddie e Trevor operam em sincronia intuitiva quando se entendem em campo (Taxa de Acerto: +8% no Nv.1, escalando com afinidade e química).',
     requiredAgentIds: ['agent_eddie', 'agent_trevor'],
+    minPairAffinity: 35,
     effect: {
-      successChanceFlat: 0.06,
-      restReductionPct: 0.15,
+      bonusMode: 'chance',
+      restReductionPct: 0.12,
     },
   },
   {
     id: 'syn_aco_e_sombra',
     name: 'Aço & Ceifa',
     description:
-      'Yuriko e Sofia formam uma dupla devastadora em ameaças de risco Alto ou Crítico: +7% de chance de sucesso.',
+      'Yuriko e Sofia formam uma dupla letal em ameaças de risco Alto ou Crítico (Taxa de Acerto: +8% no Nv.1, escalando com vínculo).',
     requiredAgentIds: ['agent_yuriko', 'agent_sofia'],
+    minPairAffinity: 35,
     condition: { riskLevels: ['high', 'critical'] },
-    effect: { successChanceFlat: 0.07 },
+    effect: { bonusMode: 'chance' },
   },
   {
     id: 'syn_protocolo_contencao',
     name: 'Protocolo de Contenção',
     description:
-      'Trevor coordena os pontos cegos para Yuriko: +5% de chance e -10% de execução em Crimes ou Terrorismo.',
+      'Trevor coordena pontos cegos para Yuriko em Crimes ou Terrorismo (Taxa de Acerto: +8% no Nv.1, escalando com afinidade).',
     requiredAgentIds: ['agent_trevor', 'agent_yuriko'],
+    minPairAffinity: 35,
     condition: { callCategories: ['crime', 'terrorism'] },
-    effect: { successChanceFlat: 0.05, workReductionPct: 0.1 },
+    effect: { bonusMode: 'chance', workReductionPct: 0.1 },
   },
   {
     id: 'syn_espetaculo_urbano',
     name: 'Frente Carismática',
     description:
-      'Eddie e Nick acalmam civis em pânico enquanto improvisam: +1 Carisma coletivo e +4% de chance em Desastres.',
+      'Eddie e Nick acalmam civis em pânico enquanto improvisam em Desastres (Atributos: +1 Carisma no Nv.1 até +3 máx).',
     requiredAgentIds: ['agent_eddie', 'agent_nick'],
+    minPairAffinity: 35,
     condition: { callCategories: ['disaster'] },
-    effect: { statBonuses: { charisma: 1 }, successChanceFlat: 0.04 },
+    effect: { bonusMode: 'stats', primaryStat: 'charisma', secondaryStat: 'agility' },
   },
   {
     id: 'syn_cerebro_skyfall',
     name: 'Dupla Analítica (General & Cygni)',
     description:
-      'Trevor, Davey e a voz de Tate fecham brechas táticas: +1 Intelecto e +4% de chance.',
+      'Trevor, Davey e a voz de Tate fecham brechas táticas (Atributos: +1 Intelecto no Nv.1 até +3 máx).',
     requiredAgentIds: ['agent_trevor', 'agent_cygni'],
-    effect: { statBonuses: { intellect: 1 }, successChanceFlat: 0.04 },
+    minPairAffinity: 35,
+    effect: { bonusMode: 'stats', primaryStat: 'intellect', secondaryStat: 'vigor' },
+  },
+  {
+    id: 'syn_eddie_ember',
+    name: 'Fogo & Frequência (Playlist & Ember)',
+    description:
+      'A química exclusiva entre Eddie e Scarlet acende o campo (Taxa de Acerto: +8% no Nv.1, escalando com afinidade e romance).',
+    requiredAgentIds: ['agent_eddie', 'agent_ember'],
+    minPairAffinity: 35,
+    effect: { bonusMode: 'chance' },
+  },
+  {
+    id: 'syn_yuriko_nick',
+    name: 'Escudo & Lâmina (Touchdown & Yatagarasu)',
+    description:
+      'A sintonia exclusiva de Nick e Yuriko equilibra liderança e precisão letal (Atributos: +1 Combate no Nv.1 até +3 máx).',
+    requiredAgentIds: ['agent_yuriko', 'agent_nick'],
+    minPairAffinity: 35,
+    effect: { bonusMode: 'stats', primaryStat: 'combat', secondaryStat: 'agility' },
   },
   {
     id: 'syn_reaver_humanidade',
     name: 'Guia da Humanidade (Touchdown & Reaver)',
     description:
-      'Nick ensina Reaver a proteger pessoas em vez de caçar: +2 Combate, +1 Carisma e +7% de chance!',
+      'Nick ensina Reaver a proteger pessoas em vez de caçar (Atributos: +1 Combate no Nv.1 até +3 máx).',
     requiredAgentIds: ['agent_nick', 'agent_reaver'],
-    effect: { statBonuses: { combat: 2, charisma: 1 }, successChanceFlat: 0.07 },
+    minPairAffinity: 35,
+    effect: { bonusMode: 'stats', primaryStat: 'combat', secondaryStat: 'charisma' },
   },
   {
     id: 'syn_reaver_shinigami',
     name: 'Predador & Morte (Reaver & Shinigami Girl)',
     description:
-      'Sofia compreende o instinto sombrio de Reaver e o canaliza em risco Alto/Crítico: +2 Combate e +7% chance.',
+      'Sofia canaliza o instinto sombrio de Reaver em risco Alto/Crítico (Taxa de Acerto: +8% no Nv.1, escalando com vínculo).',
     requiredAgentIds: ['agent_sofia', 'agent_reaver'],
+    minPairAffinity: 35,
     condition: { riskLevels: ['high', 'critical'] },
-    effect: { statBonuses: { combat: 2 }, successChanceFlat: 0.07 },
+    effect: { bonusMode: 'chance' },
+  },
+  {
+    id: 'syn_crow_yuriko',
+    name: 'Lâminas & Elementos (Shifter & Yatagarasu)',
+    description:
+      'Treinamento ninja de elite somado à tabela periódica e composto anti-super (Atributos: +1 Combate no Nv.1 até +3 máx).',
+    requiredAgentIds: ['agent_crow', 'agent_yuriko'],
+    minPairAffinity: 35,
+    effect: { bonusMode: 'stats', primaryStat: 'combat', secondaryStat: 'intellect' },
+  },
+  {
+    id: 'syn_hai_nick',
+    name: 'Playground de Resgate (Dumbell & Touchdown)',
+    description:
+      'Dumbell zera a massa de escombros fazendo piada enquanto Nick coordena os civis em Desastres (Atributos: +1 Vigor no Nv.1 até +3 máx).',
+    requiredAgentIds: ['agent_hai', 'agent_nick'],
+    minPairAffinity: 35,
+    condition: { callCategories: ['disaster'] },
+    effect: { bonusMode: 'stats', primaryStat: 'vigor', secondaryStat: 'charisma' },
   },
 
   // Supernovas
@@ -71,97 +122,118 @@ export const VICA_SYNERGIES: readonly SynergyDefinition[] = [
     id: 'syn_sam_tyler',
     name: 'Irmãos Blake — Proteção',
     description:
-      'Sam protege Tyler com hiperfoco e Tyler luta mais focado: +1 Combate, +1 Vigor e +7% de chance.',
+      'Sam protege Tyler com hiperfoco e Tyler luta mais focado (Atributos: +1 Combate no Nv.1 até +3 máx).',
     requiredAgentIds: ['agent_onfire', 'agent_tyler'],
-    effect: { statBonuses: { combat: 1, vigor: 1 }, successChanceFlat: 0.07 },
+    minPairAffinity: 35,
+    effect: { bonusMode: 'stats', primaryStat: 'combat', secondaryStat: 'vigor' },
   },
   {
     id: 'syn_sam_antonella',
     name: 'Empatia + Performance',
     description:
-      'On Fire e Antonella criam uma aura de acolhimento: +2 Carisma e +5% de chance.',
+      'On Fire e Antonella criam uma aura de acolhimento (Atributos: +1 Carisma no Nv.1 até +3 máx).',
     requiredAgentIds: ['agent_onfire', 'agent_antonella'],
-    effect: { statBonuses: { charisma: 2 }, successChanceFlat: 0.05 },
+    minPairAffinity: 35,
+    effect: { bonusMode: 'stats', primaryStat: 'charisma', secondaryStat: 'intellect' },
   },
   {
     id: 'syn_tyler_cyberpunk',
     name: 'Quedinha & Tensão Digital',
     description:
-      'Cyberpunk se supera no hacking para impressionar Tyler: +2 Intelecto e +6% de chance.',
+      'Cyberpunk se supera no hacking para impressionar Tyler (Atributos: +1 Intelecto no Nv.1 até +3 máx).',
     requiredAgentIds: ['agent_tyler', 'agent_cyberpunk'],
-    effect: { statBonuses: { intellect: 2 }, successChanceFlat: 0.06 },
+    minPairAffinity: 35,
+    effect: { bonusMode: 'stats', primaryStat: 'intellect', secondaryStat: 'agility' },
   },
   {
     id: 'syn_tyler_antonella',
     name: 'Sombra & Palco',
     description:
-      'Antonella tira Tyler da própria cabeça e reduz o desgaste mágico dele: +5% chance e -15% descanso.',
+      'Antonella tira Tyler da própria cabeça e reduz o desgaste mágico (Taxa de Acerto: +8% no Nv.1, escalando com vínculo).',
     requiredAgentIds: ['agent_tyler', 'agent_antonella'],
-    effect: { successChanceFlat: 0.05, restReductionPct: 0.15 },
+    minPairAffinity: 35,
+    effect: { bonusMode: 'chance', restReductionPct: 0.12 },
   },
   {
     id: 'syn_antonella_cyberpunk',
     name: 'Arte & Anarquia',
     description:
-      'Performance urbana + invasão digital: +2 Carisma, +1 Intelecto e +5% de chance.',
+      'Performance urbana + invasão digital coordenada (Taxa de Acerto: +8% no Nv.1, escalando com afinidade).',
     requiredAgentIds: ['agent_antonella', 'agent_cyberpunk'],
-    effect: { statBonuses: { charisma: 2, intellect: 1 }, successChanceFlat: 0.05 },
+    minPairAffinity: 35,
+    effect: { bonusMode: 'chance' },
   },
   {
     id: 'syn_void_echolight',
     name: 'Veteranos dos Supernovas',
     description:
-      'Void e Echolight quase prontos para a liga principal: +1 Combate, +1 Vigor e +5% de chance.',
+      'Void e Echolight quase prontos para a liga principal (Atributos: +1 Combate no Nv.1 até +3 máx).',
     requiredAgentIds: ['agent_void', 'agent_echolight'],
-    effect: { statBonuses: { combat: 1, vigor: 1 }, successChanceFlat: 0.05 },
+    minPairAffinity: 35,
+    effect: { bonusMode: 'stats', primaryStat: 'combat', secondaryStat: 'vigor' },
   },
   {
     id: 'syn_void_antonella',
     name: 'Ego & Presença de Palco',
     description:
-      'Antonella mantém o ego de Adam sob controle: +1 Combate, +1 Carisma e +4% de chance.',
+      'Antonella mantém o ego de Adam sob controle (Atributos: +1 Carisma no Nv.1 até +3 máx).',
     requiredAgentIds: ['agent_void', 'agent_antonella'],
-    effect: { statBonuses: { combat: 1, charisma: 1 }, successChanceFlat: 0.04 },
+    minPairAffinity: 35,
+    effect: { bonusMode: 'stats', primaryStat: 'charisma', secondaryStat: 'combat' },
   },
   {
     id: 'syn_mestra_aprendiz',
     name: 'Mestra & Aprendiz da Morte',
     description:
-      'Shinigami Girl e Tyler Blake combinam magia negra suprema: +2 Combate, +1 Intelecto e +8% de chance!',
+      'Shinigami Girl e Tyler Blake combinam magia negra suprema (Taxa de Acerto: +8% no Nv.1, escalando com afinidade).',
     requiredAgentIds: ['agent_sofia', 'agent_tyler'],
-    effect: { statBonuses: { combat: 2, intellect: 1 }, successChanceFlat: 0.08 },
+    minPairAffinity: 35,
+    effect: { bonusMode: 'chance' },
   },
   {
     id: 'syn_mistshot_frostbite',
     name: 'Teias & Precisão Gélida',
     description:
-      'Frostbite prende os alvos em teias de gelo para Mist Shot cravar o disparo: +1 Combate, +1 Agilidade e +6% chance.',
+      'Frostbite prende os alvos em teias de gelo para Mist Shot cravar o disparo (Atributos: +1 Combate no Nv.1 até +3 máx).',
     requiredAgentIds: ['agent_mistshot', 'agent_frostbite'],
-    effect: { statBonuses: { combat: 1, agility: 1 }, successChanceFlat: 0.06 },
+    minPairAffinity: 35,
+    effect: { bonusMode: 'stats', primaryStat: 'combat', secondaryStat: 'agility' },
   },
   {
     id: 'syn_playlist_frostbite',
     name: 'Acrobacia & Batida Urbana',
     description:
-      'Frostbite balança nos cabos de gelo no ritmo dos construtos de Playlist: -15% deslocamento e +5% chance!',
+      'Frostbite balança nos cabos de gelo no ritmo dos construtos de Playlist (Taxa de Acerto: +8% no Nv.1 + deslocamento ágil).',
     requiredAgentIds: ['agent_eddie', 'agent_frostbite'],
-    effect: { travelReductionPct: 0.15, successChanceFlat: 0.05 },
+    minPairAffinity: 35,
+    effect: { bonusMode: 'chance', travelReductionPct: 0.12 },
   },
   {
     id: 'syn_tyler_frostbite',
     name: 'Rivalidade Respeitosa',
     description:
-      'Tyler e Frostbite competem pra ver quem resolve mais rápido: +2 Combate e +4% chance.',
+      'Tyler e Frostbite competem pra ver quem resolve mais rápido (Atributos: +1 Combate no Nv.1 até +3 máx).',
     requiredAgentIds: ['agent_tyler', 'agent_frostbite'],
-    effect: { statBonuses: { combat: 2 }, successChanceFlat: 0.04 },
+    minPairAffinity: 35,
+    effect: { bonusMode: 'stats', primaryStat: 'combat', secondaryStat: 'agility' },
+  },
+  {
+    id: 'syn_kael_tyler',
+    name: 'Sangue & Lâmina Negra (Kael & Tyler)',
+    description:
+      'Dois jovens quietos carregando legados sombrios dos pais (Atributos: +1 Combate no Nv.1 até +3 máx).',
+    requiredAgentIds: ['agent_kael', 'agent_tyler'],
+    minPairAffinity: 35,
+    effect: { bonusMode: 'stats', primaryStat: 'combat', secondaryStat: 'vigor' },
   },
   {
     id: 'syn_void_zap_conflito',
     name: 'Conflito: Ódio ao Pirralho',
     description:
-      'Adam (Void) não suporta a hiperatividade do Zero (Zap): -6% de chance de sucesso pelo atrito em campo!',
+      'Adam (Void) não suporta a hiperatividade do Zero (Zap) antes de criarem respeito mútuo: -6% de chance de sucesso!',
     requiredAgentIds: ['agent_void', 'agent_zap'],
-    effect: { successChanceFlat: -0.06 },
+    minPairAffinity: 0,
+    effect: { bonusMode: 'chance', successChanceFlat: -0.06 },
   },
 
   // Os Piores
@@ -169,65 +241,36 @@ export const VICA_SYNERGIES: readonly SynergyDefinition[] = [
     id: 'syn_piores_pedro_headshot',
     name: 'Os Únicos Sensatos dos Piores',
     description:
-      'Pedro Pedreiro respeita Robson e chama ele de "Mindset": +1 Intelecto, +1 Carisma e +7% de chance!',
+      'Pedro Pedreiro respeita Robson e chama ele de "Mindset" (Atributos: +1 Intelecto no Nv.1 até +3 máx).',
     requiredAgentIds: ['agent_pedro', 'agent_headshot'],
-    effect: { statBonuses: { intellect: 1, charisma: 1 }, successChanceFlat: 0.07 },
+    minPairAffinity: 35,
+    effect: { bonusMode: 'stats', primaryStat: 'intellect', secondaryStat: 'charisma' },
   },
   {
     id: 'syn_piores_caos_total',
     name: 'Caos Inexplicável dos Piores',
     description:
-      'Zumbi Específico + Vladimpala criam uma confusão tão absurda que confunde os inimigos: +6% chance.',
+      'Zumbi Específico + Vladimpala criam uma confusão tão absurda que desconcerta os inimigos (Taxa de Acerto: +8% no Nv.1).',
     requiredAgentIds: ['agent_zumbi', 'agent_vladimpala'],
-    effect: { successChanceFlat: 0.06 },
-  },
-  {
-    id: 'syn_eddie_ember',
-    name: 'Fogo & Frequência (Playlist & Ember)',
-    description:
-      'Entre flertes ácidos e batidas sonoras, Eddie e Scarlet entram em sintonia explosiva: +2 Carisma, +1 Combate e +6% chance!',
-    requiredAgentIds: ['agent_eddie', 'agent_ember'],
-    effect: { statBonuses: { charisma: 2, combat: 1 }, successChanceFlat: 0.06 },
-  },
-  {
-    id: 'syn_crow_yuriko',
-    name: 'Lâminas & Elementos (Shifter & Yatagarasu)',
-    description:
-      'Treinamento ninja de elite somado à tabela periódica e composto anti-super: +2 Combate, +1 Intelecto e +7% chance.',
-    requiredAgentIds: ['agent_crow', 'agent_yuriko'],
-    effect: { statBonuses: { combat: 2, intellect: 1 }, successChanceFlat: 0.07 },
-  },
-  {
-    id: 'syn_hai_nick',
-    name: 'Playground de Resgate (Hai & Touchdown)',
-    description:
-      'Hai zera a massa de escombros enquanto Nick coordena os civis: +2 Vigor e +6% chance em Desastres.',
-    requiredAgentIds: ['agent_hai', 'agent_nick'],
-    condition: { callCategories: ['disaster'] },
-    effect: { statBonuses: { vigor: 2 }, successChanceFlat: 0.06 },
-  },
-  {
-    id: 'syn_kael_tyler',
-    name: 'Sangue & Lâmina Negra (Kael & Tyler)',
-    description:
-      'Dois jovens quietos carregando legados sombrios dos pais: +2 Combate, +1 Vigor e +7% chance!',
-    requiredAgentIds: ['agent_kael', 'agent_tyler'],
-    effect: { statBonuses: { combat: 2, vigor: 1 }, successChanceFlat: 0.07 },
+    minPairAffinity: 35,
+    effect: { bonusMode: 'chance' },
   },
   {
     id: 'syn_ervas_headshot',
-    name: 'Papagaia & Mindset (E.R.V.A.S. & Headshot)',
+    name: 'Maya & Mindset (E.R.V.A.S. & Headshot)',
     description:
-      'A papagaia telepata traduz os planos de Robson enquanto Ernesto segura a linha: +2 Vigor, +1 Intelecto e +7% chance!',
+      'A papagaia telepata Maya traduz os planos de Robson enquanto Ernesto segura a linha (Atributos: +1 Vigor no Nv.1 até +3 máx).',
     requiredAgentIds: ['agent_ervas', 'agent_headshot'],
-    effect: { statBonuses: { vigor: 2, intellect: 1 }, successChanceFlat: 0.07 },
+    minPairAffinity: 35,
+    effect: { bonusMode: 'stats', primaryStat: 'vigor', secondaryStat: 'intellect' },
   },
   {
     id: 'syn_cornelio_espremedor',
     name: 'Orgulho dos Subestimados (Cornélio & Espremedor)',
     description:
-      'Ninguém leva os dois a sério — até tomarem um golpe surpresa: +2 Carisma, +1 Combate e +6% chance!',
+      'Ninguém leva os dois a sério — até tomarem um golpe surpresa (Taxa de Acerto: +8% no Nv.1, escalando com vínculo).',
     requiredAgentIds: ['agent_cornelio', 'agent_espremedor'],
-    effect: { statBonuses: { charisma: 2, combat: 1 }, successChanceFlat: 0.06 },
+    minPairAffinity: 35,
+    effect: { bonusMode: 'chance' },
   },
 ];

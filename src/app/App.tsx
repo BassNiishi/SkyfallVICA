@@ -5,6 +5,7 @@ import { CallList } from '../components/CallList';
 import { CampaignSelectorModal } from '../components/CampaignSelectorModal';
 import { ComplicationModal } from '../components/ComplicationModal';
 import { DispatchPanel } from '../components/DispatchPanel';
+import { FieldRadioPanel } from '../components/FieldRadioPanel';
 import { HeaderBar } from '../components/HeaderBar';
 import { IntermissionHub, type IntermissionTab } from '../components/IntermissionHub';
 import { MainMenu } from '../components/MainMenu';
@@ -64,6 +65,7 @@ export function App() {
     chooseComplicationOption,
     enterIntermission,
     talkToHero,
+    sendRadioMessage,
     resolveSocialScene,
     trainHeroStatLab,
     spendStatPoint,
@@ -553,61 +555,13 @@ export function App() {
                         }}
                       />
 
-                      {/* Feed completo de falas ao vivo durante o turno (com rolagem — o texto não some!) */}
-                      {state.shiftChatter.length > 0 && (
-                        <div
-                          style={{
-                            background: 'rgba(7, 11, 18, 0.62)',
-                            border: '1px solid var(--border-subtle)',
-                            borderRadius: 9,
-                            padding: '8px 10px',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: 5,
-                            maxHeight: 160,
-                            overflowY: 'auto',
-                          }}
-                          aria-label="Rádio de Campo da Equipe"
-                        >
-                          <div
-                            style={{
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              alignItems: 'center',
-                            }}
-                          >
-                            <span
-                              className="mono"
-                              style={{ fontSize: '0.67rem', color: 'var(--accent-cyan)', letterSpacing: '0.06em' }}
-                            >
-                              📻 RÁDIO DE CAMPO — TODAS AS FALAS ({state.shiftChatter.length})
-                            </span>
-                            <button
-                              type="button"
-                              className="btn btn-sm"
-                              style={{ padding: '2px 7px', fontSize: '0.66rem' }}
-                              onClick={() => setShiftTab('history')}
-                            >
-                              Abrir Histórico Completo
-                            </button>
-                          </div>
-                          {state.shiftChatter.map((entry) => (
-                            <div
-                              key={entry.id}
-                              style={{
-                                fontSize: '0.76rem',
-                                lineHeight: 1.38,
-                                color: 'var(--text-secondary)',
-                                borderLeft: `2px solid ${entry.accentColor}`,
-                                paddingLeft: 7,
-                              }}
-                            >
-                              <strong style={{ color: entry.accentColor }}>{entry.codename}:</strong>{' '}
-                              {entry.text}
-                            </div>
-                          ))}
-                        </div>
-                      )}
+                      {/* Rádio de Campo em Tempo Real durante o Turno (sem falas pré-programadas fixas!) */}
+                      <FieldRadioPanel
+                        activeAgents={activeShiftAgents}
+                        entries={state.shiftChatter}
+                        onSendMessage={sendRadioMessage}
+                        onOpenFullHistory={() => setShiftTab('history')}
+                      />
 
                       <CallList
                         calls={state.calls}
@@ -658,6 +612,7 @@ export function App() {
             <AffinityModal
               agents={state.agents}
               pairAffinities={state.pairAffinities}
+              social={state.social}
               onClose={() => setShowAffinityModal(false)}
             />
           )}

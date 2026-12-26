@@ -34,12 +34,18 @@ import {
   recruitRandomHeroAction,
   resolveComplicationChoice,
   resolveSocialSceneAction,
+  sendOperatorRadioMessageAction,
   spendAgentStatPointAction,
   startNextShiftAction,
   talkToHeroAction,
   trainHeroStatLabAction,
   upgradeFacilityAction,
 } from '../src/game/systems/CampaignEngine';
+import {
+  advancePairRomance,
+  evaluateRomanceEligibility,
+  getExclusivePartnerId,
+} from '../src/game/systems/RomanceService';
 import { evaluateComplicationOption } from '../src/game/systems/ComplicationResolver';
 import { resolveMissionProbability } from '../src/game/systems/ProbabilityResolver';
 import {
@@ -189,16 +195,48 @@ describe('Progressão Procedural a partir do Nível 0, Habilidades (1/3/5/10) e 
     expect(evalLv1.travelDurationMs).toBeLessThan(evalLv0.travelDurationMs);
   });
 
-  it('aplica sinergia uma única vez e ativa Skill em Conjunto por afinidade universal entre qualquer dupla', () => {
+  it('exige afinidade mínima (35+) para sinergias, aplica OU taxa (+8% inicial) OU atributos (+1 inicial, máx +3) sem misturar', () => {
     const call = makeTestCall();
+    // Abaixo de 35 de afinidade: sinergia ainda bloqueada (precisam se conhecer primeiro!)
+    const locked = evaluateSynergies(
+      ['agent_eddie', 'agent_trevor'],
+      call,
+      VICA_SYNERGIES,
+      { 'agent_eddie::agent_trevor': 20 },
+    );
+    expect(locked.activeSynergies).toHaveLength(0);
+
+    // Em 35+ (Nv.1): Dinastia Blake (modo 'chance') ativa 1x com +8% e 0 atributos
     const res = evaluateSynergies(
       ['agent_eddie', 'agent_trevor', 'agent_eddie'],
       call,
       VICA_SYNERGIES,
+      { 'agent_eddie::agent_trevor': 35 },
     );
     expect(res.activeSynergies.filter((s) => s.id === 'syn_irmaos_blake')).toHaveLength(1);
-    expect(res.bonusChance).toBeCloseTo(0.06, 5);
+    expect(res.bonusChance).toBeCloseTo(0.08, 5);
+    expect(Object.values(res.statBonuses).reduce((a, b) => a + b, 0)).toBe(0);
 
+    // Sinergia de 'stats' (Dupla Analítica): Nv.1 dá +1 atributo e 0% chance; Nv.3 dá no MÁXIMO +3 atributos e 0% chance
+    const statsLv1 = evaluateSynergies(
+      ['agent_trevor', 'agent_cygni'],
+      call,
+      VICA_SYNERGIES,
+      { 'agent_cygni::agent_trevor': 35 },
+    );
+    expect(statsLv1.bonusChance).toBe(0);
+    expect(Object.values(statsLv1.statBonuses).reduce((a, b) => a + b, 0)).toBe(1);
+
+    const statsLv3 = evaluateSynergies(
+      ['agent_trevor', 'agent_cygni'],
+      call,
+      VICA_SYNERGIES,
+      { 'agent_cygni::agent_trevor': 100 },
+    );
+    expect(statsLv3.bonusChance).toBe(0);
+    expect(Object.values(statsLv3.statBonuses).reduce((a, b) => a + b, 0)).toBe(3);
+
+    // Sinergia universal entre qualquer par com 40+ de afinidade
     const sup = createInitialCampaign(1000, [call], { mode: 'supernovas' });
     const pairKey = 'agent_onfire::agent_void';
     const evalCombo = evaluateTeamForCall(
@@ -233,8 +271,8 @@ describe('Progressão Procedural a partir do Nível 0, Habilidades (1/3/5/10) e 
       { agentId: 'agent_onfire', slot: 1 },
     ]);
     sup = advanceCampaignTime(d.state, 8000, { calls: [], randomFn: () => 0.01 });
-    expect(getPairAffinity(sup.pairAffinities, 'agent_tyler', 'agent_onfire')).toBe(
-      GAME_CONFIG.affinity.gainOnSuccess,
+    expect(getPairAffinity(sup.pairAffinities, 'agent_tyler', 'agent_onfire')).toBeGreaterThanOrEqual(
+      6,
     );
     expect(Object.keys(sup.pairAffinities).some((k) => k.includes('agent_nick'))).toBe(false);
 
@@ -307,7 +345,7 @@ describe('Fases Dia/Turno vs Entre Turnos — Instalações de Bônus Único, Li
     expect(upgradeFacilityAction(state, 'roster_expansion').ok).toBe(false);
 
     const satBefore = state.agents.find((a) => a.id === 'agent_eddie')!.satisfaction;
-    const chatRes = talkToHeroAction(state, 'agent_eddie', 'agent_eddie_opt_solo');
+    const chatRes = talkToHeroAction(state, 'agent_eddie', 'agent_eddie_opt_empathy');
     expect(chatRes.ok).toBe(true);
     expect(chatRes.state.agents.find((a) => a.id === 'agent_eddie')!.satisfaction).toBeGreaterThan(
       satBefore,
@@ -1016,5 +1054,108 @@ describe('Assistência de RNG, Complicações, Tempo e Regras de Despacho', () =
     });
     expect(afterPreSpider.departedHeroIds).toContain('agent_trevor');
     expect(afterPreSpider.agents.some((a) => a.id === 'agent_trevor')).toBe(false);
+  });
+});
+
+describe('Rádio de Campo ao Vivo, Hai "Dumbell", 4 Opções Reativas e Exclusividade Romântica', () => {
+  it('atualiza Hai Nguyen com codinome Dumbell e falas de quebra da quarta parede', () => {
+    const hai = ALL_VICA_HEROES.find((h) => h.id === 'agent_hai')!;
+    expect(hai.name).toBe('Hai Nguyen');
+    expect(hai.codename).toBe('Dumbell');
+
+    const camp = createInitialCampaign(1000, VICA_CALLS, {
+      mode: 'custom',
+      customHeroIds: ['agent_hai', 'agent_eddie', 'agent_nick', 'agent_sofia', 'agent_trevor'],
+    });
+    const radioRes = sendOperatorRadioMessageAction(camp, 'agent_hai', 'Como estão as coisas aí, Dumbell?');
+    expect(radioRes.ok).toBe(true);
+    expect(radioRes.state.shiftChatter.some((c) => c.agentId === 'agent_hai')).toBe(true);
+
+    const inter = enterIntermissionAction(camp);
+    const dlg = getHeroDialogue('agent_hai', 'Dumbell', inter.agents, 1, inter.pairAffinities, {
+      recentReports: inter.reports,
+      social: inter.social,
+    });
+    expect(dlg.options).toHaveLength(4);
+    expect(dlg.greeting.toLowerCase()).toContain('dumbell');
+  });
+
+  it('permite conversar em tempo real no rádio durante o turno sem falas pré-programadas aleatórias', () => {
+    let camp = createInitialCampaign(1000, VICA_CALLS, { mode: 'skyfall' });
+    // Avançar tempo ocioso não gera falas pré-programadas aleatórias
+    camp = advanceCampaignTime(camp, 35_000, { calls: [], randomFn: () => 0.99 });
+    expect(camp.shiftChatter.filter((c) => c.kind === 'banter')).toHaveLength(0);
+
+    // Operador envia mensagem ao vivo no rádio e recebe resposta reativa do herói
+    const res = sendOperatorRadioMessageAction(camp, 'agent_eddie', 'Ótimo trabalho hoje, Playlist!');
+    expect(res.ok).toBe(true);
+    expect(res.state.shiftChatter.some((c) => c.kind === 'operator_radio')).toBe(true);
+    expect(res.state.shiftChatter.some((c) => c.agentId === 'agent_eddie')).toBe(true);
+  });
+
+  it('gera 4 opções reativas (positivas, neutras e negativas conforme a personalidade do herói)', () => {
+    const camp = createInitialCampaign(1000, VICA_CALLS, { mode: 'skyfall' });
+    const inter = enterIntermissionAction(camp);
+    const eddieDlg = getHeroDialogue('agent_eddie', 'Playlist', inter.agents, 1, inter.pairAffinities, {
+      recentReports: inter.reports,
+      social: inter.social,
+    });
+    expect(eddieDlg.options).toHaveLength(4);
+    expect(eddieDlg.options.some((o) => o.reactionTone === 'positive')).toBe(true);
+    expect(eddieDlg.options.some((o) => o.reactionTone === 'negative')).toBe(true);
+
+    // Escolher uma opção registra resposta e aplica efeito sem quebrar
+    const talkRes = talkToHeroAction(inter, 'agent_eddie', eddieDlg.options[0].id);
+    expect(talkRes.ok).toBe(true);
+    expect(talkRes.responseText).toBeTruthy();
+  });
+
+  it('impõe exclusividade romântica estrita para Eddie⇄Scarlet e Yuriko⇄Touchdown', () => {
+    expect(getExclusivePartnerId('agent_eddie')).toBe('agent_ember');
+    expect(getExclusivePartnerId('agent_ember')).toBe('agent_eddie');
+    expect(getExclusivePartnerId('agent_yuriko')).toBe('agent_nick');
+    expect(getExclusivePartnerId('agent_nick')).toBe('agent_yuriko');
+
+    const camp = createInitialCampaign(1000, VICA_CALLS, {
+      mode: 'custom',
+      customHeroIds: ['agent_eddie', 'agent_ember', 'agent_yuriko', 'agent_nick', 'agent_sofia'],
+    });
+    const eddie = camp.agents.find((a) => a.id === 'agent_eddie')!;
+    const ember = camp.agents.find((a) => a.id === 'agent_ember')!;
+    const yuriko = camp.agents.find((a) => a.id === 'agent_yuriko')!;
+    const nick = camp.agents.find((a) => a.id === 'agent_nick')!;
+    const sofia = camp.agents.find((a) => a.id === 'agent_sofia')!;
+
+    // Casais exclusivos são elegíveis entre si
+    expect(evaluateRomanceEligibility(eddie, ember).eligible).toBe(true);
+    expect(evaluateRomanceEligibility(yuriko, nick).eligible).toBe(true);
+
+    // Nenhum dos 4 aceita flerte/romance com terceiros!
+    expect(evaluateRomanceEligibility(eddie, sofia).eligible).toBe(false);
+    expect(evaluateRomanceEligibility(ember, nick).eligible).toBe(false);
+    expect(evaluateRomanceEligibility(yuriko, eddie).eligible).toBe(false);
+    expect(evaluateRomanceEligibility(nick, sofia).eligible).toBe(false);
+
+    // Eddie ⇄ Scarlet e Yuriko ⇄ Touchdown evoluem progressivamente ('spark' -> 'dating') com múltiplas interações!
+    const social = camp.social!;
+    const blockedRes = advancePairRomance(social, eddie, sofia, 90, 50, 2);
+    expect(blockedRes.accepted).toBe(false);
+    expect(blockedRes.exclusiveBlocked).toBe(true);
+
+    const sparkRes = advancePairRomance(social, eddie, ember, 40, 25, 2);
+    expect(sparkRes.accepted).toBe(true);
+    expect(sparkRes.newStage).toBe('spark');
+
+    const datingRes = advancePairRomance(sparkRes.social, eddie, ember, 80, 45, 3);
+    expect(datingRes.accepted).toBe(true);
+    expect(datingRes.newStage).toBe('dating');
+
+    const yurikoSpark = advancePairRomance(datingRes.social, yuriko, nick, 40, 30, 2);
+    expect(yurikoSpark.accepted).toBe(true);
+    expect(yurikoSpark.newStage).toBe('spark');
+
+    const yurikoDating = advancePairRomance(yurikoSpark.social, yuriko, nick, 80, 45, 3);
+    expect(yurikoDating.accepted).toBe(true);
+    expect(yurikoDating.newStage).toBe('dating');
   });
 });

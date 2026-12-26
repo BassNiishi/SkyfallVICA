@@ -231,7 +231,18 @@ export interface ShiftChatterEntry {
   codename: string;
   accentColor: string;
   text: string;
-  kind: 'banter' | 'wander' | 'flirt' | 'spy' | 'dispatch' | 'story' | 'conflict' | 'boss' | 'social';
+  kind:
+    | 'banter'
+    | 'wander'
+    | 'flirt'
+    | 'spy'
+    | 'dispatch'
+    | 'story'
+    | 'conflict'
+    | 'boss'
+    | 'social'
+    | 'operator_radio'
+    | 'romance';
 }
 
 export interface BossBattleHistoryEntry {
@@ -255,6 +266,8 @@ export interface BossBattleHistoryEntry {
 // =========================================================================
 // SISTEMA DE INTELIGÊNCIA SOCIAL, MEMÓRIA E NARRATIVA DINÂMICA
 // =========================================================================
+export type RomanceStage = 'none' | 'spark' | 'dating';
+
 export interface HeroPairRelation {
   friendship: number; // 0..100
   trust: number; // 0..100
@@ -263,6 +276,12 @@ export interface HeroPairRelation {
   resentment: number; // 0..100
   admiration: number; // 0..100
   attraction: number; // 0..100
+  /** Estágio romântico atual do par ('none' | 'spark' | 'dating') */
+  romanceStage?: RomanceStage;
+  /** Se verdadeiro, este par possui exclusividade romântica canônica */
+  romanceExclusive?: boolean;
+  /** Turno em que o casal entrou oficialmente em relacionamento */
+  romanceStartedShift?: number;
 }
 
 export interface OperatorRelation {
@@ -416,7 +435,14 @@ export interface AffinityTier {
   bonusSuccessChance: number;
 }
 
+export type SynergyBonusMode = 'chance' | 'stats';
+
 export interface SynergyEffect {
+  /** Regra estrita: toda sinergia concede OU taxa de acerto ('chance') OU atributos ('stats') — nunca ambos */
+  bonusMode?: SynergyBonusMode;
+  /** Atributo(s) escalados quando bonusMode === 'stats' (Nv.1 +1, Nv.2 +2, Nv.3 +3 MÁXIMO) */
+  primaryStat?: StatKey;
+  secondaryStat?: StatKey;
   successChanceFlat?: number;
   statBonuses?: Partial<StatVector>;
   travelReductionPct?: number;
@@ -579,6 +605,10 @@ export interface ActiveSynergySummary {
   name: string;
   description: string;
   bonusChance: number;
+  statBonuses?: Partial<StatVector>;
+  bonusMode?: SynergyBonusMode;
+  synergyLevel?: 1 | 2 | 3;
+  compatibilityLabel?: string;
   isAffinityCombo?: boolean;
 }
 
@@ -780,6 +810,8 @@ export interface CampaignState {
   gameOverReason?: string;
   /** Falas e interações ao vivo durante o turno */
   shiftChatter: ShiftChatterEntry[];
+  /** Controle suave de cooldown de impacto mecânico do rádio ao vivo por herói */
+  lastRadioEffectMsByHero?: Record<string, number>;
   agents: AgentState[];
   calls: CallInstance[];
   dispatches: DispatchRecord[];
