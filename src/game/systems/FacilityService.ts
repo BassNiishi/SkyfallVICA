@@ -13,6 +13,8 @@ export interface FacilityBonuses {
   offlineXpPerShift: number;
   statLabSessionsPerIntermission: number;
   extraIntermissionChats: number;
+  /** Nível de inteligência de recrutamento (0 = sigiloso; 1..5 revela OVR, atributos, habilidades e dossiê completo) */
+  recruitmentIntelLevel: 0 | 1 | 2 | 3 | 4 | 5;
   creditsMultiplier: number;
   travelReductionPct: number;
   restReductionPct: number;
@@ -48,6 +50,7 @@ export function computeFacilityBonuses(facilities: FacilityLevels): FacilityBonu
   const dojo = Math.min(5, Math.max(0, facilities.offline_dojo ?? 0));
   const statLab = Math.min(5, Math.max(0, facilities.stat_lab ?? 0));
   const socialHub = Math.min(5, Math.max(0, facilities.social_hub ?? 0));
+  const intelScouting = Math.min(5, Math.max(0, facilities.intel_scouting ?? 0)) as 0 | 1 | 2 | 3 | 4 | 5;
   const lounge = Math.min(5, Math.max(0, facilities.lounge ?? 0));
   const rest = Math.min(5, Math.max(0, facilities.rest_quarters ?? 0));
   const med = Math.min(5, Math.max(0, facilities.medbay ?? 0));
@@ -61,6 +64,7 @@ export function computeFacilityBonuses(facilities: FacilityLevels): FacilityBonu
     offlineXpPerShift: OFFLINE_XP_CURVE[dojo],
     statLabSessionsPerIntermission: statLab,
     extraIntermissionChats: socialHub,
+    recruitmentIntelLevel: intelScouting,
     shiftSatisfactionBonus: LOUNGE_CURVE[lounge],
     restReductionPct: REST_CURVE[rest],
     freeMedbayHealUnlocked: med >= 1,

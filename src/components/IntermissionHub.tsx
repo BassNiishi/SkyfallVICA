@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { type BossDefinition } from '../data/bosses';
 import { getHeroDialogue, type DialogueReactionTone } from '../data/dialogues';
 import { VICA_FACILITIES } from '../data/facilities';
+import { getHeroSocialProfile } from '../data/socialProfiles';
+import { getExclusivePartnerId } from '../game/systems/RomanceService';
 import {
   buildScaledBossRecruitProfile,
   calculateHeroOvr,
@@ -126,6 +128,7 @@ export function IntermissionHub({
   ).length;
   const totalFacilityLevels = Object.values(state.facilities).reduce<number>((a, b) => a + b, 0);
   const facBonuses = computeFacilityBonuses(state.facilities);
+  const intelLevel = facBonuses.recruitmentIntelLevel;
   const maxIntermissionChats =
     GAME_CONFIG.intermission.chatsPerIntermission + facBonuses.extraIntermissionChats;
   const pendingSocialScenes = (state.social?.breakScenes ?? []).filter((s) => !s.resolved).length;
@@ -1043,8 +1046,39 @@ export function IntermissionHub({
                         : 'No Modo Livre, contrate qualquer um dos heróis oficiais disponíveis na pool da VICA.'}
               </span>
             </div>
-            <span className="badge badge-emerald">Verba: ${state.credits}</span>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <span className={`badge ${intelLevel > 0 ? 'badge-cyan' : 'badge-muted'}`}>
+                🔍 Inteligência de Triagem: Nv.{intelLevel}/5
+              </span>
+              {intelLevel < 5 && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => onChangeTab('facilities')}
+                >
+                  🏗 Aprimorar Triagem
+                </button>
+              )}
+              <span className="badge badge-emerald">Verba: ${state.credits}</span>
+            </div>
           </div>
+
+          {intelLevel < 5 && (
+            <div className="banner banner-info" style={{ fontSize: '0.78rem' }}>
+              <span>
+                🔍 <strong>Dossiês Sigilosos (Triagem Nv.{intelLevel}/5):</strong>{' '}
+                {intelLevel === 0
+                  ? 'Os atributos, habilidades e perfil técnico dos candidatos estão ocultos. Construa o Setor de Inteligência & Triagem em Instalações para revelá-los!'
+                  : intelLevel === 1
+                    ? 'OVR, raridade e o maior atributo revelados. Aprimore para Nv.2 para ver todos os 5 atributos.'
+                    : intelLevel === 2
+                      ? 'Todos os 5 atributos revelados. Aprimore para Nv.3 para revelar habilidades iniciais (Nv.1/Nv.3).'
+                      : intelLevel === 3
+                        ? 'Habilidades iniciais reveladas. Aprimore para Nv.4 para ver todas as 4 habilidades.'
+                        : 'Todas as habilidades reveladas. Aprimore para Nv.5 para o Dossiê Completo (psicologia, lealdade e alertas ocultos).'}
+              </span>
+            </div>
+          )}
 
           {/* MODO ALEATÓRIO: Recrutamento Aleatório por Raridade (OVR) */}
           {state.campaignMode === 'random' && (
@@ -1153,7 +1187,11 @@ export function IntermissionHub({
                     <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
                       {bucket.remainingHeroes.length > 0
                         ? bucket.remainingHeroes
-                            .map((h) => `${h.codename} (OVR ${calculateHeroOvr(h.baseStats)})`)
+                            .map((h) =>
+                              intelLevel >= 1
+                                ? `${h.codename} (OVR ${calculateHeroOvr(h.baseStats)})`
+                                : `${h.codename} (OVR ??)`,
+                            )
                             .join(', ')
                         : 'Todos já contratados!'}
                     </div>
@@ -1205,6 +1243,30 @@ export function IntermissionHub({
                   const previewStats = scaledPreview ? scaledPreview.stats : hero.baseStats;
                   const previewOvr = calculateHeroOvr(previewStats);
                   const rarity = getHeroRarity(hero);
+                  const topStatKey = [...ALL_STAT_KEYS].sort(
+                    (a, b) => previewStats[b] - previewStats[a],
+                  )[0];
+                  const socialProf = intelLevel >= 5 ? getHeroSocialProfile(hero.id) : null;
+                  const initialSatEst =
+                    hero.initialSatisfaction ??
+                    (hero.unlockAfterBossId
+                      ? GAME_CONFIG.satisfaction.initialExBoss
+                      : hero.faction === 'os_piores'
+                        ? GAME_CONFIG.satisfaction.initialOsPiores
+                        : GAME_CONFIG.satisfaction.initialRecruit);
+                  const hiddenAlerts: string[] = [];
+                  if (hero.startsAsSpy) hiddenAlerts.push('⚠ Alerta Crítico: Suspeita de espionagem/sabotagem');
+                  if (hero.refusesWomen) hiddenAlerts.push('⚠ Comportamento: Recusa atuar ou conversar com mulheres');
+                  if (hero.startsDrunk) hiddenAlerts.push('🍺 Alerta: Alcoolismo severo (requer sangue para sobriedade)');
+                  if (hero.randomStatOnLevelUp) hiddenAlerts.push('🎲 Mutação Caótica: Atributos sobem aleatoriamente');
+                  if (getExclusivePartnerId(hero.id)) hiddenAlerts.push('🔒 Vínculo: Exclusividade romântica canônica');
+
+                  const CAT_LABELS: Record<string, string> = {
+                    disaster: 'Desastre',
+                    crime: 'Crime',
+                    terrorism: 'Terrorismo',
+                    calamity: 'Calamidade',
+                  };
 
                   return (
                     <article
@@ -1225,13 +1287,15 @@ export function IntermissionHub({
                         <div style={{ flex: 1 }}>
                           <div style={{ fontWeight: 700, fontSize: '0.94rem' }}>{hero.name}</div>
                           <div className="hero-codename" style={{ color: hero.portraitPlaceholder.accentColor }}>
-                            "{hero.codename}" • OVR {previewOvr}
+                            "{hero.codename}" • {intelLevel >= 1 ? `OVR ${previewOvr}` : 'OVR ??'}
                           </div>
                           <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                             {hero.title} •{' '}
-                            {scaledPreview
-                              ? `Escala +${hero.scaleOvrBonusOverTeam} OVR acima do time (Nv.${scaledPreview.level})`
-                              : `Entra no Nv.${hero.startingLevel ?? 0} • ${rarity.label}`}
+                            {intelLevel >= 1
+                              ? scaledPreview
+                                ? `Escala +${hero.scaleOvrBonusOverTeam} OVR acima do time (Nv.${scaledPreview.level})`
+                                : `Entra no Nv.${hero.startingLevel ?? 0} • ${rarity.label}`
+                              : 'Classificação & Nível: SIGILOSO'}
                           </div>
                         </div>
                         <span className={`badge ${lockReason ? 'badge-rose' : 'badge-amber'}`}>
@@ -1253,37 +1317,109 @@ export function IntermissionHub({
                         {hero.description}
                       </p>
 
+                      {/* Atributos: Sigilosos no Nv.0, só o maior no Nv.1, todos os 5 a partir do Nv.2 */}
                       <div className="hero-stats-grid">
-                        {ALL_STAT_KEYS.map((key) => (
-                          <div key={key} className="stat-chip">
-                            <span className="stat-chip-label">{STAT_SHORT_LABELS[key]}</span>
-                            <span className="stat-chip-val">{previewStats[key]}</span>
-                          </div>
-                        ))}
+                        {ALL_STAT_KEYS.map((key) => {
+                          const revealed = intelLevel >= 2 || (intelLevel === 1 && key === topStatKey);
+                          return (
+                            <div
+                              key={key}
+                              className="stat-chip"
+                              style={!revealed ? { opacity: 0.6 } : undefined}
+                            >
+                              <span className="stat-chip-label">{STAT_SHORT_LABELS[key]}</span>
+                              <span
+                                className="stat-chip-val"
+                                style={!revealed ? { color: 'var(--text-muted)' } : undefined}
+                              >
+                                {revealed ? previewStats[key] : '?'}
+                              </span>
+                            </div>
+                          );
+                        })}
                       </div>
 
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                        {hero.abilities.map((ab) => (
-                          <div
-                            key={ab.id}
-                            className="ability-mini"
-                            style={{
-                              borderLeftColor:
-                                scaledPreview && scaledPreview.level >= ab.unlockLevel
-                                  ? hero.portraitPlaceholder.accentColor
-                                  : 'var(--border-subtle)',
-                            }}
-                          >
-                            <strong>
-                              {scaledPreview && scaledPreview.level >= ab.unlockLevel
-                                ? `[Nv.${ab.unlockLevel}] `
-                                : `🔒 [Nv.${ab.unlockLevel}] `}
-                              {ab.name}:
-                            </strong>{' '}
-                            {ab.description}
+                      {/* Habilidades: ocultas em Nv.0-2, Nv.1+3 em Nv.3, todas as 4 em Nv.4+ */}
+                      {intelLevel < 3 ? (
+                        <div
+                          className="ability-mini"
+                          style={{ borderLeftColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+                        >
+                          <strong>🔒 Habilidades Classificadas:</strong>{' '}
+                          {intelLevel === 0
+                            ? 'Construa o Setor de Inteligência & Triagem (Nv.1–5) em Instalações para descriptografar atributos, habilidades e dossiê completo.'
+                            : 'Aprimore o Setor de Inteligência & Triagem para Nv.3+ para revelar as habilidades deste candidato.'}
+                        </div>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                          {hero.abilities.map((ab) => {
+                            const abilityVisible = intelLevel >= 4 || ab.unlockLevel <= 3;
+                            if (!abilityVisible) {
+                              return (
+                                <div
+                                  key={ab.id}
+                                  className="ability-mini"
+                                  style={{ borderLeftColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+                                >
+                                  <strong>🔒 [Nv.{ab.unlockLevel}] CLASSIFICADO:</strong> Aprimore o
+                                  Setor de Inteligência para Nv.4 para revelar.
+                                </div>
+                              );
+                            }
+                            return (
+                              <div
+                                key={ab.id}
+                                className="ability-mini"
+                                style={{
+                                  borderLeftColor:
+                                    scaledPreview && scaledPreview.level >= ab.unlockLevel
+                                      ? hero.portraitPlaceholder.accentColor
+                                      : 'var(--border-subtle)',
+                                }}
+                              >
+                                <strong>
+                                  {scaledPreview && scaledPreview.level >= ab.unlockLevel
+                                    ? `[Nv.${ab.unlockLevel}] `
+                                    : `🔒 [Nv.${ab.unlockLevel}] `}
+                                  {ab.name}:
+                                </strong>{' '}
+                                {ab.description}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {/* Dossiê Completo VICA (Nv.5 do Setor de Inteligência & Triagem) */}
+                      {intelLevel >= 5 && socialProf && (
+                        <div
+                          className="ability-mini"
+                          style={{
+                            borderLeftColor: 'var(--accent-cyan)',
+                            background: 'rgba(56, 189, 248, 0.06)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 3,
+                          }}
+                        >
+                          <strong style={{ color: 'var(--accent-cyan)' }}>
+                            🔍 Dossiê Completo VICA (Triagem Nv.5)
+                          </strong>
+                          <div>
+                            <strong>Lealdade inicial:</strong> {initialSatEst}% •{' '}
+                            <strong>Preferências:</strong>{' '}
+                            {hero.preferredCategories.map((c) => CAT_LABELS[c] ?? c).join(', ')}
                           </div>
-                        ))}
-                      </div>
+                          <div>
+                            <strong>Perfil:</strong> {socialProf.temperament} ({socialProf.values})
+                          </div>
+                          {hiddenAlerts.length > 0 && (
+                            <div style={{ color: '#fcd34d', fontWeight: 600 }}>
+                              {hiddenAlerts.join(' • ')}
+                            </div>
+                          )}
+                        </div>
+                      )}
 
                       <div style={{ marginTop: 'auto', paddingTop: 4 }}>
                         <button

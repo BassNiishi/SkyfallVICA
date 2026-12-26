@@ -46,6 +46,7 @@ import {
   evaluateRomanceEligibility,
   getExclusivePartnerId,
 } from '../src/game/systems/RomanceService';
+import { computeFacilityBonuses } from '../src/game/systems/FacilityService';
 import { evaluateComplicationOption } from '../src/game/systems/ComplicationResolver';
 import { resolveMissionProbability } from '../src/game/systems/ProbabilityResolver';
 import {
@@ -1228,5 +1229,21 @@ describe('Rádio de Campo ao Vivo, Hai "Dumbell", 4 Opções Reativas e Exclusiv
     );
     expect(lv5.ok).toBe(true);
     expect(lv5.state.facilities.stat_lab).toBe(5);
+  });
+
+  it('oculta status de recrutamento no Nv.0 e evolui Setor de Inteligência & Triagem do Nv.0 ao Nv.5', () => {
+    let state = enterIntermissionAction({
+      ...createInitialCampaign(1000, VICA_CALLS, { mode: 'custom' }),
+      credits: 20000,
+    });
+    expect(computeFacilityBonuses(state.facilities).recruitmentIntelLevel).toBe(0);
+
+    for (let lvl = 1; lvl <= 5; lvl += 1) {
+      const res = upgradeFacilityAction(state, 'intel_scouting');
+      expect(res.ok).toBe(true);
+      state = res.state;
+      expect(state.facilities.intel_scouting).toBe(lvl);
+      expect(computeFacilityBonuses(state.facilities).recruitmentIntelLevel).toBe(lvl);
+    }
   });
 });

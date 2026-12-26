@@ -398,6 +398,7 @@ export type FacilityId =
   | 'offline_dojo'
   | 'stat_lab'
   | 'social_hub'
+  | 'intel_scouting'
   | 'lounge'
   | 'rest_quarters'
   | 'medbay'

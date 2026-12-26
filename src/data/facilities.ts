@@ -90,6 +90,42 @@ export const VICA_FACILITIES: readonly FacilityDefinition[] = [
     ],
   },
   {
+    id: 'intel_scouting',
+    name: 'Setor de Inteligência & Triagem',
+    icon: '🔍',
+    categoryLabel: 'Inteligência de Recrutamento',
+    description:
+      'Divisão secreta dedicada exclusivamente a descriptografar dossiês de candidatos a recrutamento — revelando OVR, atributos, habilidades e alertas comportamentais ocultos.',
+    levels: [
+      {
+        level: 1,
+        cost: 750,
+        summary: 'Revela OVR, raridade, nível inicial e o maior atributo de cada candidato no recrutamento.',
+      },
+      {
+        level: 2,
+        cost: 1500,
+        summary: 'Revela todos os 5 atributos (CMB, VIG, AGI, CAR, INT) dos candidatos a contratar.',
+      },
+      {
+        level: 3,
+        cost: 2500,
+        summary: 'Revela também as habilidades iniciais (Nv.1 e Nv.3) dos candidatos.',
+      },
+      {
+        level: 4,
+        cost: 3800,
+        summary: 'Revela todas as 4 habilidades (Nv.1, Nv.3, Nv.5 e Suprema Nv.10) dos candidatos.',
+      },
+      {
+        level: 5,
+        cost: 5400,
+        summary:
+          'Dossiê Completo VICA: revela também perfil psicológico, lealdade inicial, especialidades e alertas ocultos (espião, fobia, caos, etc.).',
+      },
+    ],
+  },
+  {
     id: 'lounge',
     name: 'Área de Lazer',
     icon: '🛋',
@@ -196,6 +232,7 @@ export const INITIAL_FACILITIES: FacilityLevels = {
   offline_dojo: 0,
   stat_lab: 0,
   social_hub: 0,
+  intel_scouting: 0,
   lounge: 0,
   rest_quarters: 0,
   medbay: 0,
