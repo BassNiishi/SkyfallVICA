@@ -28,6 +28,50 @@ export interface RealizedUtterance {
   isSilence: boolean;
 }
 
+/**
+ * Formata qualquer fala da Remix (Carmen Tulipp): ela gagueja e NUNCA termina a frase,
+ * deixando sempre um pedaço faltando no final (sem dizer "ah deixa pra lá" nem "esquece").
+ */
+export function formatRemixIncompleteSpeech(rawText: string): string {
+  const hasQuotes = rawText.startsWith('"') && rawText.endsWith('"');
+  const clean = rawText
+    .replace(/^"|"$/g, '')
+    .replace(/\s*\*[^*]+\*\s*/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!clean) return hasQuotes ? '"E-eu..."' : 'E-eu...';
+
+  const words = clean.split(' ').filter(Boolean);
+  const keepCount =
+    words.length <= 2
+      ? words.length
+      : Math.max(2, Math.min(words.length - 2, Math.ceil(words.length * 0.62)));
+  const sliced = words.slice(0, keepCount);
+
+  const stuttered = sliced.map((w, idx) => {
+    const cleanLead = w.replace(/^[.,!?;:—-]+/, '');
+    if (!cleanLead || !/^[a-zA-ZÀ-ÿ]/.test(cleanLead)) return w;
+    if (idx === 0 || idx === 2 || idx === sliced.length - 1) {
+      if (/^[a-zA-ZÀ-ÿ]-[a-zA-ZÀ-ÿ]/i.test(cleanLead)) return w;
+      const firstChar = cleanLead[0];
+      return `${firstChar}-${firstChar.toLowerCase()}${cleanLead.slice(1)}`;
+    }
+    return w;
+  });
+
+  const lastIdx = stuttered.length - 1;
+  const lastWord = stuttered[lastIdx].replace(/[.!?…,:;]+$/g, '');
+  if (lastWord.length >= 6) {
+    stuttered[lastIdx] = lastWord.slice(0, Math.max(4, lastWord.length - 2));
+  } else {
+    stuttered[lastIdx] = lastWord;
+  }
+
+  const body = `${stuttered.join(' ')}...`;
+  return hasQuotes ? `"${body}"` : body;
+}
+
 /** Aplica assinaturas verbais obrigatórias dos personagens com quirk de fala único */
 export function applySignatureVoice(
   hero: AgentState,
@@ -39,11 +83,7 @@ export function applySignatureVoice(
     return `"Ernesto Raimundo Venceslau Armando da Silva." — 🦜 Maya: "${clean}"`;
   }
   if (hero.id === 'agent_remix' && !rawText.startsWith('*')) {
-    const clean = rawText.replace(/^"|"$/g, '');
-    const words = clean.split(' ');
-    const slice = words.slice(0, Math.max(3, Math.min(words.length - 1, 7))).join(' ');
-    const stutter = slice.replace(/^([a-zA-ZÀ-ÿ])/, '$1-$1');
-    return `"${stutter}... a-ah, d-deixa..."`;
+    return formatRemixIncompleteSpeech(rawText);
   }
   if (hero.id === 'agent_reaver' && !rawText.startsWith('*') && !rawText.includes('Reaver')) {
     const clean = rawText.replace(/^"|"$/g, '');

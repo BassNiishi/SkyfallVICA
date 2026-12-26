@@ -37,7 +37,10 @@ import {
 } from './social/ConversationDirector';
 import { planSocialInitiative } from './social/IntentPlanner';
 import { evaluateAutonomousRomanticScene } from './social/RomanticAutonomyEngine';
-import { applySignatureVoice } from './social/UtteranceRealizer';
+import {
+  applySignatureVoice,
+  formatRemixIncompleteSpeech,
+} from './social/UtteranceRealizer';
 import { g, groupAll, pairGroup } from './social/PronounHelper';
 
 export function getVillainRelationKey(heroId: string, bossId: string): string {
@@ -683,7 +686,7 @@ export function generateHeroBossReplies(
         agent_hai: `${hero.codename}: "Clássico chefe com Fase 2! Ei jogador, torce aí que agora o negócio ficou sério!"`,
         agent_void: `${hero.codename}: "Pode liberar o poder que tiver, ${boss.name} — ainda não chega aos meus pés!"`,
         agent_ervas: `E.R.V.A.S.: "Ernesto Raimundo Venceslau Armando da Silva!" — 🦜 Maya: "Ele disse pra segurar firme que o bicho ficou furioso!"`,
-        agent_remix: `${hero.codename}: "C-cuidado q-que e-ele... a-ah, desvia logo!"`,
+        agent_remix: `${hero.codename}: "C-cuidado q-que e-ele tá v-vindo c-com t-tud..."`,
       };
       if (phase2Map[hero.id]) return phase2Map[hero.id];
       return `${hero.codename}: "Mantenham a guarda alta — ${boss.name} está indo com tudo agora!"`;
@@ -719,7 +722,7 @@ export function generateHeroBossReplies(
       agent_kael: `${hero.codename}: "...Não vou deixar você passar daqui."`,
       agent_cornelio: `${hero.codename}: "Como ousa subestimar meus 30 centímetros de pura imponência, ${boss.name}?! Vai pagar caro!"`,
       agent_espremedor: `${hero.codename}: "Pode rir se quiser, ${boss.name} — quero ver continuar rindo depois de sentir meus dedões!"`,
-      agent_remix: `${hero.codename}: "V-você v-vai s-se a-arrepender, ${boss.name}, e-eu... a-ah, deixa, v-vamos lutar!"`,
+      agent_remix: `${hero.codename}: "V-você v-vai s-se a-arrepender, ${boss.name}, e-eu v-vou t-te..."`,
       agent_ervas: `E.R.V.A.S.: "Ernesto Raimundo Venceslau Armando da Silva!" — 🦜 Maya: "Ele mandou avisar que sua bravata não assusta ninguém, ${boss.name}!"`,
       agent_focototal: `${hero.codename}: "Tô de olho em você, ${boss.name}! ...Quer dizer, um olho em você e o outro naquela árvore ali!"`,
       agent_latex: `${hero.codename}: "Ui, ${boss.name}, que tensão toda é essa? Deixa que eu te estico todinho!"`,
@@ -916,6 +919,9 @@ export function generateBreakSocialScenes(
   const speakErvasSafe = (agent: AgentState, normalText: string, parrotMeaning: string): string => {
     if (agent.id === 'agent_ervas') {
       return `"Ernesto Raimundo Venceslau Armando da Silva." — 🦜 Maya: "${parrotMeaning}"`;
+    }
+    if (agent.id === 'agent_remix') {
+      return formatRemixIncompleteSpeech(normalText);
     }
     return normalText;
   };
@@ -1954,7 +1960,10 @@ export function resolveSocialSceneChoice(
       speakerId: hero.id,
       speakerName: hero.codename,
       accentColor: hero.portraitPlaceholder.accentColor,
-      text: reply,
+      text:
+        hero.id === 'agent_remix' && option.intent !== 'ignore'
+          ? formatRemixIncompleteSpeech(reply)
+          : reply,
     });
   }
 

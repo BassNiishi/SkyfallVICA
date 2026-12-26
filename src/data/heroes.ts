@@ -1771,7 +1771,7 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     title: 'Voz Supersônica Gaguejante',
     faction: 'os_piores',
     description:
-      'Possui um poder de voz supersônica devastador — mas apenas quando consegue concluir uma frase completa, algo praticamente impossível porque ela sempre acaba desistindo antes de terminar por conta da gagueira crônica, deixando sempre algo faltando no final.',
+      'Possui um poder de voz supersônica devastador — mas apenas quando consegue concluir uma frase completa, algo praticamente impossível porque a gagueira crônica a impede de finalizar qualquer frase, sempre deixando um pedaço faltando no final.',
     portraitPlaceholder: {
       initials: 'CT',
       code: 'PIO-08',

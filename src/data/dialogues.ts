@@ -15,6 +15,7 @@ import {
 import { getHeroSocialProfile } from './socialProfiles';
 import { ALL_VICA_HEROES } from './heroes';
 import { g, pairGroup, type HeroGenderLike } from '../game/systems/social/PronounHelper';
+import { formatRemixIncompleteSpeech } from '../game/systems/social/UtteranceRealizer';
 
 export type DialogueReactionTone = 'positive' | 'neutral' | 'negative';
 
@@ -448,10 +449,10 @@ const HERO_PROFILES: Record<string, HeroSoloProfile> = {
   },
   agent_remix: {
     greeting:
-      'O-oi, o-o-operador! Eu t-tava t-treinando a r-respiração pra s-soltar uma f-frase... a-ah, esquece, deixa pra lá...',
+      'O-oi, o-o-operador! Eu t-tava t-treinando a r-respiração pra c-conseguir s-soltar uma f-fra...',
     soloOptionLabel: '"Sem pressa, Carmen. Respira no seu ritmo — sua voz já ajuda muito a equipe."',
     soloOptionResponse:
-      'O-obrigada! C-com você... s-sem pressão... eu c-consigo quase t-termi... *suspira e sorri tímida* ...enfim, valeu!',
+      'O-obrigada! C-com você... s-sem pressão... eu q-quase c-consigo t-termi...',
     soloSatDelta: 14,
     preferredPartners: ['agent_espremedor', 'agent_eddie', 'agent_onfire'],
   },
@@ -554,10 +555,7 @@ function formatHeroSpeech(agentId: string, text: string, mayaTranslation?: strin
     return `Ernesto Raimundo Venceslau Armando da Silva. — 🦜 Maya: "${mayaTranslation ?? text}"`;
   }
   if (agentId === 'agent_remix') {
-    const clean = text.replace(/^"|"$/g, '');
-    const words = clean.split(' ');
-    const cut = words.slice(0, Math.max(3, Math.min(words.length - 1, 7))).join(' ');
-    return `${cut.replace(/^([a-zA-ZÀ-ÿ])/, '$1-$1')}... a-ah, d-deixa...`;
+    return formatRemixIncompleteSpeech(text);
   }
   return text;
 }

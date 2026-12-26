@@ -30,6 +30,7 @@ import { planCommunicativeIntent, planSocialInitiative } from './social/IntentPl
 import { getHeroUtteranceHistory, recordHeroUtterance } from './social/RepetitionGuard';
 import { interpretHeroSubtext } from './social/SubtextInterpreter';
 import {
+  formatRemixIncompleteSpeech,
   interpretOperatorMessageForHero,
   realizeSocialUtterance,
 } from './social/UtteranceRealizer';
@@ -119,10 +120,7 @@ function applyCharacterSpeechQuirk(hero: AgentState, baseReply: string, mayaTran
     return `"Ernesto Raimundo Venceslau Armando da Silva." — 🦜 Maya: "${mayaTranslation ?? baseReply}"`;
   }
   if (hero.id === 'agent_remix') {
-    const trimmed = baseReply.replace(/^"|"$/g, '');
-    const words = trimmed.split(' ');
-    const cut = words.slice(0, Math.max(3, Math.min(words.length - 1, 7))).join(' ');
-    return `"${cut.replace(/^([a-zA-ZÀ-ÿ])/, '$1-$1')}... a-ah, d-deixa pra lá..."`;
+    return formatRemixIncompleteSpeech(baseReply);
   }
   return baseReply;
 }

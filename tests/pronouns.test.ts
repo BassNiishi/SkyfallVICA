@@ -16,6 +16,7 @@ import {
 } from '../src/game/systems/social/PronounHelper';
 import { evaluateAutonomousRomanticScene } from '../src/game/systems/social/RomanticAutonomyEngine';
 import {
+  formatRemixIncompleteSpeech,
   interpretOperatorMessageForHero,
   realizeSocialUtterance,
 } from '../src/game/systems/social/UtteranceRealizer';
@@ -293,5 +294,40 @@ describe('Sistema de Pronomes e Concordância Gramatical de Gênero', () => {
     expect(combined).toContain('Deixá-las');
     expect(combined).not.toContain('Deixá-los');
     expect(combined).not.toContain('nós dois');
+  });
+
+  it('Remix (Carmen) gagueja e nunca termina frase nenhuma nem diz "deixa pra lá"/"esquece"', () => {
+    const remix = makeAgent('agent_remix');
+    const pedro = makeAgent('agent_pedro');
+
+    const formatted = formatRemixIncompleteSpeech(
+      '"Estou chegando no setor para conter a ocorrência com a equipe."',
+    );
+    expect(formatted.endsWith('..."')).toBe(true);
+    expect(formatted.toLowerCase()).not.toContain('deixa');
+    expect(formatted.toLowerCase()).not.toContain('esquece');
+    expect(formatted).not.toContain('equipe');
+
+    const dlg = getHeroDialogue('agent_remix', 'Remix', [remix, pedro], 2, {});
+    const remixLines = [dlg.greeting, ...dlg.options.map((o) => o.response)];
+    for (const line of remixLines) {
+      const clean = line.replace(/"$/g, '').trim();
+      expect(clean.endsWith('...')).toBe(true);
+      expect(clean.toLowerCase()).not.toContain('deixa');
+      expect(clean.toLowerCase()).not.toContain('esquece');
+    }
+
+    for (const stage of ['none', 'spark', 'dating'] as const) {
+      const conv = buildPairConversation(remix, pedro, {
+        affinityPoints: 80,
+        romanceStage: stage,
+        context: 'break',
+        variationIndex: 0,
+      });
+      const remixSpeech = conv.lines.find((l) => l.speakerId === 'agent_remix')?.text ?? '';
+      expect(remixSpeech.endsWith('..."')).toBe(true);
+      expect(remixSpeech.toLowerCase()).not.toContain('deixa');
+      expect(remixSpeech.toLowerCase()).not.toContain('esquece');
+    }
   });
 });
