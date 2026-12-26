@@ -78,6 +78,8 @@ export function App() {
     markReportsRead,
     toggleRngAssistance,
     applySecretCode,
+    setPairRelationship,
+    injectPairTestDialogue,
     startNextShift,
     completeBossBattle,
     dismissBossUnlockBanner,
@@ -306,6 +308,7 @@ export function App() {
             onSetSpeed={setSpeed}
             onStepForward={stepForwardSeconds}
             onOpenReports={() => handleOpenReports()}
+            onOpenAffinity={() => setShowAffinityModal(true)}
             onOpenSettings={() => setShowSettingsModal(true)}
             onReturnToMenu={handleReturnToMenu}
           />
@@ -614,6 +617,8 @@ export function App() {
               agents={state.agents}
               pairAffinities={state.pairAffinities}
               social={state.social}
+              onSetPairRelationship={setPairRelationship}
+              onInjectPairTestDialogue={injectPairTestDialogue}
               onClose={() => setShowAffinityModal(false)}
             />
           )}

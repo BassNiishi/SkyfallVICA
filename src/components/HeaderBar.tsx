@@ -12,6 +12,7 @@ interface HeaderBarProps {
   onSetSpeed: (speed: 1 | 2 | 4) => void;
   onStepForward: (sec: number) => void;
   onOpenReports: () => void;
+  onOpenAffinity: () => void;
   onOpenSettings: () => void;
   onReturnToMenu: () => void;
 }
@@ -33,6 +34,7 @@ export function HeaderBar({
   onSetSpeed,
   onStepForward,
   onOpenReports,
+  onOpenAffinity,
   onOpenSettings,
   onReturnToMenu,
 }: HeaderBarProps) {
@@ -119,6 +121,17 @@ export function HeaderBar({
               +10s
             </button>
           </div>
+        )}
+
+        {state.social?.relationshipEditorUnlocked && (
+          <button
+            type="button"
+            className="btn btn-amber"
+            onClick={onOpenAffinity}
+            title="Abrir Seletor & Testador de Relacionamentos"
+          >
+            💘 Relacionamentos
+          </button>
         )}
 
         <button type="button" className="btn" onClick={onOpenReports}>

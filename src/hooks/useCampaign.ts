@@ -12,12 +12,14 @@ import {
   enterIntermissionAction,
   giveBloodToVladAction,
   healAgentAction,
+  injectPairTestDialogueAction,
   recruitHeroAction,
   recruitRandomHeroAction,
   resolveComplicationChoice,
   resolveSocialSceneAction,
   selectShiftRosterAction,
   sendOperatorRadioMessageAction,
+  setHeroPairRelationshipAction,
   spendAgentStatPointAction,
   startNextShiftAction,
   talkToHeroAction,
@@ -28,9 +30,11 @@ import {
 import type {
   CampaignState,
   FacilityId,
+  RelationshipPresetKind,
   SlotAssignment,
   StatKey,
 } from '../game/models/types';
+import type { PairDialogueContext } from '../game/systems/PairDialogueBuilder';
 import {
   deleteSaveSlot,
   exportCampaignToJson,
@@ -505,6 +509,54 @@ export function useCampaign(isInGame: boolean) {
     [persistNow, showFeedback],
   );
 
+  const setPairRelationship = useCallback(
+    (
+      heroAId: string,
+      heroBId: string,
+      preset: RelationshipPresetKind,
+      forceOverride = false,
+    ): { ok: boolean; message: string; rejectionLine?: string } => {
+      const res = setHeroPairRelationshipAction(
+        stateRef.current,
+        heroAId,
+        heroBId,
+        preset,
+        forceOverride,
+      );
+      if (!res.ok) {
+        return { ok: false, message: res.message, rejectionLine: res.rejectionLine };
+      }
+      setState(res.state);
+      void persistNow(res.state);
+      showFeedback(res.message);
+      return { ok: true, message: res.message };
+    },
+    [persistNow, showFeedback],
+  );
+
+  const injectPairTestDialogue = useCallback(
+    (
+      heroAId: string,
+      heroBId: string,
+      context: PairDialogueContext,
+      variationIndex = 0,
+    ): boolean => {
+      const res = injectPairTestDialogueAction(
+        stateRef.current,
+        heroAId,
+        heroBId,
+        context,
+        variationIndex,
+      );
+      if (!res.ok) return false;
+      setState(res.state);
+      void persistNow(res.state);
+      showFeedback('📡 Conversa de teste transmitida no Rádio de Campo e salva no Histórico!');
+      return true;
+    },
+    [persistNow, showFeedback],
+  );
+
   const startNextShift = useCallback(
     (selectedHeroIds?: string[]) => {
       commitState(
@@ -605,6 +657,8 @@ export function useCampaign(isInGame: boolean) {
     markReportsRead,
     toggleRngAssistance,
     applySecretCode,
+    setPairRelationship,
+    injectPairTestDialogue,
     startNextShift,
     completeBossBattle,
     dismissBossUnlockBanner,

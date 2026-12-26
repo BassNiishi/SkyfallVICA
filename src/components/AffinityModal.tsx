@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { VICA_SYNERGIES } from '../data/synergies';
 import { getAffinityTier } from '../game/calculations/AgentStatsService';
 import {
@@ -11,12 +12,19 @@ import {
   ALL_STAT_KEYS,
   STAT_LABELS,
   type AgentState,
+  type RelationshipPresetKind,
   type SocialIntelligenceState,
 } from '../game/models/types';
+import {
+  buildPairConversation,
+  type PairDialogueContext,
+} from '../game/systems/PairDialogueBuilder';
 import { getPairAffinity, getPairAffinityKey } from '../game/systems/ProgressionService';
 import {
   computePairPersonalityCompatibility,
   computeRomanceStage,
+  evaluateRomanceEligibility,
+  getCanonicalFamilyBond,
   isExclusiveRomancePair,
 } from '../game/systems/RomanceService';
 import { HeroAvatarPlaceholder } from './HeroAvatarPlaceholder';
@@ -25,6 +33,18 @@ interface AffinityModalProps {
   agents: AgentState[];
   pairAffinities: Record<string, number>;
   social?: SocialIntelligenceState;
+  onSetPairRelationship?: (
+    heroAId: string,
+    heroBId: string,
+    preset: RelationshipPresetKind,
+    forceOverride?: boolean,
+  ) => { ok: boolean; message: string; rejectionLine?: string };
+  onInjectPairTestDialogue?: (
+    heroAId: string,
+    heroBId: string,
+    context: PairDialogueContext,
+    variationIndex?: number,
+  ) => boolean;
   onClose: () => void;
 }
 
@@ -37,8 +57,36 @@ const STYLE_DESC: Record<string, string> = {
   agent_reaver: 'Instinto Predador (+2 Combate)',
 };
 
-export function AffinityModal({ agents, pairAffinities, social, onClose }: AffinityModalProps) {
+const ELIG_REASON_LABELS: Record<string, string> = {
+  canonical_exclusive: '🔒 Par Exclusivo Canônico',
+  organic_compatible: '✨ Compatível para Romance',
+  symbiont_flirt: '👾 Química pelo Simbionte',
+  exclusive_locked: '🚫 Bloqueado (Exclusividade Canônica)',
+  orientation_mismatch: '🚫 Bloqueado (Orientação)',
+  background_incompatible: '🚫 Restrito (Vínculo/Background)',
+};
+
+export function AffinityModal({
+  agents,
+  pairAffinities,
+  social,
+  onSetPairRelationship,
+  onInjectPairTestDialogue,
+  onClose,
+}: AffinityModalProps) {
   const nick = agents.find((a) => a.id === 'agent_nick');
+  const editorUnlocked = Boolean(social?.relationshipEditorUnlocked);
+
+  const [heroAId, setHeroAId] = useState<string>(agents[0]?.id ?? '');
+  const [heroBId, setHeroBId] = useState<string>(agents[1]?.id ?? agents[0]?.id ?? '');
+  const [forceOverride, setForceOverride] = useState<boolean>(true);
+  const [previewContext, setPreviewContext] = useState<PairDialogueContext | 'rejection'>('radio');
+  const [variationIdx, setVariationIdx] = useState<number>(0);
+  const [editorFeedback, setEditorFeedback] = useState<{
+    ok: boolean;
+    message: string;
+    rejectionLine?: string;
+  } | null>(null);
 
   const pairs: Array<{ a: AgentState; b: AgentState; pts: number }> = [];
   for (let i = 0; i < agents.length; i++) {
@@ -50,9 +98,45 @@ export function AffinityModal({ agents, pairAffinities, social, onClose }: Affin
   }
   pairs.sort((x, y) => y.pts - x.pts);
 
+  const selA = agents.find((a) => a.id === heroAId) ?? agents[0];
+  const selB =
+    agents.find((a) => a.id === heroBId && a.id !== selA?.id) ??
+    agents.find((a) => a.id !== selA?.id);
+  const selPairKey = selA && selB ? getPairAffinityKey(selA.id, selB.id) : '';
+  const selRel = selPairKey ? social?.heroPairs?.[selPairKey] : undefined;
+  const selPts = selA && selB ? getPairAffinity(pairAffinities, selA.id, selB.id) : 0;
+  const noBounds = Boolean(social?.noRomanceBounds);
+  const selStage =
+    selA && selB ? computeRomanceStage(selA, selB, selRel, selPts, noBounds) : 'none';
+  const selCanonicalElig =
+    selA && selB ? evaluateRomanceEligibility(selA, selB, false) : null;
+  const selFamily = selA && selB ? getCanonicalFamilyBond(selA.id, selB.id) : null;
+
+  const previewConv =
+    selA && selB
+      ? buildPairConversation(selA, selB, {
+          relation: selRel,
+          affinityPoints: selPts,
+          romanceStage: selStage,
+          noBounds,
+          context: previewContext === 'rejection' ? 'radio' : previewContext,
+          callTitle: 'Ocorrência de Teste Tático',
+          variationIndex: variationIdx,
+          forceRejectionPreview: previewContext === 'rejection',
+        })
+      : null;
+
+  const applyPreset = (preset: RelationshipPresetKind) => {
+    if (!selA || !selB || !onSetPairRelationship) return;
+    const res = onSetPairRelationship(selA.id, selB.id, preset, forceOverride);
+    setEditorFeedback(res);
+    setPreviewContext('radio');
+    setVariationIdx((v) => v + 1);
+  };
+
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="affinity-title">
-      <div className="modal-card" style={{ maxWidth: 820 }}>
+      <div className="modal-card" style={{ maxWidth: 860 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
             <span className="badge badge-amber">Sinergias, Química & Relacionamentos</span>
@@ -64,6 +148,252 @@ export function AffinityModal({ agents, pairAffinities, social, onClose }: Affin
             ✕ Fechar
           </button>
         </div>
+
+        {/* SELETOR & TESTADOR DE RELACIONAMENTOS (liberado por código operacional) */}
+        {editorUnlocked && selA && selB && onSetPairRelationship && (
+          <section
+            style={{
+              background: 'rgba(244, 63, 94, 0.08)',
+              border: '1px solid rgba(244, 63, 94, 0.45)',
+              borderRadius: 12,
+              padding: 12,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+              <strong style={{ fontSize: '0.88rem', color: '#fda4af' }}>
+                💘 Seletor de Relacionamento & Testador de Diálogos
+              </strong>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                {selCanonicalElig && (
+                  <span className="badge badge-muted">
+                    {ELIG_REASON_LABELS[selCanonicalElig.reason] ?? selCanonicalElig.reason}
+                  </span>
+                )}
+                {selFamily && <span className="badge badge-cyan">🧬 Vínculo Familiar</span>}
+                {selStage === 'dating' ? (
+                  <span className="badge badge-rose">❤️ Namorando</span>
+                ) : selStage === 'spark' ? (
+                  <span className="badge badge-violet">💘 Clima Romântico</span>
+                ) : (
+                  <span className="badge badge-muted">Sem Romance Ativo</span>
+                )}
+              </div>
+            </div>
+
+            {/* Seleção do Par */}
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <select
+                className="dispatch-slot-select"
+                style={{ flex: '1 1 180px' }}
+                value={selA.id}
+                onChange={(e) => {
+                  setHeroAId(e.target.value);
+                  setEditorFeedback(null);
+                  setVariationIdx(0);
+                }}
+                aria-label="Selecionar Herói A"
+              >
+                {agents.map((ag) => (
+                  <option key={ag.id} value={ag.id}>
+                    {ag.codename} ({ag.name})
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                className="btn btn-sm"
+                title="Inverter ordem do par"
+                onClick={() => {
+                  const prevA = selA.id;
+                  setHeroAId(selB.id);
+                  setHeroBId(prevA);
+                  setVariationIdx((v) => v + 1);
+                }}
+              >
+                ⇄
+              </button>
+
+              <select
+                className="dispatch-slot-select"
+                style={{ flex: '1 1 180px' }}
+                value={selB.id}
+                onChange={(e) => {
+                  setHeroBId(e.target.value);
+                  setEditorFeedback(null);
+                  setVariationIdx(0);
+                }}
+                aria-label="Selecionar Herói B"
+              >
+                {agents
+                  .filter((ag) => ag.id !== selA.id)
+                  .map((ag) => (
+                    <option key={ag.id} value={ag.id}>
+                      {ag.codename} ({ag.name})
+                    </option>
+                  ))}
+              </select>
+            </div>
+
+            {/* Botões de Preset de Relacionamento */}
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+              <button type="button" className="btn btn-sm" onClick={() => applyPreset('neutral')}>
+                🤝 Neutro
+              </button>
+              <button type="button" className="btn btn-sm btn-danger" onClick={() => applyPreset('rivalry')}>
+                ⚡ Rivalidade
+              </button>
+              <button type="button" className="btn btn-sm btn-emerald" onClick={() => applyPreset('best_friends')}>
+                ✨ Melhores Amigos (100%)
+              </button>
+              <button type="button" className="btn btn-sm btn-amber" onClick={() => applyPreset('spark')}>
+                💘 Clima (Spark)
+              </button>
+              <button type="button" className="btn btn-sm btn-primary" onClick={() => applyPreset('dating')}>
+                ❤️ Namorando
+              </button>
+
+              <label
+                style={{
+                  marginLeft: 'auto',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 5,
+                  fontSize: '0.73rem',
+                  color: 'var(--text-secondary)',
+                  cursor: 'pointer',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={forceOverride}
+                  onChange={(e) => setForceOverride(e.target.checked)}
+                />
+                Forçar mesmo se restrito
+              </label>
+            </div>
+
+            {editorFeedback && (
+              <div
+                className={`banner ${editorFeedback.ok ? 'banner-emerald' : 'banner-warning'}`}
+                style={{ padding: '6px 10px', fontSize: '0.76rem', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}
+              >
+                <span>{editorFeedback.message}</span>
+                {editorFeedback.rejectionLine && (
+                  <span style={{ color: '#fde68a', fontStyle: 'italic' }}>
+                    {editorFeedback.rejectionLine}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {/* Prévia Instantânea de Diálogos Entre o Par */}
+            {previewConv && (
+              <div
+                style={{
+                  background: 'rgba(7, 11, 18, 0.72)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: 10,
+                  padding: 10,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${previewContext === 'radio' ? 'btn-active' : ''}`}
+                      onClick={() => setPreviewContext('radio')}
+                    >
+                      📡 Rádio
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${previewContext === 'dispatch' ? 'btn-active' : ''}`}
+                      onClick={() => setPreviewContext('dispatch')}
+                    >
+                      🚀 Despacho
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${previewContext === 'break' ? 'btn-active' : ''}`}
+                      onClick={() => setPreviewContext('break')}
+                    >
+                      🏛 Intervalo
+                    </button>
+                    {selCanonicalElig && !selCanonicalElig.eligible && (
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${previewContext === 'rejection' ? 'btn-active' : ''}`}
+                        onClick={() => setPreviewContext('rejection')}
+                      >
+                        🚫 Recusa Canônica
+                      </button>
+                    )}
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => setVariationIdx((v) => v + 1)}
+                    >
+                      🔄 Outra Fala
+                    </button>
+                    {onInjectPairTestDialogue && previewContext !== 'rejection' && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-emerald"
+                        onClick={() =>
+                          onInjectPairTestDialogue(selA.id, selB.id, previewContext, variationIdx)
+                        }
+                      >
+                        📡 Enviar pro Rádio
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                  {previewConv.title} • <span style={{ color: '#fda4af' }}>{previewConv.badge}</span>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {previewConv.lines.map((line, idx) => {
+                    const speakerAgent = agents.find((a) => a.id === line.speakerId);
+                    return (
+                      <div
+                        key={`${line.speakerId}_${idx}`}
+                        style={{
+                          display: 'flex',
+                          gap: 8,
+                          alignItems: 'flex-start',
+                          background: 'rgba(15, 23, 42, 0.72)',
+                          borderLeft: `3px solid ${line.accentColor}`,
+                          borderRadius: 6,
+                          padding: '7px 9px',
+                          fontSize: '0.8rem',
+                          lineHeight: 1.45,
+                        }}
+                      >
+                        {speakerAgent && <HeroAvatarPlaceholder agent={speakerAgent} size={28} />}
+                        <div>
+                          <strong style={{ color: line.accentColor }}>{line.speakerName}:</strong>{' '}
+                          <span>{line.text}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </section>
+        )}
 
         <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
           Os heróis precisam se conhecer primeiro em missões, rádio e conversas para desbloquear
@@ -115,12 +445,11 @@ export function AffinityModal({ agents, pairAffinities, social, onClose }: Affin
           </div>
         )}
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 370, overflowY: 'auto', paddingRight: 4 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 340, overflowY: 'auto', paddingRight: 4 }}>
           {pairs.map(({ a, b, pts }) => {
             const pairKey = getPairAffinityKey(a.id, b.id);
             const rel = social?.heroPairs?.[pairKey];
             const compat = computePairPersonalityCompatibility(a.id, b.id, rel);
-            const noBounds = Boolean(social?.noRomanceBounds);
             const synLevel = getSynergyLevelFromPoints(pts);
             const romanceStage = computeRomanceStage(a, b, rel, pts, noBounds);
             const isExclCouple = !noBounds && isExclusiveRomancePair(a.id, b.id);
@@ -214,6 +543,20 @@ export function AffinityModal({ agents, pairAffinities, social, onClose }: Affin
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    {editorUnlocked && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-amber"
+                        onClick={() => {
+                          setHeroAId(a.id);
+                          setHeroBId(b.id);
+                          setEditorFeedback(null);
+                          setVariationIdx(0);
+                        }}
+                      >
+                        💘 Selecionar / Testar
+                      </button>
+                    )}
                     <span className="badge badge-muted">
                       {compat.label} ({compat.score}%)
                     </span>

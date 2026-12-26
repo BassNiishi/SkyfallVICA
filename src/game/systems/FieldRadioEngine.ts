@@ -23,6 +23,7 @@ import {
   getRomanceRejectionLine,
   isExclusiveRomancePair,
 } from './RomanceService';
+import { buildPairConversation } from './PairDialogueBuilder';
 import { applySatisfactionDelta } from './SatisfactionService';
 
 export type RadioMessageIntent =
@@ -864,54 +865,46 @@ export function buildEventReactiveRadioEntry(
   const id = `evt_radio_${clockMs}_${Math.floor(Math.random() * 10000)}`;
 
   if (event.type === 'dispatch') {
-    // Reação dinâmica de casais exclusivos quando despachados juntos
+    // Reação dinâmica de QUALQUER casal ativo (dating/spark) ou par exclusivo quando despachados juntos!
     if (team.length >= 2) {
+      const noBounds = Boolean(social?.noRomanceBounds);
       for (let i = 0; i < team.length; i++) {
         for (let j = i + 1; j < team.length; j++) {
           const a = team[i];
           const b = team[j];
-          if (!isExclusiveRomancePair(a.id, b.id)) continue;
           const key = getPairAffinityKey(a.id, b.id);
-          const stage = computeRomanceStage(
-            a,
-            b,
-            social?.heroPairs?.[key],
-            getPairAffinity(pairAffinities, a.id, b.id),
-          );
-          if ((a.id === 'agent_eddie' && b.id === 'agent_ember') || (a.id === 'agent_ember' && b.id === 'agent_eddie')) {
-            return {
-              id,
-              shiftNumber,
-              timestampMs: clockMs,
-              agentId: 'agent_eddie',
-              codename: stage === 'dating' ? '❤️ Playlist ⇄ Ember' : 'Playlist ⇄ Ember',
-              accentColor: '#ef4444',
-              text:
-                stage === 'dating'
-                  ? `Ember: "Fica colado em mim em ${event.callTitle}, Eddie." — Playlist: "Sempre na mesma frequência, amor."`
-                  : stage === 'spark'
-                    ? `Ember: "Vamos ver se você acompanha meu fogo em ${event.callTitle}, Eddie." — Playlist: "Aposto um café que eu chego lá primeiro, Scarlet ;)"`
-                    : `Ember: "Tenta não se distrair em ${event.callTitle}, loirinho." — Playlist: "E-eu tô 100% focado! *aumenta o volume do fone*"`,
-              kind: stage === 'dating' ? 'romance' : 'flirt',
-            };
-          }
-          if ((a.id === 'agent_yuriko' && b.id === 'agent_nick') || (a.id === 'agent_nick' && b.id === 'agent_yuriko')) {
-            return {
-              id,
-              shiftNumber,
-              timestampMs: clockMs,
-              agentId: 'agent_yuriko',
-              codename: stage === 'dating' ? '❤️ Yatagarasu ⇄ Touchdown' : 'Yatagarasu ⇄ Touchdown',
-              accentColor: '#6366f1',
-              text:
-                stage === 'dating'
-                  ? `Touchdown: "Cubro suas costas em ${event.callTitle}, Yuriko." — Yatagarasu: "E eu neutralizo quem tentar encostar em você, Nick."`
-                  : stage === 'spark'
-                    ? `Touchdown: "Bora resolver ${event.callTitle} juntos, Yuriko." — Yatagarasu: "...Não se arrisque à toa, Rossi."`
-                    : `Touchdown: "Pronta pra ${event.callTitle}, Yatagarasu?" — Yatagarasu: "Mantenha o ritmo e não atrapalhe a minha linha de corte."`,
-              kind: stage === 'dating' ? 'romance' : 'dispatch',
-            };
-          }
+          const rel = social?.heroPairs?.[key];
+          const aff = getPairAffinity(pairAffinities, a.id, b.id);
+          const stage = computeRomanceStage(a, b, rel, aff, noBounds);
+          if (stage === 'none' && !isExclusiveRomancePair(a.id, b.id)) continue;
+
+          const conv = buildPairConversation(a, b, {
+            relation: rel,
+            affinityPoints: aff,
+            romanceStage: stage,
+            noBounds,
+            context: 'dispatch',
+            callTitle: event.callTitle,
+            variationIndex: Math.floor(clockMs / 1000) + shiftNumber,
+          });
+          const mergedText = conv.lines
+            .map((l) => `${l.speakerName}: ${l.text}`)
+            .join(' — ');
+          return {
+            id,
+            shiftNumber,
+            timestampMs: clockMs,
+            agentId: a.id,
+            codename:
+              stage === 'dating'
+                ? `❤️ ${a.codename} ⇄ ${b.codename}`
+                : stage === 'spark'
+                  ? `💘 ${a.codename} ⇄ ${b.codename}`
+                  : `${a.codename} ⇄ ${b.codename}`,
+            accentColor: stage === 'dating' ? '#f43f5e' : a.portraitPlaceholder.accentColor,
+            text: mergedText,
+            kind: stage === 'dating' ? 'romance' : 'flirt',
+          };
         }
       }
     }
@@ -1318,6 +1311,74 @@ export function generateMemoryDrivenRadioConversation(
             1,
           ),
         ],
+      };
+    }
+  }
+
+  // 7c) Conversas espontâneas de QUALQUER casal ativo (dating/spark) ou melhores amigos (75%+ afinidade) em plantão!
+  if (onDuty.length >= 2) {
+    const noBounds = Boolean(state.social?.noRomanceBounds);
+    const activeRomPairs: Array<{ a: AgentState; b: AgentState; stage: 'dating' | 'spark'; aff: number; key: string }> = [];
+    const activeHighFriendPairs: Array<{ a: AgentState; b: AgentState; aff: number; key: string }> = [];
+
+    for (let i = 0; i < onDuty.length; i++) {
+      for (let j = i + 1; j < onDuty.length; j++) {
+        const a = onDuty[i];
+        const b = onDuty[j];
+        if ((a.refusesWomen && b.gender === 'female') || (b.refusesWomen && a.gender === 'female')) continue;
+        const pKey = getPairAffinityKey(a.id, b.id);
+        const rel = state.social?.heroPairs?.[pKey];
+        const aff = getPairAffinity(state.pairAffinities, a.id, b.id);
+        const stg = computeRomanceStage(a, b, rel, aff, noBounds);
+        if (stg === 'dating' || stg === 'spark') {
+          activeRomPairs.push({ a, b, stage: stg, aff, key: pKey });
+        } else if (aff >= 75) {
+          activeHighFriendPairs.push({ a, b, aff, key: pKey });
+        }
+      }
+    }
+
+    const romCandidate = activeRomPairs.find(
+      (p) => !usedTopics.has(`radio_rom_${p.key}_${p.stage}_t${state.shiftNumber}`),
+    );
+    if (romCandidate) {
+      const rel = state.social?.heroPairs?.[romCandidate.key];
+      const conv = buildPairConversation(romCandidate.a, romCandidate.b, {
+        relation: rel,
+        affinityPoints: romCandidate.aff,
+        romanceStage: romCandidate.stage,
+        noBounds,
+        context: 'radio',
+        variationIndex: state.shiftNumber + Math.floor(clockMs / 30000),
+      });
+      return {
+        topicKey: `radio_rom_${romCandidate.key}_${romCandidate.stage}_t${state.shiftNumber}`,
+        entries: conv.lines.map((l, idx) => {
+          const ag = byId.get(l.speakerId) ?? romCandidate.a;
+          return makeEntry(ag, l.text, conv.kind, idx);
+        }),
+      };
+    }
+
+    const bffCandidate = activeHighFriendPairs.find(
+      (p) => !usedTopics.has(`radio_bff_${p.key}_t${state.shiftNumber}`),
+    );
+    if (bffCandidate) {
+      const rel = state.social?.heroPairs?.[bffCandidate.key];
+      const conv = buildPairConversation(bffCandidate.a, bffCandidate.b, {
+        relation: rel,
+        affinityPoints: bffCandidate.aff,
+        romanceStage: 'none',
+        noBounds,
+        context: 'radio',
+        variationIndex: state.shiftNumber + Math.floor(clockMs / 30000),
+      });
+      return {
+        topicKey: `radio_bff_${bffCandidate.key}_t${state.shiftNumber}`,
+        entries: conv.lines.map((l, idx) => {
+          const ag = byId.get(l.speakerId) ?? bffCandidate.a;
+          return makeEntry(ag, l.text, conv.kind, idx);
+        }),
       };
     }
   }

@@ -12,7 +12,14 @@ import {
   generateMemoryDrivenRadioConversation,
   sendOperatorRadioMessage,
 } from './FieldRadioEngine';
-import { advancePairRomance, isExclusiveRomancePair } from './RomanceService';
+import {
+  advancePairRomance,
+  computeRomanceStage,
+  evaluateRomanceEligibility,
+  getRomanceRejectionLine,
+  isExclusiveRomancePair,
+} from './RomanceService';
+import { buildPairConversation, type PairDialogueContext } from './PairDialogueBuilder';
 import { INITIAL_FACILITIES, VICA_FACILITIES } from '../../data/facilities';
 import {
   ALL_VICA_HEROES,
@@ -40,7 +47,10 @@ import type {
   CampaignState,
   DispatchRecord,
   FacilityId,
+  HeroPairRelation,
   MissionReport,
+  RelationshipPresetKind,
+  RomanceStage,
   ScheduledFollowUpCall,
   ShiftChatterEntry,
   SlotAssignment,
@@ -2677,6 +2687,7 @@ export function applySecretCodeAction(
   if (code === 'RELATIONS') {
     let nextPairs = { ...state.pairAffinities };
     const nextHeroPairs = { ...state.social.heroPairs };
+    const noBounds = Boolean(state.social.noRomanceBounds);
 
     for (let i = 0; i < state.agents.length; i++) {
       for (let j = i + 1; j < state.agents.length; j++) {
@@ -2685,18 +2696,35 @@ export function applySecretCodeAction(
         const key = a.id < b.id ? `${a.id}::${b.id}` : `${b.id}::${a.id}`;
         nextPairs = setPairAffinity(nextPairs, a.id, b.id, GAME_CONFIG.affinity.maxPoints);
         const existing = nextHeroPairs[key];
-        nextHeroPairs[key] = {
+        const elig = evaluateRomanceEligibility(a, b, noBounds);
+        const boostedAttraction = elig.eligible
+          ? Math.max(existing?.attraction ?? 0, elig.exclusive ? 82 : 74)
+          : (existing?.attraction ?? 0);
+        const candidateRel: HeroPairRelation = {
           friendship: 100,
           trust: 100,
           respect: 100,
           rivalry: 0,
           resentment: 0,
           admiration: 100,
-          attraction: existing?.attraction ?? 0,
+          attraction: boostedAttraction,
           romanceStage: existing?.romanceStage,
-          romanceExclusive: existing?.romanceExclusive,
+          romanceExclusive: elig.exclusive || existing?.romanceExclusive,
           romanceStartedShift: existing?.romanceStartedShift,
+          manualRomanceOverride: existing?.manualRomanceOverride,
         };
+        const nextStage = computeRomanceStage(
+          a,
+          b,
+          candidateRel,
+          GAME_CONFIG.affinity.maxPoints,
+          noBounds,
+        );
+        candidateRel.romanceStage = nextStage;
+        if (nextStage === 'dating' && !candidateRel.romanceStartedShift) {
+          candidateRel.romanceStartedShift = state.shiftNumber;
+        }
+        nextHeroPairs[key] = candidateRel;
       }
     }
 
@@ -2704,7 +2732,8 @@ export function applySecretCodeAction(
 
     return {
       ok: true,
-      message: '✓ Código operacional aplicado: todos os pares da equipe atingiram 100% de sinergia!',
+      message:
+        '✓ Código operacional aplicado: todos os pares atingiram 100% de sinergia e pares compatíveis avançaram sua química!',
       state: {
         ...state,
         pairAffinities: nextPairs,
@@ -2718,6 +2747,29 @@ export function applySecretCodeAction(
   }
 
   if (code === 'NOBOUNDS') {
+    const nextHeroPairs = { ...state.social.heroPairs };
+    for (let i = 0; i < state.agents.length; i++) {
+      for (let j = i + 1; j < state.agents.length; j++) {
+        const a = state.agents[i];
+        const b = state.agents[j];
+        const key = a.id < b.id ? `${a.id}::${b.id}` : `${b.id}::${a.id}`;
+        const existing = nextHeroPairs[key];
+        const aff = getPairAffinity(state.pairAffinities, a.id, b.id);
+        if (existing && (aff >= 65 || existing.friendship >= 80)) {
+          const updatedRel: HeroPairRelation = {
+            ...existing,
+            attraction: Math.max(existing.attraction ?? 0, aff >= 85 ? 76 : 45),
+          };
+          const stage = computeRomanceStage(a, b, updatedRel, aff, true);
+          updatedRel.romanceStage = stage;
+          if (stage === 'dating' && !updatedRel.romanceStartedShift) {
+            updatedRel.romanceStartedShift = state.shiftNumber;
+          }
+          nextHeroPairs[key] = updatedRel;
+        }
+      }
+    }
+
     return {
       ok: true,
       message: '✓ Código operacional aplicado: todas as restrições de relacionamento romântico foram removidas!',
@@ -2726,6 +2778,22 @@ export function applySecretCodeAction(
         social: {
           ...state.social,
           noRomanceBounds: true,
+          heroPairs: nextHeroPairs,
+        },
+      },
+    };
+  }
+
+  if (code === 'CUPID') {
+    return {
+      ok: true,
+      message:
+        '✓ Código operacional aplicado: botão "💘 Relacionamentos" liberado para escolher relacionamentos e testar falas entre quaisquer heróis!',
+      state: {
+        ...state,
+        social: {
+          ...state.social,
+          relationshipEditorUnlocked: true,
         },
       },
     };
@@ -2735,5 +2803,207 @@ export function applySecretCodeAction(
     state,
     ok: false,
     message: 'Código operacional não reconhecido.',
+  };
+}
+
+/**
+ * Define diretamente o relacionamento entre dois heróis (usado pelo Seletor de Relacionamentos liberado pelo código CUPID).
+ */
+export function setHeroPairRelationshipAction(
+  state: CampaignState,
+  heroAId: string,
+  heroBId: string,
+  preset: RelationshipPresetKind,
+  forceOverride = false,
+): {
+  state: CampaignState;
+  ok: boolean;
+  message: string;
+  rejectionLine?: string;
+} {
+  if (heroAId === heroBId) {
+    return { state, ok: false, message: 'Selecione dois heróis diferentes.' };
+  }
+  const heroA = state.agents.find((a) => a.id === heroAId);
+  const heroB = state.agents.find((a) => a.id === heroBId);
+  if (!heroA || !heroB) {
+    return { state, ok: false, message: 'Herói não encontrado no elenco atual.' };
+  }
+
+  const key = heroA.id < heroB.id ? `${heroA.id}::${heroB.id}` : `${heroB.id}::${heroA.id}`;
+  const noBounds = Boolean(state.social.noRomanceBounds);
+  const elig = evaluateRomanceEligibility(heroA, heroB, noBounds);
+
+  if ((preset === 'spark' || preset === 'dating') && !elig.eligible && !forceOverride) {
+    const rejector =
+      heroA.id === 'agent_cygni' && heroB.gender === 'female'
+        ? heroA
+        : heroB.id === 'agent_cygni' && heroA.gender === 'female'
+          ? heroB
+          : heroB;
+    const suitor = rejector.id === heroA.id ? heroB : heroA;
+    const rejectionLine = getRomanceRejectionLine(rejector, suitor.codename, suitor.gender);
+    return {
+      state,
+      ok: false,
+      rejectionLine,
+      message: `Bloqueado pelas regras canônicas (${elig.reason}). Marque "Forçar mesmo com restrição" ou ative o código apropriado para testar esse par.`,
+    };
+  }
+
+  let nextAff = getPairAffinity(state.pairAffinities, heroA.id, heroB.id);
+  let nextRel: HeroPairRelation;
+  let msg = '';
+
+  if (preset === 'neutral') {
+    nextAff = 20;
+    nextRel = {
+      friendship: 20,
+      trust: 25,
+      respect: 25,
+      rivalry: 10,
+      resentment: 0,
+      admiration: 15,
+      attraction: 0,
+      romanceStage: 'none',
+      romanceExclusive: elig.exclusive,
+      manualRomanceOverride: false,
+    };
+    msg = `🤝 ${heroA.codename} e ${heroB.codename} agora são Colegas Neutros (20 pts).`;
+  } else if (preset === 'rivalry') {
+    nextAff = 10;
+    nextRel = {
+      friendship: 10,
+      trust: 15,
+      respect: 20,
+      rivalry: 82,
+      resentment: 65,
+      admiration: 10,
+      attraction: 0,
+      romanceStage: 'none',
+      romanceExclusive: elig.exclusive,
+      manualRomanceOverride: false,
+    };
+    msg = `⚡ ${heroA.codename} e ${heroB.codename} agora estão em Rivalidade / Atrito!`;
+  } else if (preset === 'best_friends') {
+    nextAff = 100;
+    nextRel = {
+      friendship: 100,
+      trust: 100,
+      respect: 100,
+      rivalry: 0,
+      resentment: 0,
+      admiration: 95,
+      attraction: 0,
+      romanceStage: 'none',
+      romanceExclusive: elig.exclusive,
+      manualRomanceOverride: true,
+    };
+    msg = `✨ ${heroA.codename} e ${heroB.codename} agora são Melhores Amigos (100% sinergia, sem romance).`;
+  } else if (preset === 'spark') {
+    nextAff = Math.max(65, nextAff);
+    const stage: RomanceStage = 'spark';
+    nextRel = {
+      friendship: 72,
+      trust: 68,
+      respect: 72,
+      rivalry: 0,
+      resentment: 0,
+      admiration: 75,
+      attraction: 50,
+      romanceStage: stage,
+      romanceExclusive: elig.exclusive,
+      manualRomanceOverride: !elig.eligible && !noBounds && forceOverride,
+    };
+    msg = `💘 Clima Romântico (Spark) definido entre ${heroA.codename} e ${heroB.codename}!`;
+  } else {
+    // dating
+    nextAff = 100;
+    const stage: RomanceStage = 'dating';
+    nextRel = {
+      friendship: 100,
+      trust: 95,
+      respect: 95,
+      rivalry: 0,
+      resentment: 0,
+      admiration: 100,
+      attraction: 95,
+      romanceStage: stage,
+      romanceExclusive: elig.exclusive,
+      romanceStartedShift: state.shiftNumber,
+      manualRomanceOverride: !elig.eligible && !noBounds && forceOverride,
+    };
+    msg = `❤️ ${heroA.codename} e ${heroB.codename} agora estão Namorando oficialmente!`;
+  }
+
+  const nextPairs = setPairAffinity(state.pairAffinities, heroA.id, heroB.id, nextAff);
+  const nextAgents = syncAgentAffinitiesFromPairs(state.agents, nextPairs);
+
+  return {
+    ok: true,
+    message: msg,
+    state: {
+      ...state,
+      pairAffinities: nextPairs,
+      agents: nextAgents,
+      social: {
+        ...state.social,
+        heroPairs: {
+          ...state.social.heroPairs,
+          [key]: nextRel,
+        },
+      },
+    },
+  };
+}
+
+/**
+ * Dispara uma conversa de teste entre dois heróis diretamente no Rádio de Campo e no Histórico.
+ */
+export function injectPairTestDialogueAction(
+  state: CampaignState,
+  heroAId: string,
+  heroBId: string,
+  context: PairDialogueContext,
+  variationIndex = 0,
+): { state: CampaignState; ok: boolean } {
+  const heroA = state.agents.find((a) => a.id === heroAId);
+  const heroB = state.agents.find((a) => a.id === heroBId);
+  if (!heroA || !heroB || heroA.id === heroB.id) return { state, ok: false };
+
+  const key = heroA.id < heroB.id ? `${heroA.id}::${heroB.id}` : `${heroB.id}::${heroA.id}`;
+  const rel = state.social.heroPairs[key];
+  const aff = getPairAffinity(state.pairAffinities, heroA.id, heroB.id);
+  const noBounds = Boolean(state.social.noRomanceBounds);
+  const stage = computeRomanceStage(heroA, heroB, rel, aff, noBounds);
+
+  const conv = buildPairConversation(heroA, heroB, {
+    relation: rel,
+    affinityPoints: aff,
+    romanceStage: stage,
+    noBounds,
+    context,
+    callTitle: state.calls[0]?.title ?? 'Patrulha Tática',
+    variationIndex,
+  });
+
+  const newEntries: ShiftChatterEntry[] = conv.lines.map((l, idx) => ({
+    id: `test_pair_${l.speakerId}_${Date.now()}_${idx}`,
+    shiftNumber: state.shiftNumber,
+    timestampMs: state.clockMs + idx,
+    agentId: l.speakerId,
+    codename: l.speakerName,
+    accentColor: l.accentColor,
+    text: l.text,
+    kind: conv.kind,
+  }));
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      shiftChatter: [...[...newEntries].reverse(), ...state.shiftChatter].slice(0, 80),
+      shiftHistoryLog: [...(state.shiftHistoryLog ?? []), ...newEntries].slice(-300),
+    },
   };
 }

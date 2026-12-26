@@ -18,10 +18,12 @@ import type { RandomFn } from './ProbabilityResolver';
 import { getPairAffinity, getPairAffinityKey, setPairAffinity, syncAgentAffinitiesFromPairs } from './ProgressionService';
 import {
   advancePairRomance,
+  computePairPersonalityCompatibility,
   computeRomanceStage,
   evaluateRomanceEligibility,
   isExclusiveRomancePair,
 } from './RomanceService';
+import { buildPairConversation } from './PairDialogueBuilder';
 
 export function getVillainRelationKey(heroId: string, bossId: string): string {
   return `${heroId}::${bossId}`;
@@ -360,12 +362,35 @@ export function processMissionOutcomeSocial(
         rel.resentment = clamp(rel.resentment + 18, 0, 100);
         rel.rivalry = clamp(rel.rivalry + 10, 0, 100);
       } else if (outcome === 'resolved') {
-        rel.friendship = clamp(rel.friendship + 5, 0, 100);
+        rel.friendship = clamp(rel.friendship + 6, 0, 100);
         rel.trust = clamp(rel.trust + 6, 0, 100);
-        rel.respect = clamp(rel.respect + 4, 0, 100);
+        rel.respect = clamp(rel.respect + 5, 0, 100);
         rel.resentment = clamp(rel.resentment - 3, 0, 100);
-        if ((aId === 'agent_eddie' && bId === 'agent_ember') || (aId === 'agent_ember' && bId === 'agent_eddie')) {
-          rel.attraction = clamp(rel.attraction + 8, 0, 100);
+
+        // Todos os pares elegíveis para romance evoluem atração e estágio romântico naturalmente ao atuarem juntos!
+        const heroA = agentMap.get(aId);
+        const heroB = agentMap.get(bId);
+        if (heroA && heroB) {
+          const noBounds = Boolean(social.noRomanceBounds);
+          const elig = evaluateRomanceEligibility(heroA, heroB, noBounds);
+          if (elig.eligible) {
+            const compat = computePairPersonalityCompatibility(aId, bId, rel);
+            const attrGain = elig.exclusive
+              ? 10
+              : compat.score >= 64
+                ? 8
+                : 6;
+            rel.attraction = clamp((rel.attraction ?? 0) + attrGain, 0, 100);
+            rel.romanceExclusive = elig.exclusive;
+            const estAff = Math.max(heroA.affinity[bId] ?? 0, rel.friendship);
+            const nextStage = computeRomanceStage(heroA, heroB, rel, estAff, noBounds);
+            if (nextStage !== 'none') {
+              rel.romanceStage = nextStage;
+              if (nextStage === 'dating' && !rel.romanceStartedShift) {
+                rel.romanceStartedShift = shiftNumber;
+              }
+            }
+          }
         }
       } else {
         rel.resentment = clamp(rel.resentment + 7, 0, 100);
@@ -1016,11 +1041,41 @@ export function generateBreakSocialScenes(
   if (scenes.length < 2 && agents.length >= 2) {
     const candidates = agents.filter((a) => !usedInScenes.has(a.id));
     if (candidates.length >= 2) {
-      let chosenA = candidates[Math.floor(randomFn() * candidates.length)];
-      const compatible = candidates.filter((b) => canPairInteract(chosenA, b));
-      if (compatible.length > 0) {
-        const chosenB = compatible[Math.floor(randomFn() * compatible.length)];
+      // Prioriza casais ativos (dating/spark) ou duplas de alta afinidade que ainda não conversaram recentemente!
+      const noBounds = Boolean(social.noRomanceBounds);
+      const validPairs: Array<{ a: AgentState; b: AgentState; weight: number }> = [];
+      for (let i = 0; i < candidates.length; i++) {
+        for (let j = i + 1; j < candidates.length; j++) {
+          const a = candidates[i];
+          const b = candidates[j];
+          if (!canPairInteract(a, b)) continue;
+          const pKey = getPairAffinityKey(a.id, b.id);
+          const rel = social.heroPairs[pKey];
+          const aff = a.affinity[b.id] ?? rel?.friendship ?? 0;
+          const stg = computeRomanceStage(a, b, rel, aff, noBounds);
+          let weight = 10;
+          if (stg === 'dating') weight += 36;
+          else if (stg === 'spark') weight += 24;
+          else if (aff >= 70) weight += 14;
+          if (recentTopics.has(`break_pair_${pKey}`)) weight = Math.max(2, Math.floor(weight * 0.25));
+          validPairs.push({ a, b, weight });
+        }
+      }
+      if (validPairs.length > 0) {
+        const totalW = validPairs.reduce((s, p) => s + p.weight, 0);
+        let roll = randomFn() * totalW;
+        let picked = validPairs[0];
+        for (const vp of validPairs) {
+          roll -= vp.weight;
+          if (roll <= 0) {
+            picked = vp;
+            break;
+          }
+        }
+        const chosenA = picked.a;
+        const chosenB = picked.b;
         const pairKey = getPairAffinityKey(chosenA.id, chosenB.id);
+        nextTopics.push(`break_pair_${pairKey}`);
       const isEddieEmber =
         (chosenA.id === 'agent_eddie' && chosenB.id === 'agent_ember') ||
         (chosenA.id === 'agent_ember' && chosenB.id === 'agent_eddie');
@@ -1036,7 +1091,6 @@ export function generateBreakSocialScenes(
       const isCyberTyler =
         (chosenA.id === 'agent_cyberpunk' && chosenB.id === 'agent_tyler') ||
         (chosenA.id === 'agent_tyler' && chosenB.id === 'agent_cyberpunk');
-      const noBounds = Boolean(social.noRomanceBounds);
       const romElig = evaluateRomanceEligibility(chosenA, chosenB, noBounds);
       const currentRel = social.heroPairs[pairKey];
       const currentAff = chosenA.affinity[chosenB.id] ?? currentRel?.friendship ?? 0;
@@ -1048,11 +1102,25 @@ export function generateBreakSocialScenes(
         noBounds,
       );
       const isRomanceScene =
+        currentRomStage === 'dating' ||
+        currentRomStage === 'spark' ||
         isEddieEmber ||
         isYurikoNick ||
         isNaySofia ||
         isCyberTyler ||
-        (romElig.eligible && currentAff >= 40 && (currentRel?.attraction ?? 0) >= 28);
+        (romElig.eligible && currentAff >= 40 && (currentRel?.attraction ?? 0) >= 24);
+
+      const dynamicRomConv =
+        currentRomStage === 'dating' || currentRomStage === 'spark'
+          ? buildPairConversation(chosenA, chosenB, {
+              relation: currentRel,
+              affinityPoints: currentAff,
+              romanceStage: currentRomStage,
+              noBounds,
+              context: 'break',
+              variationIndex: shiftNumber,
+            })
+          : null;
 
       const sceneTitle = isEddieEmber
         ? currentRomStage === 'dating'
@@ -1066,13 +1134,17 @@ export function generateBreakSocialScenes(
             ? currentRomStage === 'dating'
               ? '❤️ Silêncio Compartilhado: Shifter & Shinigami Girl'
               : '💘 Chá no Laboratório: Shifter & Shinigami Girl'
-            : isKaelReaver
+            : isKaelReaver && currentRomStage === 'none'
               ? '🩸 Sangue & Origem: Min-Jun Kael & Reaver'
               : isCyberTyler
-                ? '💘 Tela & Espada: Cyberpunk & Tyler Blake'
-                : isRomanceScene
-                  ? `💘 Clima na Base: ${chosenA.codename} & ${chosenB.codename}`
-                  : `Convivência na Base: ${chosenA.codename} & ${chosenB.codename}`;
+                ? currentRomStage === 'dating'
+                  ? '❤️ Casal na Rede: Cyberpunk & Tyler Blake'
+                  : '💘 Tela & Espada: Cyberpunk & Tyler Blake'
+                : dynamicRomConv
+                  ? dynamicRomConv.title
+                  : isRomanceScene
+                    ? `💘 Clima na Base: ${chosenA.codename} & ${chosenB.codename}`
+                    : `Convivência na Base: ${chosenA.codename} & ${chosenB.codename}`;
 
       const sceneLines: SocialSceneLine[] = isEddieEmber
         ? [
@@ -1165,7 +1237,9 @@ export function generateBreakSocialScenes(
                       text: '"Você provoca o tempo todo atrás da tela, Cyberpunk. Por que foge toda vez que eu chego perto de falar sério?" — Cyberpunk: "E-ei!! Quem disse que eu tô fugindo?! *tela pisca vermelha*"',
                     },
                   ]
-                : (() => {
+                : dynamicRomConv
+                  ? dynamicRomConv.lines
+                  : (() => {
                     const aWent = didGoOnShift(chosenA);
                     const bWent = didGoOnShift(chosenB);
                     const bothBenched = !aWent && !bWent;

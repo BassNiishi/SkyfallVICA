@@ -225,8 +225,15 @@ export function computeRomanceStage(
   affinityPoints: number,
   noBounds = false,
 ): RomanceStage {
+  if (!relation) return 'none';
+
+  // Override manual via Seletor de Relacionamentos (código CUPID)
+  if (relation.manualRomanceOverride) {
+    return relation.romanceStage ?? 'none';
+  }
+
   const check = evaluateRomanceEligibility(heroA, heroB, noBounds);
-  if (!check.eligible || !relation) return 'none';
+  if (!check.eligible) return 'none';
 
   if (relation.resentment >= 35 && !noBounds) return 'none';
 
@@ -236,24 +243,24 @@ export function computeRomanceStage(
     (heroA.id === 'agent_sofia' && heroB.id === 'agent_crow');
 
   const datingAffMin = noBounds
-    ? 60
+    ? 55
     : check.exclusive
-      ? 65
-      : involvesCyberpunk
-        ? 78
-        : isNaySofia
-          ? 70
-          : 75;
-  const datingAttrMin = noBounds
-    ? 58
-    : check.exclusive
-      ? 62
+      ? 60
       : involvesCyberpunk
         ? 72
         : isNaySofia
-          ? 60
-          : 70;
-  const datingTrustMin = noBounds ? 40 : involvesCyberpunk ? 62 : 48;
+          ? 64
+          : 68;
+  const datingAttrMin = noBounds
+    ? 52
+    : check.exclusive
+      ? 56
+      : involvesCyberpunk
+        ? 64
+        : isNaySofia
+          ? 54
+          : 60;
+  const datingTrustMin = noBounds ? 35 : involvesCyberpunk ? 58 : 42;
 
   if (
     relation.romanceStage === 'dating' ||
@@ -265,23 +272,23 @@ export function computeRomanceStage(
   }
 
   const sparkAffMin = noBounds
+    ? 18
+    : check.exclusive
+      ? 20
+      : involvesCyberpunk
+        ? 22
+        : isNaySofia
+          ? 26
+          : 34;
+  const sparkAttrMin = noBounds
     ? 20
     : check.exclusive
       ? 22
       : involvesCyberpunk
-        ? 24
+        ? 22
         : isNaySofia
-          ? 30
-          : 42;
-  const sparkAttrMin = noBounds
-    ? 25
-    : check.exclusive
-      ? 28
-      : involvesCyberpunk
-        ? 25
-        : isNaySofia
-          ? 28
-          : 42;
+          ? 24
+          : 30;
   if (affinityPoints >= sparkAffMin && relation.attraction >= sparkAttrMin) {
     return 'spark';
   }

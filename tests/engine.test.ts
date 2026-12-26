@@ -30,20 +30,24 @@ import {
   getRandomRecruitOdds,
   giveBloodToVladAction,
   healAgentAction,
+  injectPairTestDialogueAction,
   isSpiderCrisisShift,
   recruitHeroAction,
   recruitRandomHeroAction,
   resolveComplicationChoice,
   resolveSocialSceneAction,
   sendOperatorRadioMessageAction,
+  setHeroPairRelationshipAction,
   spendAgentStatPointAction,
   startNextShiftAction,
   talkToHeroAction,
   trainHeroStatLabAction,
   upgradeFacilityAction,
 } from '../src/game/systems/CampaignEngine';
+import { buildPairConversation } from '../src/game/systems/PairDialogueBuilder';
 import {
   advancePairRomance,
+  computeRomanceStage,
   evaluateRomanceEligibility,
   getExclusivePartnerId,
 } from '../src/game/systems/RomanceService';
@@ -1399,5 +1403,95 @@ describe('Rádio de Campo ao Vivo, Hai "Dumbell", 4 Opções Reativas e Exclusiv
     const text2 = bond2.lines.map((l) => l.text).join(' ');
     expect(text2).not.toContain('Valeu pela cobertura no último turno');
     expect(text2).not.toBe(text1);
+  });
+
+  it('corrige entrosamento em 100% (RELATIONS + NOBOUNDS + missões) e valida código secreto CUPID com Seletor & Testador de Relacionamentos', () => {
+    const camp = createInitialCampaign(1000, VICA_CALLS, {
+      mode: 'custom',
+      customHeroIds: ['agent_eddie', 'agent_ember', 'agent_crow', 'agent_sofia', 'agent_nick'],
+    });
+
+    // 1. RELATIONS agora também eleva atração e evolui romance dos pares compatíveis (não fica travado em 0!)
+    const relRes = applySecretCodeAction(camp, 'RELATIONS');
+    expect(relRes.ok).toBe(true);
+    const eddieEmberKey = 'agent_eddie::agent_ember';
+    const crowSofiaKey = 'agent_crow::agent_sofia';
+    const ed = relRes.state.agents.find((a) => a.id === 'agent_eddie')!;
+    const em = relRes.state.agents.find((a) => a.id === 'agent_ember')!;
+    const cr = relRes.state.agents.find((a) => a.id === 'agent_crow')!;
+    const so = relRes.state.agents.find((a) => a.id === 'agent_sofia')!;
+    expect(relRes.state.social.heroPairs[eddieEmberKey].attraction).toBeGreaterThanOrEqual(70);
+    expect(computeRomanceStage(ed, em, relRes.state.social.heroPairs[eddieEmberKey], 100, false)).toBe('dating');
+    expect(computeRomanceStage(cr, so, relRes.state.social.heroPairs[crowSofiaKey], 100, false)).toBe('dating');
+
+    // 2. NOBOUNDS aplicado DEPOIS de RELATIONS também libera e evolui pares que antes eram bloqueados (ex.: Eddie + Sofia)
+    const nbAfterRel = applySecretCodeAction(relRes.state, 'NOBOUNDS');
+    expect(nbAfterRel.ok).toBe(true);
+    const eddieSofiaKey = 'agent_eddie::agent_sofia';
+    expect(
+      computeRomanceStage(ed, so, nbAfterRel.state.social.heroPairs[eddieSofiaKey], 100, true),
+    ).toBe('dating');
+
+    // 3. Código CUPID desbloqueia o Seletor de Relacionamentos
+    const cupidRes = applySecretCodeAction(camp, 'cupid');
+    expect(cupidRes.ok).toBe(true);
+    expect(cupidRes.state.social.relationshipEditorUnlocked).toBe(true);
+
+    // 4. Sem forceOverride, tentar colocar Eddie + Sofia em namoro mostra a recusa canônica; com forceOverride aplica direto!
+    const blockedSet = setHeroPairRelationshipAction(
+      cupidRes.state,
+      'agent_eddie',
+      'agent_sofia',
+      'dating',
+      false,
+    );
+    expect(blockedSet.ok).toBe(false);
+    expect(blockedSet.rejectionLine).toBeTruthy();
+
+    const forcedSet = setHeroPairRelationshipAction(
+      cupidRes.state,
+      'agent_eddie',
+      'agent_sofia',
+      'dating',
+      true,
+    );
+    expect(forcedSet.ok).toBe(true);
+    expect(
+      computeRomanceStage(
+        ed,
+        so,
+        forcedSet.state.social.heroPairs[eddieSofiaKey],
+        100,
+        false,
+      ),
+    ).toBe('dating');
+
+    // 5. Testador de diálogos gera falas distintas para namoro e injeta no Rádio/Histórico
+    const conv0 = buildPairConversation(ed, so, {
+      relation: forcedSet.state.social.heroPairs[eddieSofiaKey],
+      affinityPoints: 100,
+      romanceStage: 'dating',
+      context: 'radio',
+      variationIndex: 0,
+    });
+    const conv1 = buildPairConversation(ed, so, {
+      relation: forcedSet.state.social.heroPairs[eddieSofiaKey],
+      affinityPoints: 100,
+      romanceStage: 'dating',
+      context: 'radio',
+      variationIndex: 1,
+    });
+    expect(conv0.lines).toHaveLength(2);
+    expect(conv0.lines[0].text).not.toBe(conv1.lines[0].text);
+
+    const injected = injectPairTestDialogueAction(
+      forcedSet.state,
+      'agent_eddie',
+      'agent_sofia',
+      'radio',
+      0,
+    );
+    expect(injected.ok).toBe(true);
+    expect(injected.state.shiftChatter.length).toBeGreaterThan(forcedSet.state.shiftChatter.length);
   });
 });

@@ -268,6 +268,13 @@ export interface BossBattleHistoryEntry {
 // =========================================================================
 export type RomanceStage = 'none' | 'spark' | 'dating';
 
+export type RelationshipPresetKind =
+  | 'neutral'
+  | 'rivalry'
+  | 'best_friends'
+  | 'spark'
+  | 'dating';
+
 export interface HeroPairRelation {
   friendship: number; // 0..100
   trust: number; // 0..100
@@ -282,6 +289,8 @@ export interface HeroPairRelation {
   romanceExclusive?: boolean;
   /** Turno em que o casal entrou oficialmente em relacionamento */
   romanceStartedShift?: number;
+  /** Override manual via seletor de teste (código CUPID) */
+  manualRomanceOverride?: boolean;
 }
 
 export interface OperatorRelation {
@@ -393,6 +402,8 @@ export interface SocialIntelligenceState {
   recentTopicKeys: string[];
   /** Código secreto NOBOUNDS: remove todos os limitadores de relacionamento romântico */
   noRomanceBounds?: boolean;
+  /** Código secreto CUPID: libera o botão Seletor & Testador de Relacionamentos na UI */
+  relationshipEditorUnlocked?: boolean;
 }
 
 export type FacilityId =

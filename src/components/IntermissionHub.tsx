@@ -263,7 +263,9 @@ export function IntermissionHub({
           </button>
 
           <button type="button" className="btn btn-sm btn-amber" onClick={onOpenAffinity}>
-            ★ Afinidade & Combos
+            {state.social?.relationshipEditorUnlocked
+              ? '💘 Selecionar Relacionamento & Sinergias'
+              : '★ Afinidade & Combos'}
           </button>
         </nav>
       </section>
