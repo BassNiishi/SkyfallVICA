@@ -120,9 +120,10 @@ export function AffinityModal({ agents, pairAffinities, social, onClose }: Affin
             const pairKey = getPairAffinityKey(a.id, b.id);
             const rel = social?.heroPairs?.[pairKey];
             const compat = computePairPersonalityCompatibility(a.id, b.id, rel);
+            const noBounds = Boolean(social?.noRomanceBounds);
             const synLevel = getSynergyLevelFromPoints(pts);
-            const romanceStage = computeRomanceStage(a, b, rel, pts);
-            const isExclCouple = isExclusiveRomancePair(a.id, b.id);
+            const romanceStage = computeRomanceStage(a, b, rel, pts, noBounds);
+            const isExclCouple = !noBounds && isExclusiveRomancePair(a.id, b.id);
 
             const namedSyn = VICA_SYNERGIES.find(
               (s) =>

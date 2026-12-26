@@ -2716,6 +2716,20 @@ export function applySecretCodeAction(
     };
   }
 
+  if (code === 'NOBOUNDS') {
+    return {
+      ok: true,
+      message: '✓ Código operacional aplicado: todas as restrições de relacionamento romântico foram removidas!',
+      state: {
+        ...state,
+        social: {
+          ...state.social,
+          noRomanceBounds: true,
+        },
+      },
+    };
+  }
+
   return {
     state,
     ok: false,

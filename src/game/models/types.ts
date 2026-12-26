@@ -391,6 +391,8 @@ export interface SocialIntelligenceState {
   breakScenes: SocialScene[];
   /** IDs de tópicos recentes para evitar repetição artificial */
   recentTopicKeys: string[];
+  /** Código secreto NOBOUNDS: remove todos os limitadores de relacionamento romântico */
+  noRomanceBounds?: boolean;
 }
 
 export type FacilityId =

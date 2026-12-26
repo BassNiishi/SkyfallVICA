@@ -208,9 +208,10 @@ function buildLiveHeroRadioReaction(
     };
   }
 
-  // Caso especial: Romance / Flerte no rádio (com exclusividade rigorosa!)
+  // Caso especial: Romance / Flerte no rádio (com exclusividade rigorosa, salvo código NOBOUNDS!)
   if (intent === 'romance_flirt') {
-    const exclId = getExclusivePartnerId(hero.id);
+    const noBounds = Boolean(state.social?.noRomanceBounds);
+    const exclId = noBounds ? null : getExclusivePartnerId(hero.id);
     const partnerInRoster = mentionedTeammate
       ? mentionedTeammate
       : exclId
@@ -218,7 +219,7 @@ function buildLiveHeroRadioReaction(
         : undefined;
 
     if (partnerInRoster) {
-      const elig = evaluateRomanceEligibility(hero, partnerInRoster);
+      const elig = evaluateRomanceEligibility(hero, partnerInRoster, noBounds);
       if (!elig.eligible) {
         return {
           reply: getRomanceRejectionLine(hero, partnerInRoster.codename, partnerInRoster.gender),
@@ -269,7 +270,7 @@ function buildLiveHeroRadioReaction(
       const key = getPairAffinityKey(hero.id, partnerInRoster.id);
       const rel = state.social?.heroPairs?.[key];
       const aff = getPairAffinity(state.pairAffinities, hero.id, partnerInRoster.id);
-      const stage = computeRomanceStage(hero, partnerInRoster, rel, aff);
+      const stage = computeRomanceStage(hero, partnerInRoster, rel, aff, noBounds);
 
       if (isExclusiveRomancePair(hero.id, partnerInRoster.id)) {
         if (hero.id === 'agent_eddie') {
@@ -740,8 +741,9 @@ export function sendOperatorRadioMessage(
       kind: reaction.kind,
     });
 
-    // Ciúme instantâneo da Yuriko se alguém tentar flertar/empurrar romance pro Nick com outra pessoa!
+    // Ciúme instantâneo da Yuriko se alguém tentar flertar/empurrar romance pro Nick com outra pessoa (exceto se NOBOUNDS estiver ativo)!
     if (
+      !state.social?.noRomanceBounds &&
       intent === 'romance_flirt' &&
       hero.id === 'agent_nick' &&
       otherMentioned &&
@@ -1188,11 +1190,13 @@ export function generateMemoryDrivenRadioConversation(
       tyler ??
       onDuty.find(
         (m) =>
-          m.gender === 'male' &&
-          m.id !== 'agent_eddie' &&
-          m.id !== 'agent_nick' &&
-          m.id !== 'agent_ervas' &&
-          evaluateRomanceEligibility(cyber, m).eligible,
+          m.id !== cyber.id &&
+          (state.social?.noRomanceBounds ||
+            (m.gender === 'male' &&
+              m.id !== 'agent_eddie' &&
+              m.id !== 'agent_nick' &&
+              m.id !== 'agent_ervas')) &&
+          evaluateRomanceEligibility(cyber, m, Boolean(state.social?.noRomanceBounds)).eligible,
       );
     if (maleCandidate) {
       const topicKey = `radio_cyber_symbiont_${maleCandidate.id}`;

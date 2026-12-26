@@ -1328,5 +1328,31 @@ describe('Rádio de Campo ao Vivo, Hai "Dumbell", 4 Opções Reativas e Exclusiv
     const a1 = r1.state.agents[1].id;
     expect(getPairAffinity(r1.state.pairAffinities, a0, a1)).toBe(100);
     expect(applySecretCodeAction(r1.state, 'relations').ok).toBe(true);
+
+    // NOBOUNDS: remove TODOS os limitadores de romance (exclusividade, família, orientação, fobia)
+    const nbCamp = createInitialCampaign(1000, VICA_CALLS, {
+      mode: 'custom',
+      customHeroIds: ['agent_eddie', 'agent_sofia', 'agent_cygni', 'agent_tyler', 'agent_ervas'],
+    });
+    const ed = nbCamp.agents.find((a) => a.id === 'agent_eddie')!;
+    const so = nbCamp.agents.find((a) => a.id === 'agent_sofia')!;
+    const cy = nbCamp.agents.find((a) => a.id === 'agent_cygni')!;
+    const ty = nbCamp.agents.find((a) => a.id === 'agent_tyler')!;
+    const er = nbCamp.agents.find((a) => a.id === 'agent_ervas')!;
+    expect(evaluateRomanceEligibility(ed, so, false).eligible).toBe(false);
+    expect(evaluateRomanceEligibility(cy, so, false).eligible).toBe(false);
+    expect(evaluateRomanceEligibility(ed, ty, false).eligible).toBe(false);
+    expect(evaluateRomanceEligibility(er, so, false).eligible).toBe(false);
+
+    const nbRes = applySecretCodeAction(nbCamp, 'nobounds');
+    expect(nbRes.ok).toBe(true);
+    expect(nbRes.state.social.noRomanceBounds).toBe(true);
+    expect(evaluateRomanceEligibility(ed, so, true).eligible).toBe(true);
+    expect(evaluateRomanceEligibility(cy, so, true).eligible).toBe(true);
+    expect(evaluateRomanceEligibility(ed, ty, true).eligible).toBe(true);
+    expect(evaluateRomanceEligibility(er, so, true).eligible).toBe(true);
+    const freeRom = advancePairRomance(nbRes.state.social, ed, so, 70, 65, 2);
+    expect(freeRom.accepted).toBe(true);
+    expect(freeRom.newStage).toBe('dating');
   });
 });

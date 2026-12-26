@@ -587,8 +587,9 @@ export function getHeroDialogue(
     return true;
   });
 
-  // Se houver par romântico exclusivo na equipe, priorizar com frequência natural
-  const exclPartnerId = getExclusivePartnerId(agentId);
+  const noBounds = Boolean(storyFlags?.social?.noRomanceBounds);
+  // Se houver par romântico exclusivo na equipe (e NOBOUNDS não estiver ativo), priorizar com frequência natural
+  const exclPartnerId = noBounds ? null : getExclusivePartnerId(agentId);
   const exclPartnerInRoster = exclPartnerId
     ? teammates.find((t) => t.id === exclPartnerId)
     : undefined;
@@ -764,10 +765,10 @@ export function getHeroDialogue(
     const pairRel = storyFlags?.social?.heroPairs?.[pairKey];
     const currentAff = getPairAffinity(pairAffinities, agentId, chosenPartner.id);
     const romElig = selfAgent
-      ? evaluateRomanceEligibility(selfAgent, chosenPartner)
+      ? evaluateRomanceEligibility(selfAgent, chosenPartner, noBounds)
       : { eligible: false, exclusive: false, reason: 'background_incompatible' as const };
     const romStage = selfAgent
-      ? computeRomanceStage(selfAgent, chosenPartner, pairRel, currentAff)
+      ? computeRomanceStage(selfAgent, chosenPartner, pairRel, currentAff, noBounds)
       : 'none';
     const customPair = profile?.partnerLines?.[chosenPartner.id];
 

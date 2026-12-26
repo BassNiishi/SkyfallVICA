@@ -128,9 +128,15 @@ export interface RomanceEligibility {
 export function evaluateRomanceEligibility(
   heroA: Pick<AgentState, 'id' | 'gender' | 'refusesWomen'>,
   heroB: Pick<AgentState, 'id' | 'gender' | 'refusesWomen'>,
+  noBounds = false,
 ): RomanceEligibility {
   if (heroA.id === heroB.id) {
     return { eligible: false, exclusive: false, reason: 'background_incompatible' };
+  }
+
+  // Código secreto NOBOUNDS: remove todos os limitadores de relacionamento!
+  if (noBounds) {
+    return { eligible: true, exclusive: false, reason: 'organic_compatible' };
   }
 
   if (isExclusiveRomancePair(heroA.id, heroB.id)) {
@@ -198,22 +204,37 @@ export function computeRomanceStage(
   heroB: Pick<AgentState, 'id' | 'gender' | 'refusesWomen'>,
   relation: HeroPairRelation | undefined,
   affinityPoints: number,
+  noBounds = false,
 ): RomanceStage {
-  const check = evaluateRomanceEligibility(heroA, heroB);
+  const check = evaluateRomanceEligibility(heroA, heroB, noBounds);
   if (!check.eligible || !relation) return 'none';
 
-  if (relation.resentment >= 35) return 'none';
+  if (relation.resentment >= 35 && !noBounds) return 'none';
 
   const involvesCyberpunk = heroA.id === 'agent_cyberpunk' || heroB.id === 'agent_cyberpunk';
   const isNaySofia =
     (heroA.id === 'agent_crow' && heroB.id === 'agent_sofia') ||
     (heroA.id === 'agent_sofia' && heroB.id === 'agent_crow');
 
-  // Cyberpunk (Simbionte) flerta fácil, mas é reservada e tímida para assumir namoro sério (exige mais confiança!)
-  // Nay & Sofia também são tímidas e constroem com calma
-  const datingAffMin = check.exclusive ? 65 : involvesCyberpunk ? 78 : isNaySofia ? 70 : 75;
-  const datingAttrMin = check.exclusive ? 62 : involvesCyberpunk ? 72 : isNaySofia ? 60 : 70;
-  const datingTrustMin = involvesCyberpunk ? 62 : 48;
+  const datingAffMin = noBounds
+    ? 60
+    : check.exclusive
+      ? 65
+      : involvesCyberpunk
+        ? 78
+        : isNaySofia
+          ? 70
+          : 75;
+  const datingAttrMin = noBounds
+    ? 58
+    : check.exclusive
+      ? 62
+      : involvesCyberpunk
+        ? 72
+        : isNaySofia
+          ? 60
+          : 70;
+  const datingTrustMin = noBounds ? 40 : involvesCyberpunk ? 62 : 48;
 
   if (
     relation.romanceStage === 'dating' ||
@@ -224,9 +245,24 @@ export function computeRomanceStage(
     return 'dating';
   }
 
-  // Clima / Flerte mútuo (Cyberpunk entra em flerte mais cedo pelo Simbionte!)
-  const sparkAffMin = check.exclusive ? 22 : involvesCyberpunk ? 24 : isNaySofia ? 30 : 42;
-  const sparkAttrMin = check.exclusive ? 28 : involvesCyberpunk ? 25 : isNaySofia ? 28 : 42;
+  const sparkAffMin = noBounds
+    ? 20
+    : check.exclusive
+      ? 22
+      : involvesCyberpunk
+        ? 24
+        : isNaySofia
+          ? 30
+          : 42;
+  const sparkAttrMin = noBounds
+    ? 25
+    : check.exclusive
+      ? 28
+      : involvesCyberpunk
+        ? 25
+        : isNaySofia
+          ? 28
+          : 42;
   if (affinityPoints >= sparkAffMin && relation.attraction >= sparkAttrMin) {
     return 'spark';
   }
@@ -364,7 +400,8 @@ export function advancePairRomance(
   exclusiveBlocked: boolean;
   orientationBlocked: boolean;
 } {
-  const elig = evaluateRomanceEligibility(heroA, heroB);
+  const noBounds = Boolean(social.noRomanceBounds);
+  const elig = evaluateRomanceEligibility(heroA, heroB, noBounds);
   const key = getPairAffinityKey(heroA.id, heroB.id);
   const existing = social.heroPairs[key] ?? {
     friendship: 20,
@@ -398,7 +435,7 @@ export function advancePairRomance(
     romanceExclusive: elig.exclusive,
   };
 
-  const nextStage = computeRomanceStage(heroA, heroB, updatedRel, affinityPoints);
+  const nextStage = computeRomanceStage(heroA, heroB, updatedRel, affinityPoints, noBounds);
   updatedRel.romanceStage = nextStage;
   if (nextStage === 'dating' && !updatedRel.romanceStartedShift) {
     updatedRel.romanceStartedShift = shiftNumber;

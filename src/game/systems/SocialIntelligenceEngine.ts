@@ -1007,10 +1007,17 @@ export function generateBreakSocialScenes(
       const isCyberTyler =
         (chosenA.id === 'agent_cyberpunk' && chosenB.id === 'agent_tyler') ||
         (chosenA.id === 'agent_tyler' && chosenB.id === 'agent_cyberpunk');
-      const romElig = evaluateRomanceEligibility(chosenA, chosenB);
+      const noBounds = Boolean(social.noRomanceBounds);
+      const romElig = evaluateRomanceEligibility(chosenA, chosenB, noBounds);
       const currentRel = social.heroPairs[pairKey];
       const currentAff = chosenA.affinity[chosenB.id] ?? currentRel?.friendship ?? 0;
-      const currentRomStage = computeRomanceStage(chosenA, chosenB, currentRel, currentAff);
+      const currentRomStage = computeRomanceStage(
+        chosenA,
+        chosenB,
+        currentRel,
+        currentAff,
+        noBounds,
+      );
       const isRomanceScene =
         isEddieEmber ||
         isYurikoNick ||
