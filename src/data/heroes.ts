@@ -1657,13 +1657,15 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     codename: 'Gigante Cornélio',
     title: 'Tirano de 30 Centímetros',
     faction: 'os_piores',
+    portraitPath: '/art/heroes/cornelio.png',
+    portraitFocus: { x: 54, y: 17, zoom: 1.78 },
     description:
       'Controla a mente de todos que forem menores que ele em estatura — pena que sua mutação o deixou com apenas 30cm! Odeia heróis e tudo ligado a eles. Completamente tsundere: finge detestar elogios, mas adora ser bajulado.',
     portraitPlaceholder: {
       initials: 'GC',
       code: 'PIO-06',
-      accentColor: '#f472b6',
-      secondaryColor: '#831843',
+      accentColor: '#ea580c',
+      secondaryColor: '#431407',
       emblem: 'crown',
       roleLabel: '30CM / TSUNDERE',
     },
@@ -1714,13 +1716,15 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     codename: 'Espremedor',
     title: 'Mestre dos Dedões Gigantes',
     faction: 'os_piores',
+    portraitPath: '/art/heroes/espremedor.png',
+    portraitFocus: { x: 48, y: 20, zoom: 1.68 },
     description:
       'Controla tamanho e largura dos dedões das mãos e pés para espremer inimigos como cravos! Engraçado e descolado, mas no seu debut um vilão riu tanto que poupou sua vida. Sonha em finalmente ser levado a sério.',
     portraitPlaceholder: {
       initials: 'JS',
       code: 'PIO-07',
-      accentColor: '#fb7185',
-      secondaryColor: '#881337',
+      accentColor: '#ef4444',
+      secondaryColor: '#7c2d12',
       emblem: 'thumb',
       roleLabel: 'DEDÕES / CARISMA',
     },
@@ -1770,13 +1774,15 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     codename: 'Remix',
     title: 'Voz Supersônica Gaguejante',
     faction: 'os_piores',
+    portraitPath: '/art/heroes/remix.png',
+    portraitFocus: { x: 54, y: 19, zoom: 1.72 },
     description:
       'Possui um poder de voz supersônica devastador — mas apenas quando consegue concluir uma frase completa, algo praticamente impossível porque a gagueira crônica a impede de finalizar qualquer frase, sempre deixando um pedaço faltando no final.',
     portraitPlaceholder: {
       initials: 'CT',
       code: 'PIO-08',
-      accentColor: '#38bdf8',
-      secondaryColor: '#0c4a6e',
+      accentColor: '#ec4899',
+      secondaryColor: '#831843',
       emblem: 'mic',
       roleLabel: 'VOZ / GAGUEIRA',
     },
@@ -1828,7 +1834,7 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     title: 'Colosso & Maya (Papagaia Telepata)',
     faction: 'os_piores',
     portraitPath: '/art/heroes/ervas.png',
-    portraitFocus: { x: 54, y: 17, zoom: 1.52 },
+    portraitFocus: { x: 58, y: 17, zoom: 1.52 },
     description:
       'Grandão e fortão cuja única frase que sabe falar e repete constantemente é seu próprio nome completo ("Ernesto Raimundo Venceslau Armando da Silva.") e desenvolveu pavor de mulheres pela mutação. Sua fiel escudeira — uma papagaia mutante telepata chamada Maya — fala em voz alta tudo o que Ernesto realmente pensa!',
     portraitPlaceholder: {
@@ -1885,13 +1891,15 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     codename: 'Foco Total',
     title: 'Raio Desintegrador Vesgo',
     faction: 'os_piores',
+    portraitPath: '/art/heroes/focototal.png',
+    portraitFocus: { x: 47, y: 16, zoom: 1.82 },
     description:
       'Seus olhos disparam raios desintegrativos devastadores — mas apenas quando ambos olham na mesma direção, o que quase nunca acontece porque ele é vesgo.',
     portraitPlaceholder: {
       initials: 'LK',
       code: 'PIO-10',
-      accentColor: '#eab308',
-      secondaryColor: '#713f12',
+      accentColor: '#a855f7',
+      secondaryColor: '#3b0764',
       emblem: 'eye',
       roleLabel: 'DESINTEGRAÇÃO / VESGO',
     },
@@ -2423,6 +2431,7 @@ export const CAMPAIGN_PRESETS: readonly CampaignPresetDefinition[] = [
   {
     id: 'os_piores',
     name: 'Campanha Os Piores',
+    bannerPath: '/art/campaigns/os_piores.jpg',
     tagline: 'MODO DIFÍCIL • Caos & Redenção • Chefões Aleatórios',
     difficultyLabel: 'Difícil',
     description:
