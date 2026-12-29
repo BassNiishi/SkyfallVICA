@@ -616,7 +616,7 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     title: 'Espadachim da Magia Negra',
     faction: 'supernovas',
     portraitPath: '/art/heroes/tyler.png',
-    portraitFocus: { x: 46, y: 23, zoom: 1.82 },
+    portraitFocus: { x: 48, y: 19, zoom: 1.78 },
     description:
       'Irmão mais velho de Samantha (On Fire). Sem sua mutação original por um pacto demoníaco do pai, domina esgrima e Magia Negra ensinada por Shinigami. Solitário, revoltado e letal.',
     portraitPlaceholder: {
@@ -686,7 +686,7 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     title: 'Violinista Piro-Acústica',
     faction: 'supernovas',
     portraitPath: '/art/heroes/onfire.png',
-    portraitFocus: { x: 45, y: 26, zoom: 1.85 },
+    portraitFocus: { x: 45, y: 19, zoom: 1.76 },
     description:
       'Irmã mais nova de Tyler Blake. Materializa energia sonora e fogo pelo violino. Empática e bondosa (TEA grau 1 com Hiperfoco), luta para proteger quem ama.',
     portraitPlaceholder: {
@@ -2337,6 +2337,8 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
     codename: 'Singularidade',
     title: 'Dr. White • Cientista Blindado Sem Poderes',
     faction: 'supernovas',
+    portraitPath: '/art/heroes/singularidade.png',
+    portraitFocus: { x: 56, y: 18, zoom: 1.78 },
     description:
       'Mente brilhante nascida na subferia que aprendeu física, química e medicina lendo jornais antes de ser resgatado por um benfeitor influente. Extremamente amigável, simpático e cauteloso — compensa a ausência de superpoderes com armadura modular e apetrechos científicos de ponta.',
     portraitPlaceholder: {
@@ -2437,6 +2439,7 @@ export const CAMPAIGN_PRESETS: readonly CampaignPresetDefinition[] = [
   {
     id: 'supernovas',
     name: 'Campanha Supernovas',
+    bannerPath: '/art/campaigns/supernovas.jpg',
     tagline: 'Nova Geração • 6 Heróis • 10 Chefões Próprios (Turnos 1–30)',
     difficultyLabel: 'Tática',
     description:
