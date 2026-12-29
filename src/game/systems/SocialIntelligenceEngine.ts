@@ -1464,7 +1464,7 @@ export function generateBreakSocialScenes(
                   {
                     speakerId: 'agent_kael',
                     speakerName: 'Min-Jun Kael',
-                    accentColor: '#dc2626',
+                    accentColor: '#ef4444',
                     text: '"Eu cresci ouvindo que meu pai era um predador sem alma. Agora você senta nesse refeitório tentando usar um garfo... o que eu deveria sentir olhando pra você, Reaver?"',
                   },
                   {
@@ -1479,7 +1479,7 @@ export function generateBreakSocialScenes(
                     {
                       speakerId: 'agent_cyberpunk',
                       speakerName: 'Cyberpunk',
-                      accentColor: '#2dd4bf',
+                      accentColor: '#e879f9',
                       text: '[Avatar surge no monitor inclinado] "Oi, espadachim mal-humorado~ Quase derrubei o energético vendo você lutar hoje..."',
                     },
                     {
