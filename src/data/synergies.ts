@@ -227,6 +227,42 @@ export const VICA_SYNERGIES: readonly SynergyDefinition[] = [
     effect: { bonusMode: 'stats', primaryStat: 'combat', secondaryStat: 'vigor' },
   },
   {
+    id: 'syn_irmaos_rossi',
+    name: 'Irmãos Rossi (Wildcard & Spectra)',
+    description:
+      'Nathan e Yukari unem mimetismo de DNA e controle telecinético em perfeita sintonia (Atributos: +1 Combate no Nv.1 até +3 máx).',
+    requiredAgentIds: ['agent_wildcard', 'agent_spectra'],
+    minPairAffinity: 35,
+    effect: { bonusMode: 'stats', primaryStat: 'combat', secondaryStat: 'intellect' },
+  },
+  {
+    id: 'syn_spectra_trevor',
+    name: 'Escola Tática do Tio Trevor (Spectra & General)',
+    description:
+      'A disciplina policial/militar ensinada por Trevor encontra a telecinese de Yukari (Taxa de Acerto: +8% no Nv.1).',
+    requiredAgentIds: ['agent_spectra', 'agent_trevor'],
+    minPairAffinity: 35,
+    effect: { bonusMode: 'chance' },
+  },
+  {
+    id: 'syn_wildcard_nick',
+    name: 'Repescagem & Capitão (Wildcard & Touchdown)',
+    description:
+      'Pai e filho mimetizam a equipe em dobro sem deixar a cobrança atrapalhar (Atributos: +1 Carisma no Nv.1 até +3 máx).',
+    requiredAgentIds: ['agent_wildcard', 'agent_nick'],
+    minPairAffinity: 35,
+    effect: { bonusMode: 'stats', primaryStat: 'charisma', secondaryStat: 'combat' },
+  },
+  {
+    id: 'syn_void_sobrinhos_rossi',
+    name: 'Tio & Sobrinha Telecinética (Void & Spectra)',
+    description:
+      'Gravicinese e telecinese esmagam a mobilidade de qualquer ameaça (Atributos: +1 Combate no Nv.1 até +3 máx).',
+    requiredAgentIds: ['agent_void', 'agent_spectra'],
+    minPairAffinity: 35,
+    effect: { bonusMode: 'stats', primaryStat: 'combat', secondaryStat: 'vigor' },
+  },
+  {
     id: 'syn_void_zap_conflito',
     name: 'Conflito: Ódio ao Pirralho',
     description:

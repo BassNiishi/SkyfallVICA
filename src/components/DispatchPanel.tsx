@@ -39,6 +39,7 @@ interface DispatchPanelProps {
   onChangeAssignments: (next: SlotAssignment[]) => void;
   onConfirmDispatch: () => void;
   onOpenComplication: (callId: string) => void;
+  onSetWildcardCopyTarget?: (targetHeroId: string | null) => void;
   onBackToMap?: () => void;
 }
 
@@ -58,6 +59,7 @@ export function DispatchPanel({
   onChangeAssignments,
   onConfirmDispatch,
   onOpenComplication,
+  onSetWildcardCopyTarget,
   onBackToMap,
 }: DispatchPanelProps) {
   const [openPickerSlot, setOpenPickerSlot] = useState<number | null>(null);
@@ -586,6 +588,45 @@ export function DispatchPanel({
           </div>
         )
       )}
+
+      {/* Seletor de Cópia Perfeita do Wildcard (Nv.5+ — escalação ou reserva) */}
+      {isOpen &&
+        onSetWildcardCopyTarget &&
+        assignments.some((a) => a.agentId === 'agent_wildcard') &&
+        (() => {
+          const wc = agentMap.get('agent_wildcard');
+          if (!wc || wc.level < 5) return null;
+          const copyable = agents.filter((a) => a.id !== wc.id && a.injuryLevel < 2);
+          return (
+            <div
+              className="mimic-box"
+              style={{
+                borderColor: 'rgba(250, 204, 21, 0.5)',
+                background: 'rgba(250, 204, 21, 0.08)',
+              }}
+            >
+              <strong style={{ color: '#fde047', fontSize: '0.78rem' }}>
+                🧬 Wildcard — Cópia Perfeita (Nv.5): Escolha o Alvo
+              </strong>
+              <select
+                className="dispatch-slot-select"
+                value={wc.wildcardPerfectCopyTargetId ?? ''}
+                onChange={(e) => onSetWildcardCopyTarget(e.target.value || null)}
+                aria-label="Alvo de Cópia Perfeita do Wildcard"
+              >
+                <option value="">Automático (Melhor encaixe do elenco ou reserva)</option>
+                {copyable.map((cand) => {
+                  const inReserve = activeSet && !activeSet.has(cand.id);
+                  return (
+                    <option key={cand.id} value={cand.id}>
+                      {cand.codename} ({cand.name}){inReserve ? ' [Reserva]' : ''} — CMB {cand.stats.combat} / VIG {cand.stats.vigor} / AGI {cand.stats.agility} / CAR {cand.stats.charisma} / INT {cand.stats.intellect}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+          );
+        })()}
 
       {/* Previsão de Mimetismo do Nick */}
       {(evaluation?.nickMimic ?? activeDispatch?.nickMimic) &&

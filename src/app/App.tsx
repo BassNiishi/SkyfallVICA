@@ -74,6 +74,7 @@ export function App() {
     recruitHero,
     recruitRandomHero,
     giveBloodToVlad,
+    setWildcardCopyTarget,
     upgradeFacility,
     dismissBriefing,
     dismissIntermissionTutorial,
@@ -477,6 +478,7 @@ export function App() {
               onRecruitHero={recruitHero}
               onRecruitRandomHero={recruitRandomHero}
               onGiveBloodToVlad={giveBloodToVlad}
+              onSetWildcardCopyTarget={setWildcardCopyTarget}
               onCompleteBossBattle={completeBossBattle}
               onOpenAffinity={() => setShowAffinityModal(true)}
               onStartNextDay={() => setShowShiftRosterModal(true)}
@@ -673,6 +675,7 @@ export function App() {
                         onChangeAssignments={setAssignments}
                         onConfirmDispatch={handleConfirmDispatch}
                         onOpenComplication={(id) => setOpenComplicationCallId(id)}
+                        onSetWildcardCopyTarget={setWildcardCopyTarget}
                         onBackToMap={() => setShiftTab('ops')}
                       />
                     </div>

@@ -48,12 +48,14 @@ export function getUnlockedAbilities(agent: AgentState): AbilityDefinition[] {
 /**
  * Calcula atributos efetivos individuais aplicando penalidade de ferimentos
  * (-1 por nível de ferimento, com piso 1 para stats >= 1; preserva 0 para Zumbi Específico Intelecto 0).
+ * Para Wildcard com assinatura ativa no cinto (Passiva Nv.1), utiliza os atributos da assinatura copiada.
  */
 export function getInjuryAdjustedStats(agent: AgentState): StatVector {
   const penalty = agent.injuryLevel * GAME_CONFIG.stats.injuryPenaltyPerLevel;
+  const sourceStats = agent.wildcardCopiedStats ?? agent.stats;
   const result = createZeroStats();
   for (const key of ALL_STAT_KEYS) {
-    const base = agent.stats[key];
+    const base = sourceStats[key];
     if (base <= 0) {
       result[key] = 0;
     } else {
@@ -200,6 +202,7 @@ export function computeAffinityMimic(
 export interface TeamAbilitiesResult {
   individualStats: Record<string, StatVector>;
   teamStatBonuses: StatVector;
+  enemyStatDebuffs: StatVector;
   abilityBonusChance: number;
   lowCoverageChaosBonus: number;
   travelReductionPct: number;
@@ -212,6 +215,46 @@ export interface TeamAbilitiesResult {
   nickMimic: NickMimicBreakdown | null;
 }
 
+function stableHashIndex(seed: string, length: number): number {
+  if (length <= 1) return 0;
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h) % length;
+}
+
+function pickBestCopyCandidateForCall(
+  wildcardId: string,
+  agentMap: Map<string, AgentState>,
+  call: CallDefinition,
+): AgentState | null {
+  const candidates = Array.from(agentMap.values()).filter(
+    (a) => a.id !== wildcardId && a.injuryLevel < 2,
+  );
+  if (candidates.length === 0) return null;
+
+  let best = candidates[0];
+  let bestScore = -1;
+  for (const cand of candidates) {
+    let score = 0;
+    let ovr = 0;
+    for (const k of ALL_STAT_KEYS) {
+      const val = cand.stats[k];
+      ovr += val;
+      const req = call.requirements[k];
+      score += Math.min(val, req) * 3 + val * 0.25;
+    }
+    score += ovr * 0.05;
+    if (score > bestScore) {
+      bestScore = score;
+      best = cand;
+    }
+  }
+  return best;
+}
+
 export function evaluateAgentAbilities(
   assignments: SlotAssignment[],
   agentMap: Map<string, AgentState>,
@@ -219,6 +262,7 @@ export function evaluateAgentAbilities(
 ): TeamAbilitiesResult {
   const individualStats: Record<string, StatVector> = {};
   const teamStatBonuses = createZeroStats();
+  const enemyStatDebuffs = createZeroStats();
   let abilityBonusChance = 0;
   let lowCoverageChaosBonus = 0;
   let travelReductionPct = 0;
@@ -294,6 +338,16 @@ export function evaluateAgentAbilities(
             'Embriagado em campo. Dê uma Bolsa de Sangue na ficha dele entre turnos para deixá-lo sóbrio!',
         });
       }
+    }
+
+    // Assinatura Curinga ativa no cinto do Wildcard (mesmo que esteja sozinho nesta missão)
+    if (agent.wildcardCopiedStats && agent.wildcardCopiedFromCodename) {
+      activeModifiers.push({
+        id: 'wildcard_active_belt_signature',
+        sourceAgentId: agent.id,
+        name: `${agent.codename}: Cinto Ativo (${agent.wildcardCopiedFromCodename})`,
+        description: `Atributos básicos espelhando ${agent.wildcardCopiedFromCodename} até o término desta missão.`,
+      });
     }
 
     for (const ability of unlockedAbilities) {
@@ -529,6 +583,125 @@ export function evaluateAgentAbilities(
           break;
         }
 
+        case 'wildcard_signature': {
+          activeModifiers.push({
+            id: ability.id,
+            sourceAgentId: agent.id,
+            name: `${agent.codename}: ${ability.name}`,
+            description:
+              'Ao concluir ou falhar esta missão, o cinto selecionará aleatoriamente a assinatura de um aliado despachado neste turno.',
+          });
+          break;
+        }
+
+        case 'wildcard_domino': {
+          const teammates = teamAgents.filter((t) => t.id !== agent.id);
+          if (teammates.length > 0) {
+            const chosen = teammates[stableHashIndex(`${call.id}_${agent.id}_domino`, teammates.length)];
+            const targetStats = individualStats[chosen.id];
+            const topTwo = getSortedStats(targetStats).slice(0, 2);
+            const boostedLabels: string[] = [];
+            for (const entry of topTwo) {
+              targetStats[entry.key] += 1;
+              boostedLabels.push(`+1 ${STAT_LABELS[entry.key]}`);
+            }
+            activeModifiers.push({
+              id: `${ability.id}_${chosen.id}`,
+              sourceAgentId: agent.id,
+              name: `${agent.codename}: Efeito Dominó (${chosen.codename})`,
+              description: `${chosen.codename} recebeu ${boostedLabels.join(' e ')} durante a missão.`,
+            });
+          }
+          break;
+        }
+
+        case 'wildcard_perfect_copy': {
+          const requestedTarget = agent.wildcardPerfectCopyTargetId
+            ? agentMap.get(agent.wildcardPerfectCopyTargetId)
+            : undefined;
+          const validRequested =
+            requestedTarget && requestedTarget.id !== agent.id && requestedTarget.injuryLevel < 2
+              ? requestedTarget
+              : null;
+          const copyTarget =
+            validRequested ?? pickBestCopyCandidateForCall(agent.id, agentMap, call);
+          if (copyTarget) {
+            const penalty = agent.injuryLevel * GAME_CONFIG.stats.injuryPenaltyPerLevel;
+            for (const key of ALL_STAT_KEYS) {
+              const baseVal = copyTarget.stats[key];
+              currentStats[key] =
+                baseVal <= 0
+                  ? 0
+                  : clamp(baseVal - penalty, GAME_CONFIG.stats.injuredFloor, GAME_CONFIG.stats.max);
+            }
+            const inCurrentMission = teamAgents.some((t) => t.id === copyTarget.id);
+            activeModifiers.push({
+              id: `${ability.id}_${copyTarget.id}`,
+              sourceAgentId: agent.id,
+              name: `${agent.codename}: Cópia Perfeita (${copyTarget.codename})`,
+              description: `Assumiu integralmente os atributos atuais de ${copyTarget.codename} (${inCurrentMission ? 'em campo' : 'da reserva'}).`,
+            });
+          }
+          break;
+        }
+
+        case 'wildcard_all_for_one': {
+          const teammates = teamAgents.filter((t) => t.id !== agent.id);
+          if (teammates.length > 0) {
+            const isLargeTeam = teamSize >= 4;
+            for (const mate of teammates) {
+              const mateStats = individualStats[mate.id];
+              const topTwoKeys = new Set(getSortedStats(mateStats).slice(0, 2).map((s) => s.key));
+              for (const key of ALL_STAT_KEYS) {
+                mateStats[key] += isLargeTeam && topTwoKeys.has(key) ? 2 : 1;
+              }
+            }
+            if (isLargeTeam) {
+              const selfTopTwo = getSortedStats(currentStats).slice(0, 2);
+              for (const entry of selfTopTwo) {
+                currentStats[entry.key] += 2;
+              }
+            }
+            activeModifiers.push({
+              id: ability.id,
+              sourceAgentId: agent.id,
+              name: `${agent.codename}: Suprema — Todos por Um`,
+              description: isLargeTeam
+                ? 'Equipe de 4+ heróis: +1 em todos os atributos e +2 nos 2 maiores atributos de cada integrante!'
+                : 'Todos os aliados receberam +1 em todos os atributos (CMB, VIG, AGI, CAR, INT)!',
+            });
+          }
+          break;
+        }
+
+        case 'enemy_stat_debuff': {
+          if (ability.statBonuses) {
+            applyPartialStats(enemyStatDebuffs, ability.statBonuses);
+          }
+          activeModifiers.push({
+            id: ability.id,
+            sourceAgentId: agent.id,
+            name: `${agent.codename}: ${ability.name}`,
+            description: ability.description,
+          });
+          break;
+        }
+
+        case 'boss_field_control': {
+          if (ability.statBonuses) {
+            applyPartialStats(teamStatBonuses, ability.statBonuses);
+          }
+          applyPartialStats(enemyStatDebuffs, { combat: -2, agility: -2 });
+          activeModifiers.push({
+            id: ability.id,
+            sourceAgentId: agent.id,
+            name: `${agent.codename}: ${ability.name}`,
+            description:
+              'Equipe recebe +2 Intelecto e +2 Combate enquanto inimigos sofrem -2 Combate e -2 Agilidade!',
+          });
+          break;
+        }
+
         default:
           break;
       }
@@ -539,9 +712,19 @@ export function evaluateAgentAbilities(
     }
   }
 
+  // Re-clamp final para garantir limites após buffs concedidos por Wildcard (Efeito Dominó / Todos por Um)
+  for (const ag of teamAgents) {
+    const st = individualStats[ag.id];
+    if (!st) continue;
+    for (const key of ALL_STAT_KEYS) {
+      st[key] = clamp(st[key], GAME_CONFIG.stats.min, GAME_CONFIG.stats.max);
+    }
+  }
+
   return {
     individualStats,
     teamStatBonuses,
+    enemyStatDebuffs,
     abilityBonusChance,
     lowCoverageChaosBonus,
     travelReductionPct: clamp(travelReductionPct, 0, 0.65),
@@ -564,6 +747,12 @@ function isAbilityActive(
     const isCrowdOrRescue =
       ctx.call.tags.includes('crowd_control') || ctx.call.tags.includes('rescue');
     return inSlot0 || isCrowdOrRescue;
+  }
+  if (ability.id === 'spectra_supressao_telecinetica') {
+    const isCombatTag = ctx.call.tags.some((t) =>
+      ['combat', 'superhuman_threat', 'boss_foreshadow', 'gang', 'villain', 'crisis'].includes(t),
+    );
+    return isCombatTag || checkCondition(ability.condition, ctx);
   }
   return checkCondition(ability.condition, ctx);
 }

@@ -457,6 +457,8 @@ describe('Fases Dia/Turno vs Entre Turnos — Instalações de Bônus Único, Li
     expect(getCampaignRecruitableHeroes(supernovas).map((h) => h.id)).toEqual([
       'agent_frostbite',
       'agent_kael',
+      'agent_wildcard',
+      'agent_spectra',
       'agent_ruptura',
       'agent_mistshot',
       'agent_zap',
@@ -795,8 +797,8 @@ describe('Assistência de RNG, Complicações, Tempo e Regras de Despacho', () =
     expect(suggestion!.evaluation.valid).toBe(true);
   });
 
-  it('valida os 33 heróis oficiais (incluindo Ruptura e Singularidade), Sofia Valentine, Playlist Herói Sonoro, passeio pelo mapa e arco espião do Vector', () => {
-    expect(ALL_VICA_HEROES).toHaveLength(33);
+  it('valida os 35 heróis oficiais (incluindo Ruptura, Singularidade, Wildcard e Spectra), Sofia Valentine, Playlist Herói Sonoro, passeio pelo mapa e arco espião do Vector', () => {
+    expect(ALL_VICA_HEROES).toHaveLength(35);
     const ruptura = ALL_VICA_HEROES.find((h) => h.id === 'agent_ruptura')!;
     const singularidade = ALL_VICA_HEROES.find((h) => h.id === 'agent_singularidade')!;
     expect(ruptura.baseStats).toEqual({ combat: 1, vigor: 3, agility: 1, charisma: 0, intellect: 1 });

@@ -306,6 +306,37 @@ export function validateBossSquad(
         activeDispatchPerks.push('Singularidade — Armadura Modular Branca: sensores táticos (+15% crítico) e escudo científico');
       } else if (ab.id === 'ruptura_carapaca_instavel' || ab.id === 'ruptura_estabilizacao') {
         activeDispatchPerks.push('Ruptura — Casca Mutante: alta resistência física e ondas defensivas');
+      } else if (ab.id === 'wildcard_assinatura_curinga') {
+        activeDispatchPerks.push(
+          ag.wildcardCopiedFromCodename
+            ? `Wildcard — Assinatura Curinga: cinto espelhando atributos de ${ag.wildcardCopiedFromCodename}`
+            : 'Wildcard — Assinatura Curinga: absorve assinatura energética de um aliado no combate',
+        );
+      } else if (ab.id === 'wildcard_efeito_domino' && teamAgents.length >= 2) {
+        activeDispatchPerks.push('Wildcard — Efeito Dominó: potencializa +1 nos 2 maiores atributos e +12% dano de um aliado');
+      } else if (ab.id === 'wildcard_copia_perfeita') {
+        const chosenCopy = ag.wildcardPerfectCopyTargetId
+          ? agentMap.get(ag.wildcardPerfectCopyTargetId)?.codename
+          : null;
+        activeDispatchPerks.push(
+          chosenCopy
+            ? `Wildcard — Cópia Perfeita: assumindo os atributos completos de ${chosenCopy}`
+            : 'Wildcard — Cópia Perfeita: assume os atributos do herói mais forte do elenco (ativo ou reserva)',
+        );
+      } else if (ab.id === 'wildcard_todos_por_um' && teamAgents.length >= 2) {
+        activeDispatchPerks.push(
+          teamAgents.length >= 4
+            ? 'Wildcard — Suprema Todos por Um (4+ heróis): +1 em todos os atributos e +2 nos 2 maiores de cada integrante!'
+            : 'Wildcard — Suprema Todos por Um: +1 em todos os atributos de todos os aliados!',
+        );
+      } else if (ab.id === 'spectra_leitura_cognitiva') {
+        activeDispatchPerks.push('Spectra — Leitura Cognitiva: antecipa ataques do Chefe (+12% crítico e +20% res. Stun à equipe, +15% esquiva)');
+      } else if (ab.id === 'spectra_supressao_telecinetica') {
+        activeDispatchPerks.push('Spectra — Supressão Telecinética (Anti-Chefe): -2 CMB e -1 AGI do Boss + arremesso telecinético (-22% ATB)');
+      } else if (ab.id === 'spectra_campo_contencao' && teamAgents.length >= 2) {
+        activeDispatchPerks.push('Spectra — Campo de Contenção: +2 VIG e +1 CMB à equipe + barreira telecinética (+22 Escudo inicial e renovação)');
+      } else if (ab.id === 'spectra_controle_absoluto') {
+        activeDispatchPerks.push('Spectra — Suprema Controle Absoluto (Anti-Chefe): +2 INT/+2 CMB à equipe, -2 CMB/-2 AGI no Boss, Vulnerável e -12% dano sofrido!');
       }
     }
   }
@@ -395,6 +426,77 @@ export function simulateBossBattle(
     ),
   );
 
+  // Habilidades Anti-Chefe da Spectra (Yukari Rossi) & Miméticas do Wildcard (Nathan Rossi)
+  const hasSpectraRead = teamAgents.some((a) =>
+    getUnlockedAbilities(a).some((ab) => ab.id === 'spectra_leitura_cognitiva'),
+  );
+  const hasSpectraSuppress = teamAgents.some((a) =>
+    getUnlockedAbilities(a).some((ab) => ab.id === 'spectra_supressao_telecinetica'),
+  );
+  const hasSpectraContainment =
+    teamAgents.length >= 2 &&
+    teamAgents.some((a) =>
+      getUnlockedAbilities(a).some((ab) => ab.id === 'spectra_campo_contencao'),
+    );
+  const hasSpectraAbsolute = teamAgents.some((a) =>
+    getUnlockedAbilities(a).some((ab) => ab.id === 'spectra_controle_absoluto'),
+  );
+
+  const bossCombatDebuff = (hasSpectraSuppress ? 2 : 0) + (hasSpectraAbsolute ? 2 : 0);
+  const bossAgilityDebuff = (hasSpectraSuppress ? 1 : 0) + (hasSpectraAbsolute ? 2 : 0);
+  const effectiveBossCombat = Math.max(2, boss.stats.combat - bossCombatDebuff);
+  const effectiveBossAgility = Math.max(1, boss.stats.agility - bossAgilityDebuff);
+
+  const wildcardInTeam = teamAgents.find((a) => a.id === 'agent_wildcard');
+  const wildcardUnlocked = wildcardInTeam
+    ? new Set(getUnlockedAbilities(wildcardInTeam).map((ab) => ab.id))
+    : new Set<string>();
+  const wildcardAllies = teamAgents.filter((a) => a.id !== 'agent_wildcard');
+  const dominoTargetId =
+    wildcardUnlocked.has('wildcard_efeito_domino') && wildcardAllies.length > 0
+      ? wildcardAllies[Math.floor(randomFn() * wildcardAllies.length)]?.id ?? null
+      : null;
+  const hasWildcardAllForOne =
+    wildcardUnlocked.has('wildcard_todos_por_um') && teamAgents.length >= 2;
+  const wildcardAllForOneLargeTeam = hasWildcardAllForOne && teamAgents.length >= 4;
+
+  // Resolve Cópia Perfeita (Nv.5) ou Assinatura Curinga (Nv.1) para Wildcard na Boss Fight
+  let wildcardBossCopiedStats: StatVector | null = null;
+  let wildcardBossCopiedName: string | null = null;
+  if (wildcardInTeam) {
+    if (wildcardUnlocked.has('wildcard_copia_perfeita')) {
+      const requested = wildcardInTeam.wildcardPerfectCopyTargetId
+        ? agentMap.get(wildcardInTeam.wildcardPerfectCopyTargetId)
+        : undefined;
+      const validReq =
+        requested && requested.id !== wildcardInTeam.id && requested.injuryLevel < 2
+          ? requested
+          : null;
+      const bestRoster = Array.from(agentMap.values())
+        .filter((a) => a.id !== wildcardInTeam.id && a.injuryLevel < 2)
+        .sort((a, b) => {
+          const ovrA = ALL_STAT_KEYS.reduce((s, k) => s + a.stats[k], 0);
+          const ovrB = ALL_STAT_KEYS.reduce((s, k) => s + b.stats[k], 0);
+          return ovrB - ovrA;
+        })[0];
+      const chosen = validReq ?? bestRoster;
+      if (chosen) {
+        wildcardBossCopiedStats = { ...chosen.stats };
+        wildcardBossCopiedName = chosen.codename;
+      }
+    } else if (
+      wildcardUnlocked.has('wildcard_assinatura_curinga') &&
+      !wildcardInTeam.wildcardCopiedStats &&
+      wildcardAllies.length > 0
+    ) {
+      const randomAlly = wildcardAllies[Math.floor(randomFn() * wildcardAllies.length)];
+      if (randomAlly) {
+        wildcardBossCopiedStats = { ...randomAlly.stats };
+        wildcardBossCopiedName = randomAlly.codename;
+      }
+    }
+  }
+
   const synergyDamageBonus = validation.activeSynergies.length * 0.08;
   const teamSpeedMultiplier =
     1 +
@@ -414,15 +516,50 @@ export function simulateBossBattle(
     const unlockedIds = new Set(getUnlockedAbilities(agent).map((ab) => ab.id));
     const stats = { ...getInjuryAdjustedStats(agent) };
 
+    if (agent.id === 'agent_wildcard' && wildcardBossCopiedStats) {
+      const pen = agent.injuryLevel * GAME_CONFIG.stats.injuryPenaltyPerLevel;
+      for (const k of ALL_STAT_KEYS) {
+        const baseVal = wildcardBossCopiedStats[k];
+        stats[k] = baseVal <= 0 ? 0 : clamp(baseVal - pen, 1, GAME_CONFIG.stats.max);
+      }
+    }
+
     if (hasTrevorSlot0) {
-      stats.combat = clamp(stats.combat + 1, 1, 10);
-      stats.intellect = clamp(stats.intellect + 1, 1, 10);
+      stats.combat = clamp(stats.combat + 1, 1, GAME_CONFIG.stats.max);
+      stats.intellect = clamp(stats.intellect + 1, 1, GAME_CONFIG.stats.max);
     }
     if (hasTrevorDoctrine) {
-      stats.vigor = clamp(stats.vigor + 1, 1, 10);
+      stats.vigor = clamp(stats.vigor + 1, 1, GAME_CONFIG.stats.max);
     }
     if (hasKaioUplink) {
-      stats.intellect = clamp(stats.intellect + 2, 1, 10);
+      stats.intellect = clamp(stats.intellect + 2, 1, GAME_CONFIG.stats.max);
+    }
+    if (hasSpectraContainment) {
+      stats.vigor = clamp(stats.vigor + 2, 1, GAME_CONFIG.stats.max);
+      stats.combat = clamp(stats.combat + 1, 1, GAME_CONFIG.stats.max);
+    }
+    if (hasSpectraAbsolute) {
+      stats.intellect = clamp(stats.intellect + 2, 1, GAME_CONFIG.stats.max);
+      stats.combat = clamp(stats.combat + 2, 1, GAME_CONFIG.stats.max);
+    }
+    if (dominoTargetId && agent.id === dominoTargetId) {
+      const topTwo = [...ALL_STAT_KEYS].sort((a, b) => stats[b] - stats[a]).slice(0, 2);
+      for (const k of topTwo) {
+        stats[k] = clamp(stats[k] + 1, 1, GAME_CONFIG.stats.max);
+      }
+    }
+    if (hasWildcardAllForOne) {
+      const topTwoSet = new Set([...ALL_STAT_KEYS].sort((a, b) => stats[b] - stats[a]).slice(0, 2));
+      if (agent.id !== 'agent_wildcard') {
+        for (const k of ALL_STAT_KEYS) {
+          const delta = wildcardAllForOneLargeTeam && topTwoSet.has(k) ? 2 : 1;
+          stats[k] = clamp(stats[k] + delta, 1, GAME_CONFIG.stats.max);
+        }
+      } else if (wildcardAllForOneLargeTeam) {
+        for (const k of topTwoSet) {
+          stats[k] = clamp(stats[k] + 2, 1, GAME_CONFIG.stats.max);
+        }
+      }
     }
     if (unlockedIds.has('sofia_transformacao_ceifador') || unlockedIds.has('void_gravicinese')) {
       stats.combat = clamp(stats.combat + 2, 1, 10);
@@ -489,26 +626,32 @@ export function simulateBossBattle(
       facBonuses.baseChanceBonus * 2 +
       (hasEmberVsLabareda ? 0.35 : 0) +
       (agent.startsAsSpy && !agent.spyRedeemed ? -0.2 : 0) +
-      (unlockedIds.has('yuriko_selo_neural') ? 0.15 : 0);
+      (unlockedIds.has('yuriko_selo_neural') ? 0.15 : 0) +
+      (dominoTargetId === agent.id ? 0.12 : 0) +
+      (unlockedIds.has('spectra_controle_absoluto') ? 0.3 : unlockedIds.has('spectra_supressao_telecinetica') ? 0.15 : 0);
     const critChance = clamp(
       0.08 +
         teamCritAura +
         stats.intellect * 0.025 +
         (unlockedIds.has('yuriko_corte_silencioso') && entry.slot >= 1 ? 0.25 : 0) +
-        (unlockedIds.has('zumbi_coincidencia') ? 0.22 : 0),
+        (unlockedIds.has('zumbi_coincidencia') ? 0.22 : 0) +
+        (hasSpectraRead ? 0.12 : 0),
       0.05,
-      0.65,
+      0.7,
     );
     const dodgeChance = clamp(
-      stats.agility * 0.024 + (unlockedIds.has('zumbi_coincidencia') ? 0.12 : 0),
+      stats.agility * 0.024 +
+        (unlockedIds.has('zumbi_coincidencia') ? 0.12 : 0) +
+        (unlockedIds.has('spectra_leitura_cognitiva') ? 0.15 : 0),
       0.02,
-      0.35,
+      0.45,
     );
     const stunResist = clamp(
       0.1 +
         stats.vigor * 0.055 +
         stats.intellect * 0.02 +
         (hasTrevorSlot0 ? 0.15 : 0) +
+        (hasSpectraRead ? 0.2 : 0) +
         (unlockedIds.has('zumbi_anomalia_estatistica') ? 0.8 : 0) +
         loyaltyStunBonus,
       0.1,
@@ -517,9 +660,11 @@ export function simulateBossBattle(
     const damageReduction = clamp(
       stats.vigor * 0.03 +
         (unlockedIds.has('antonella_armadura_grafeno') ? 0.1 : 0) +
+        (hasSpectraContainment ? 0.06 : 0) +
+        (hasSpectraAbsolute ? 0.12 : 0) +
         (hasEmberVsLabareda ? 0.3 : 0),
       0.03,
-      0.65,
+      0.68,
     );
 
     damageDealtByHero[agent.id] = 0;
@@ -534,7 +679,7 @@ export function simulateBossBattle(
       stats,
       hp: maxHp,
       maxHp,
-      shield: hasEddieSlot0Shield ? 18 : 0,
+      shield: (hasEddieSlot0Shield ? 18 : 0) + (hasSpectraContainment ? 22 : 0),
       atb: hasTrevorDoctrine ? 25 : 0,
       stunnedTurns: 0,
       alive: true,
@@ -721,6 +866,51 @@ export function simulateBossBattle(
     );
   }
 
+  // Avisos de abertura tática de Spectra (Anti-Chefe) e Wildcard (Cinto Mimético)
+  if (hasSpectraSuppress || hasSpectraAbsolute) {
+    pushLog(
+      'agent_spectra',
+      'Spectra',
+      'hero',
+      'debuff',
+      `🧠 SPECTRA — DOMÍNIO PSÍQUICO! Leitura cognitiva e telecinese suprimem ${boss.name} (-${bossCombatDebuff} CMB / -${bossAgilityDebuff} AGI)${hasSpectraContainment ? ' e erguem Campo de Contenção (+22 Escudo para todos)!' : '!'}`,
+    );
+  }
+  if (wildcardInTeam && wildcardBossCopiedName) {
+    pushLog(
+      'agent_wildcard',
+      'Wildcard',
+      'hero',
+      'skill',
+      `🧬 WILDCARD — CINTO ATIVADO! Nathan replica a estrutura energética de ${wildcardBossCopiedName}${hasWildcardAllForOne ? ' e libera Todos por Um para todo o esquadrão!' : '!'}`,
+    );
+  }
+  if (
+    boss.id === 'boss_marshall' &&
+    heroes.some((h) => h.id === 'agent_wildcard' || h.id === 'agent_spectra')
+  ) {
+    const hasW = heroes.some((h) => h.id === 'agent_wildcard');
+    const hasS = heroes.some((h) => h.id === 'agent_spectra');
+    if (hasS) {
+      pushLog(
+        'agent_spectra',
+        'Spectra',
+        'hero',
+        'phase',
+        'Yukari ("Spectra"): "Então você é o avô Marshall de quem o pai e o tio Adam quase nunca falam... Seus pensamentos gritam desespero, mas eu não vou deixar você destruir a cidade!"',
+      );
+    }
+    if (hasW) {
+      pushLog(
+        'agent_wildcard',
+        'Wildcard',
+        'hero',
+        'phase',
+        'Nathan ("Wildcard"): "...Eu herdei o sangue Rossi, mas não a sua obsessão, avô. Se tentar esmagar a equipe, eu vou neutralizar essa gravidade."',
+      );
+    }
+  }
+
   let teamBuffTurns = 0;
 
   // Loop ATB até vitória, derrota ou limite de segurança
@@ -729,10 +919,10 @@ export function simulateBossBattle(
     if (bossState.hp <= 0 || aliveHeroes.length === 0) break;
     if (step >= GAME_CONFIG.bossEncounter.maxTurnsSafetyCap) break;
 
-    // Velocidade do Jake reduz conforme stacks de Composto Anti-Super da Yuriko, mas sobe na Fase 2
+    // Velocidade do Boss reduz conforme Composto Anti-Super da Yuriko e Supressão Telecinética da Spectra
     const bossSpeedMod =
       (bossState.phase2 ? 1.15 : 1.0) * (1 - Math.min(0.3, bossState.antiSuperStacks * 0.15));
-    const bossSpeed = (12 + boss.stats.agility * 2.8) * bossSpeedMod;
+    const bossSpeed = (12 + effectiveBossAgility * 2.8) * bossSpeedMod;
 
     // Avançar barras ATB até alguém atingir >= 100
     let minTicksNeeded = (100 - bossState.atb) / Math.max(1, bossSpeed);
@@ -827,10 +1017,14 @@ export function simulateBossBattle(
       if (
         (actingHero.unlockedIds.has('echolight_aneis_multi') ||
           actingHero.unlockedIds.has('pedro_cimento_rapido') ||
-          actingHero.unlockedIds.has('onfire_sinfonia_empatica')) &&
+          actingHero.unlockedIds.has('onfire_sinfonia_empatica') ||
+          actingHero.unlockedIds.has('spectra_campo_contencao')) &&
         actingHero.turnsTaken % 3 === 1
       ) {
-        const shieldGain = 12 + actingHero.stats.charisma * 2;
+        const isSpectraField = actingHero.unlockedIds.has('spectra_campo_contencao');
+        const shieldGain = isSpectraField
+          ? 16 + actingHero.stats.intellect * 2
+          : 12 + actingHero.stats.charisma * 2;
         for (const mate of aliveHeroes) {
           mate.shield += shieldGain;
         }
@@ -839,7 +1033,9 @@ export function simulateBossBattle(
           actingHero.codename,
           'hero',
           'shield',
-          `🛡 ${actingHero.codename} protegeu o esquadrão (+${shieldGain} Escudo para todos)!`,
+          isSpectraField
+            ? `🔮 ${actingHero.codename} renovou o Campo de Contenção telecinético (+${shieldGain} Escudo para todos)!`
+            : `🛡 ${actingHero.codename} protegeu o esquadrão (+${shieldGain} Escudo para todos)!`,
         );
         continue;
       }
@@ -892,6 +1088,23 @@ export function simulateBossBattle(
       if (actingHero.unlockedIds.has('sofia_colheita_sombria')) {
         const missingRatio = 1 - bossState.hp / bossState.maxHp;
         baseDmg *= 1 + missingRatio * 0.4;
+      }
+
+      if (
+        actingHero.unlockedIds.has('spectra_controle_absoluto') &&
+        actingHero.turnsTaken % 2 === 0
+      ) {
+        baseDmg *= 1.3;
+        bossState.atb = Math.max(0, bossState.atb - 25);
+        bossState.vulnerableTurns = Math.max(bossState.vulnerableTurns, 2);
+        skillTag = ' [Controle Absoluto: -25% ATB + Boss Vulnerável!]';
+      } else if (
+        actingHero.unlockedIds.has('spectra_supressao_telecinetica') &&
+        actingHero.turnsTaken % 2 === 0
+      ) {
+        baseDmg *= 1.25;
+        bossState.atb = Math.max(0, bossState.atb - 22);
+        skillTag = ' [Supressão Telecinética: arremesso cinético -22% ATB!]';
       }
 
       const teamBuffMult = teamBuffTurns > 0 ? 1.15 : 1.0;
@@ -1156,7 +1369,7 @@ export function simulateBossBattle(
         adrenalineBonus *
         (1 - Math.min(0.24, bossState.antiSuperStacks * 0.12));
       const rawBossDmg =
-        (14 + boss.stats.combat * 3.8) * selectedSkill.damageMultiplier * bossDamageMod;
+        (14 + effectiveBossCombat * 3.8) * selectedSkill.damageMultiplier * bossDamageMod;
 
       // Efeitos especiais de Boss na autobatalha (Mafra, Yuriko, Marshall, Aranha Gigante)
       if (selectedSkill.specialEffect === 'suppress_heroes') {

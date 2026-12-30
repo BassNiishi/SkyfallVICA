@@ -1016,6 +1016,65 @@ export function advanceCampaignTime(
         return nextAgent;
       });
 
+      // Passiva do Wildcard ("Assinatura Curinga", Nv.1+):
+      // No fim de cada missão (sucesso ou falha), se foi despachado com 1+ aliado,
+      // o cinto seleciona aleatoriamente a assinatura de um aliado despachado no mesmo turno
+      // e iguala os atributos básicos de Wildcard até a próxima missão concluída ou falha.
+      const wildcardAgent = agents.find((a) => a.id === 'agent_wildcard');
+      if (
+        wildcardAgent &&
+        participatingIds.includes('agent_wildcard') &&
+        wildcardAgent.level >= 1
+      ) {
+        const alliesInThisMission = participatingIds.filter((id) => id !== 'agent_wildcard');
+        if (alliesInThisMission.length > 0) {
+          const shiftSignatureIds = Array.from(
+            new Set([
+              ...alliesInThisMission,
+              ...(state.deployedHeroIdsThisShift ?? []).filter((id) => id !== 'agent_wildcard'),
+            ]),
+          );
+          const signatureCandidates = shiftSignatureIds
+            .map((id) => agents.find((a) => a.id === id))
+            .filter((a): a is AgentState => Boolean(a));
+          if (signatureCandidates.length > 0) {
+            const picked =
+              signatureCandidates[Math.floor(randomFn() * signatureCandidates.length)] ??
+              signatureCandidates[0];
+            agents = agents.map((a) =>
+              a.id === 'agent_wildcard'
+                ? {
+                    ...a,
+                    wildcardCopiedFromId: picked.id,
+                    wildcardCopiedFromCodename: picked.codename,
+                    wildcardCopiedStats: { ...picked.stats },
+                  }
+                : a,
+            );
+            pushShiftLog({
+              id: `wildcard_sig_${nextClockMs}`,
+              timestampMs: nextClockMs,
+              agentId: 'agent_wildcard',
+              codename: 'Wildcard',
+              accentColor: '#facc15',
+              text: `🧬 Assinatura Curinga ativada! O cinto de Wildcard carregou os atributos de ${picked.codename} (CMB ${picked.stats.combat} / VIG ${picked.stats.vigor} / AGI ${picked.stats.agility} / CAR ${picked.stats.charisma} / INT ${picked.stats.intellect}) até a próxima missão.`,
+              kind: 'social',
+            });
+          }
+        } else if (wildcardAgent.wildcardCopiedStats) {
+          agents = agents.map((a) =>
+            a.id === 'agent_wildcard'
+              ? {
+                  ...a,
+                  wildcardCopiedFromId: null,
+                  wildcardCopiedFromCodename: null,
+                  wildcardCopiedStats: null,
+                }
+              : a,
+          );
+        }
+      }
+
       // Missão especial de redenção do Vector (salvar irmã no 6º turno):
       // Se resolvida, Vector vira aliado definitivo com 85% de satisfação e para de sabotar/passear!
       if (resolution.success && resolvedCall.isVectorRescueMission) {
@@ -1860,6 +1919,30 @@ export function healAgentAction(state: CampaignState, agentId: string): Campaign
   };
 }
 
+/**
+ * Define o alvo de "Cópia Perfeita" (Wildcard Nv.5+): pode ser qualquer herói escalado ou na reserva
+ * (ou null para seleção automática pelo melhor encaixe da missão/boss).
+ */
+export function setWildcardCopyTargetAction(
+  state: CampaignState,
+  targetHeroId: string | null,
+): CampaignState {
+  const hasWildcard = state.agents.some((a) => a.id === 'agent_wildcard');
+  if (!hasWildcard) return state;
+  const validTarget =
+    targetHeroId &&
+    targetHeroId !== 'agent_wildcard' &&
+    state.agents.some((a) => a.id === targetHeroId)
+      ? targetHeroId
+      : null;
+  return {
+    ...state,
+    agents: state.agents.map((a) =>
+      a.id === 'agent_wildcard' ? { ...a, wildcardPerfectCopyTargetId: validTarget } : a,
+    ),
+  };
+}
+
 const SKYFALL_SHOP_HERO_IDS = [
   'agent_hai',
   'agent_ember',
@@ -1871,6 +1954,8 @@ const SKYFALL_SHOP_HERO_IDS = [
 const SUPERNOVAS_SHOP_HERO_IDS = [
   'agent_frostbite',
   'agent_kael',
+  'agent_wildcard',
+  'agent_spectra',
   'agent_ruptura',
   'agent_mistshot',
   'agent_zap',

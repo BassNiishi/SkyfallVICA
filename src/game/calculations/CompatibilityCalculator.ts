@@ -163,16 +163,24 @@ export function evaluateTeamForCall(
     .map((a) => abilitiesResult.individualStats[a.agentId])
     .filter((s): s is StatVector => Boolean(s));
 
+  const effectiveRequirements: StatVector = { ...call.requirements };
+  for (const key of ALL_STAT_KEYS) {
+    effectiveRequirements[key] = Math.max(
+      0,
+      call.requirements[key] + abilitiesResult.enemyStatDebuffs[key],
+    );
+  }
+
   const aggregatedStats = aggregateTeamStats(
     individualStatsList,
     combinedTeamBonus,
-    call.requirements,
+    effectiveRequirements,
     abilitiesResult.hasTacticalGapFill,
   );
 
-  const coverage = calculateWeightedCoverage(aggregatedStats, call.requirements, call.weights);
+  const coverage = calculateWeightedCoverage(aggregatedStats, effectiveRequirements, call.weights);
   const allRequirementsMet = ALL_STAT_KEYS.every(
-    (key) => aggregatedStats[key] >= call.requirements[key],
+    (key) => aggregatedStats[key] >= effectiveRequirements[key],
   );
   const model = resolveProbabilityModel(call);
   const baseChance = calculateBaseProbability(coverage, model);
@@ -271,6 +279,7 @@ export function evaluateTeamForCall(
     fitsDeadline,
     volunteeringAgentIds: abilitiesResult.volunteeringAgentIds,
     overriddenInsubordinationIds: validation.overriddenInsubordinationIds,
+    effectiveRequirements,
   };
 }
 

@@ -556,6 +556,24 @@ const HERO_PROFILES: Record<string, HeroSoloProfile> = {
     soloSatDelta: 13,
     preferredPartners: ['agent_cyberpunk', 'agent_echolight', 'agent_antonella', 'agent_frostbite'],
   },
+  agent_wildcard: {
+    greeting:
+      '*Ajusta a máscara azul e dourada com um certo acanhamento, tocando a fivela de DNA do cinto* "O-oi, operador... desculpa se eu fiquei quieto no debriefing. Eu só... tava checando se os civis da última ocorrência ficaram mesmo bem."',
+    soloOptionLabel: '"Não precisa ser a cópia do seu pai, Nathan. A empatia que você tem lá fora já é a sua própria marca."',
+    soloOptionResponse:
+      '*Solta o ar devagar, menos tenso* "...Obrigado por dizer isso sem cobrar nada. Eu despertei tarde, sei que ainda tenho muito a evoluir — mas quando eu coloco esse uniforme, nenhum vilão encosta nos civis."',
+    soloSatDelta: 14,
+    preferredPartners: ['agent_spectra', 'agent_void', 'agent_tyler', 'agent_onfire', 'agent_nick'],
+  },
+  agent_spectra: {
+    greeting:
+      '*Faz uma moeda flutuar girando acima da palma da mão com um sorriso animado* "Opa, operador! Relaxa que eu mantive o bloqueio da leitura mental ligado — prometo que não bisbilhotei seus pensamentos! Pronta pra próxima patrulha!"',
+    soloOptionLabel: '"A disciplina que o Tio Trevor te passou combinada com a sua telecinese segura até os piores chefes, Yukari!"',
+    soloOptionResponse:
+      'Haha, valeu demais!! Se o Tio Trevor ouvir isso vai ficar todo orgulhoso disfarçando atrás dos óculos escuros! Manda o próximo chefão que eu travo ele no ar!',
+    soloSatDelta: 14,
+    preferredPartners: ['agent_wildcard', 'agent_trevor', 'agent_void', 'agent_antonella', 'agent_onfire'],
+  },
 };
 
 /**

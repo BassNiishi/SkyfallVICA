@@ -40,6 +40,16 @@ const FORBIDDEN_ROMANCE_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['agent_ember', 'agent_void'],
   ['agent_tyler', 'agent_void'],
   ['agent_onfire', 'agent_void'],
+  // Família Rossi (Nick "Touchdown" & Yuriko "Yatagarasu" são pais de Nathan "Wildcard" & Yukari "Spectra"; Adam "Void" é tio; Trevor é "Tio Trevor")
+  ['agent_nick', 'agent_wildcard'],
+  ['agent_nick', 'agent_spectra'],
+  ['agent_yuriko', 'agent_wildcard'],
+  ['agent_yuriko', 'agent_spectra'],
+  ['agent_wildcard', 'agent_spectra'],
+  ['agent_void', 'agent_wildcard'],
+  ['agent_void', 'agent_spectra'],
+  ['agent_trevor', 'agent_wildcard'],
+  ['agent_trevor', 'agent_spectra'],
 ];
 
 /** Personagens que por background não iniciam/aceitam romance aleatório */
@@ -88,6 +98,7 @@ export function getCanonicalFamilyBond(
   idB: string,
 ):
   | 'parents_and_child_blake'
+  | 'parents_and_child_rossi'
   | 'father_and_son_reaver_kael'
   | 'adoptive_father_son_davey_echolight'
   | 'siblings'
@@ -97,6 +108,11 @@ export function getCanonicalFamilyBond(
   const kidsBlake = new Set(['agent_tyler', 'agent_onfire']);
   if ((parentsBlake.has(idA) && kidsBlake.has(idB)) || (parentsBlake.has(idB) && kidsBlake.has(idA))) {
     return 'parents_and_child_blake';
+  }
+  const parentsRossi = new Set(['agent_nick', 'agent_yuriko']);
+  const kidsRossi = new Set(['agent_wildcard', 'agent_spectra']);
+  if ((parentsRossi.has(idA) && kidsRossi.has(idB)) || (parentsRossi.has(idB) && kidsRossi.has(idA))) {
+    return 'parents_and_child_rossi';
   }
   if ((idA === 'agent_reaver' && idB === 'agent_kael') || (idA === 'agent_kael' && idB === 'agent_reaver')) {
     return 'father_and_son_reaver_kael';
@@ -114,6 +130,7 @@ export function getCanonicalFamilyBond(
         ['agent_tyler', 'agent_onfire'],
         ['agent_nick', 'agent_void'],
         ['agent_eddie', 'agent_void'],
+        ['agent_wildcard', 'agent_spectra'],
       ],
       idA,
       idB,
@@ -128,6 +145,10 @@ export function getCanonicalFamilyBond(
         ['agent_void', 'agent_onfire'],
         ['agent_trevor', 'agent_tyler'],
         ['agent_trevor', 'agent_onfire'],
+        ['agent_void', 'agent_wildcard'],
+        ['agent_void', 'agent_spectra'],
+        ['agent_trevor', 'agent_wildcard'],
+        ['agent_trevor', 'agent_spectra'],
       ],
       idA,
       idB,

@@ -185,6 +185,14 @@ export function RosterPanel({
                     ★ +{agent.unspentStatPoints} pt (Entre Turnos)
                   </span>
                 )}
+                {agent.wildcardCopiedFromCodename && (
+                  <span
+                    className="badge badge-amber"
+                    title="Passiva Assinatura Curinga ativa até a próxima missão"
+                  >
+                    🧬 Cinto: {agent.wildcardCopiedFromCodename}
+                  </span>
+                )}
               </div>
 
               {volunteeredCall && volunteeredCall.status === 'open' && (

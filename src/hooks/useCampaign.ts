@@ -21,6 +21,7 @@ import {
   selectShiftRosterAction,
   sendOperatorRadioMessageAction,
   setHeroPairRelationshipAction,
+  setWildcardCopyTargetAction,
   spendAgentStatPointAction,
   startNextShiftAction,
   talkToHeroAction,
@@ -468,6 +469,15 @@ export function useCampaign(isInGame: boolean) {
     [persistNow, showFeedback],
   );
 
+  const setWildcardCopyTarget = useCallback(
+    (targetHeroId: string | null) => {
+      const next = setWildcardCopyTargetAction(stateRef.current, targetHeroId);
+      setState(next);
+      void persistNow(next);
+    },
+    [persistNow],
+  );
+
   const upgradeFacility = useCallback(
     (facilityId: FacilityId) => {
       const res = upgradeFacilityAction(stateRef.current, facilityId);
@@ -676,6 +686,7 @@ export function useCampaign(isInGame: boolean) {
     recruitHero,
     recruitRandomHero,
     giveBloodToVlad,
+    setWildcardCopyTarget,
     upgradeFacility,
     dismissBriefing,
     dismissIntermissionTutorial,

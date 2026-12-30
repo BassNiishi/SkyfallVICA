@@ -2396,6 +2396,134 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
       },
     ],
   },
+  {
+    id: 'agent_wildcard',
+    gender: 'male',
+    name: 'Nathan Rossi',
+    codename: 'Wildcard',
+    title: 'Coringa Mimético • Filho de Touchdown & Yatagarasu',
+    faction: 'supernovas',
+    portraitPath: '/art/heroes/wildcard.png',
+    portraitFocus: { x: 50, y: 21, zoom: 1.85 },
+    description:
+      'Filho de Nick "Touchdown" Rossi e Yuriko "Yatagarasu" Murakami, irmão de Yukari ("Spectra"), sobrinho de Adam ("Void") e neto de Marshall Rossi. Despertou tarde (aos 12 anos) o poder de copiar habilidades por toque e armazenar assinaturas energéticas no seu cinto — "Wildcard" é tanto "coringa" quanto a repescagem da NFL. Muito tímido com colegas de equipe, mas tem empatia sem igual com civis sob o uniforme e postura fria e calculista contra vilões.',
+    portraitPlaceholder: {
+      initials: 'WC',
+      code: 'SUP-10',
+      accentColor: '#facc15',
+      secondaryColor: '#1e3a8a',
+      emblem: 'wildcard',
+      roleLabel: 'CORINGA MIMÉTICO / CINTO DE DNA',
+    },
+    baseStats: { combat: 2, vigor: 2, agility: 1, charisma: 3, intellect: 1 },
+    preferredCategories: ['disaster', 'crime', 'calamity'],
+    recruitCost: 1850,
+    unlockAfterShift: 2,
+    initialSatisfaction: 56,
+    abilities: [
+      {
+        id: 'wildcard_assinatura_curinga',
+        name: 'Passiva: Assinatura Curinga',
+        description:
+          'Wildcard armazena as assinaturas energéticas dos heróis despachados no mesmo turno que ele. No fim de cada missão (com 1+ aliado), seu cinto seleciona aleatoriamente uma dessas assinaturas, fazendo com que seus atributos básicos se tornem idênticos aos do aliado selecionado até a próxima missão concluída ou falha.',
+        unlockLevel: 1,
+        effectType: 'wildcard_signature',
+        condition: { minTeamSize: 2 },
+      },
+      {
+        id: 'wildcard_efeito_domino',
+        name: 'Ativa: Efeito Dominó',
+        description:
+          'Wildcard toca em um companheiro e reproduz suas características mais marcantes, potencializando temporariamente suas capacidades. Em equipes com 2+ heróis, um aliado aleatório recebe +1 nos seus dois atributos mais elevados durante a missão.',
+        unlockLevel: 3,
+        effectType: 'wildcard_domino',
+        condition: { minTeamSize: 2 },
+      },
+      {
+        id: 'wildcard_copia_perfeita',
+        name: 'Ativa: Cópia Perfeita',
+        description:
+          'Wildcard reproduz completamente a estrutura de atributos de outra pessoa, assumindo temporariamente os mesmos valores atuais de CMB, VIG, AGI, CAR e INT do alvo. Pode copiar personagens que estejam escalados ou na reserva.',
+        unlockLevel: 5,
+        effectType: 'wildcard_perfect_copy',
+      },
+      {
+        id: 'wildcard_todos_por_um',
+        name: 'Suprema: Todos por Um',
+        description:
+          'Wildcard libera simultaneamente os padrões de poder armazenados em seu cinto. Todos os aliados recebem +1 em todos os atributos durante a missão; em equipes com 4 ou mais heróis, o bônus aumenta para +2 nos dois atributos mais elevados de cada integrante.',
+        unlockLevel: 10,
+        effectType: 'wildcard_all_for_one',
+        condition: { minTeamSize: 2 },
+      },
+    ],
+  },
+  {
+    id: 'agent_spectra',
+    gender: 'female',
+    name: 'Yukari Rossi',
+    codename: 'Spectra',
+    title: 'Telecinética Tática • Filha de Touchdown & Yatagarasu',
+    faction: 'supernovas',
+    portraitPath: '/art/heroes/spectra.png',
+    portraitFocus: { x: 48, y: 24, zoom: 1.85 },
+    description:
+      'Filha de Nick "Touchdown" Rossi e Yuriko "Yatagarasu" Murakami, irmã de Nathan ("Wildcard"), sobrinha de Adam ("Void") e neta de Marshall Rossi. Cresceu lidando com leitura de mentes descontrolada até dominá-la e evoluir para uma telecinese completa e avassaladora (estilo tático de domínio espacial). Sempre sonhou em ser policial e treinou combate tático/militar com o "Tio Trevor". Extrovertida, leve, animada e especialista em neutralizar chefes.',
+    portraitPlaceholder: {
+      initials: 'SP',
+      code: 'SUP-11',
+      accentColor: '#ec4899',
+      secondaryColor: '#facc15',
+      emblem: 'spectra',
+      roleLabel: 'TELECINESE & TÁTICA POLICIAL',
+    },
+    baseStats: { combat: 2, vigor: 1, agility: 2, charisma: 2, intellect: 2 },
+    preferredCategories: ['crime', 'terrorism', 'calamity'],
+    recruitCost: 1850,
+    unlockAfterShift: 2,
+    initialSatisfaction: 60,
+    abilities: [
+      {
+        id: 'spectra_leitura_cognitiva',
+        name: 'Passiva: Leitura Cognitiva',
+        description:
+          'Spectra interpreta pensamentos e intenções alheias, antecipando ameaças antes que aconteçam: +10% de chance de sucesso em qualquer missão com risco de falha (e antecipa golpes de Chefes na Aeronave).',
+        unlockLevel: 1,
+        effectType: 'success_chance_flat',
+        value: 0.1,
+      },
+      {
+        id: 'spectra_supressao_telecinetica',
+        name: 'Ativa: Supressão Telecinética',
+        description:
+          'Utilizando sua telecinese, Spectra restringe movimentos ofensivos e mobilidade dos adversários em missões de combate ou confrontos contra chefes: inimigos sofrem -2 Combate e -1 Agilidade.',
+        unlockLevel: 3,
+        effectType: 'enemy_stat_debuff',
+        condition: { callCategories: ['crime', 'terrorism', 'calamity'] },
+        statBonuses: { combat: -2, agility: -1 },
+      },
+      {
+        id: 'spectra_campo_contencao',
+        name: 'Ativa: Campo de Contenção',
+        description:
+          'Spectra cria um campo telecinético ao redor dos companheiros, desviando projéteis e amortecendo impactos: +2 Vigor e +1 Combate para toda a equipe (2+ heróis) e escudo telecinético contra Chefes.',
+        unlockLevel: 5,
+        effectType: 'team_stat_bonus',
+        condition: { minTeamSize: 2 },
+        statBonuses: { vigor: 2, combat: 1 },
+      },
+      {
+        id: 'spectra_controle_absoluto',
+        name: 'Suprema: Controle Absoluto',
+        description:
+          'Spectra domina todo o ambiente em combates contra chefes ou missões de alto risco: a equipe recebe +2 Intelecto e +2 Combate enquanto os inimigos sofrem -2 Combate e -2 Agilidade.',
+        unlockLevel: 10,
+        effectType: 'boss_field_control',
+        condition: { riskLevels: ['high', 'critical'] },
+        statBonuses: { intellect: 2, combat: 2 },
+      },
+    ],
+  },
 ];
 
 /** Campanha Skyfall inicia com 5 heróis — Yatagarasu e Reaver desbloqueiam após seus Boss Fights! */

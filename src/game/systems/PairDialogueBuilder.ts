@@ -437,6 +437,30 @@ const VOICE_PACKS: Record<string, HeroVoicePack> = {
     dispatchDating: (p, c) => `"Meus sensores já mapearam todas as rotas seguras de ${c} para você, ${p}."`,
     dispatchSpark: (p, c) => `"Vamos para ${c} juntos, ${p} — trouxe equipamento de sobra pra nós dois!"`,
   },
+  agent_wildcard: {
+    datingOpen: (p) => `*mexe nervoso na fivela de DNA do cinto, corando sob a máscara* "Eu sei que eu travo um pouco pra falar fora de missão, ${p}... mas com você eu não preciso copiar ninguém pra me sentir inteiro."`,
+    datingReply: (p) => `"Você é a única pessoa que me deixa sem jeito e ao mesmo tempo completamente calmo, ${p}."`,
+    sparkOpen: (p) => `"Ah, oi ${p}... eu sei que sou meio tímido na base, mas... queria saber se você topa tomar um café depois que o turno fechar."`,
+    sparkReply: (p) => `*desvia o olhar, claramente feliz* "S-sério?! Fico bem mais tranquilo ouvindo isso, ${p}..."`,
+    friendOpen: (p) => `"Valeu por não ficar me comparando com ninguém hoje, ${p}. Lutar do seu lado faz eu confiar mais no meu próprio cinto."`,
+    friendReply: (p) => `"Pode contar com a minha cobertura, ${p}. Quando o uniforme tá no corpo, eu não vacilo."`,
+    rivalOpen: (p) => `"Olha, ${p}, eu não ligo pra competição de ego — mas se você botar civis em risco de novo, a gente vai se desentender sério."`,
+    rivalReply: (p) => `"...Eu posso ser quieto na copa, ${p}, mas em campo eu não engulo imprudência."`,
+    dispatchDating: (p, c) => `"Fica perto de mim em ${c}, ${p}. Meu cinto já tá sincronizado pra proteger você."`,
+    dispatchSpark: (p, c) => `"Vamos resolver ${c} juntos, ${p} — eu seguro os vilões e a gente tira todo mundo a salvo."`,
+  },
+  agent_spectra: {
+    datingOpen: (p) => `*abre um sorriso largo enquanto levita uma pequena flor até você* "Não precisei ler sua mente pra saber que eu sou completamente apaixonada por você, ${p}!"`,
+    datingReply: (p) => `"Haha, comigo você tem escolta telecinética VIP 24 horas por dia, ${p}!"`,
+    sparkOpen: (p) => `"Ei ${p}! Prometo manter a leitura mental desligada, então você vai ter que me dizer em voz alta: quer sair comigo depois do turno?"`,
+    sparkReply: (p) => `"Oba!! Sabia que a nossa química ia além de campo tático, ${p}!"`,
+    friendOpen: (p) => `"Manda ver, ${p}! Com a gente cobrindo os ângulos desse jeito, nem esquadrão especial de polícia faria melhor!"`,
+    friendReply: (p) => `"Tamo junto demais, ${p}! Se um chefão aparecer, deixa que eu travo ele no ar pra você finalizar!"`,
+    rivalOpen: (p) => `"Ei ${p}, eu tento manter o astral leve, mas o Tio Trevor me ensinou a não tolerar falta de disciplina em operação!"`,
+    rivalReply: (p) => `"Pode fazer careta, ${p} — não preciso ler pensamentos pra saber que você sabe que eu tô certa!"`,
+    dispatchDating: (p, c) => `"Campo telecinético travado em você em ${c}, ${p} — nenhum arranhão permitido hoje!"`,
+    dispatchSpark: (p, c) => `"Bora dominar ${c}, ${p}! Eu seguro o perímetro no ar e você avança comigo!"`,
+  },
 };
 
 function getVoice(hero: AgentState): HeroVoicePack {
@@ -784,6 +808,93 @@ export function buildPairConversation(
             parent.id === 'agent_eddie'
               ? `"Ôpa, calma lá! 'Pai'?! Eu nem paguei meu fone direito ainda — mas confesso que a gente luta igualzinho!"`
               : `"Peraí, 'mãe'?! Se você e o Eddie estão aprontando uma viagem no tempo comigo, eu vou incendiar essa sala!"`,
+          ),
+        ],
+      };
+    }
+    if (familyBond === 'parents_and_child_rossi') {
+      const kid = heroA.id === 'agent_wildcard' || heroA.id === 'agent_spectra' ? heroA : heroB;
+      const parent = kid.id === heroA.id ? heroB : heroA;
+      return {
+        title: `🧬 Laço Familiar Rossi: ${kid.codename} & ${parent.codename}`,
+        badge: 'Pais & Filhos (Touchdown & Yatagarasu)',
+        kind: 'social',
+        lines: [
+          mkLine(
+            kid,
+            kid.id === 'agent_wildcard'
+              ? parent.id === 'agent_nick'
+                ? `"Ver você assim jovem, pai... é estranho. Eu juro que não tô tentando só copiar seu legado — eu só quero fazer jus ao nome Rossi do meu jeito."`
+                : `"Mãe... sua frieza em campo é exatamente como eu me lembro. Obrigado por me ensinar a não hesitar diante de vilões."`
+              : parent.id === 'agent_nick'
+                ? `"Pai!! Você ainda tem o uniforme clássico de capitão!! Prometo que já controlei a leitura mental — não vou mais entregar suas surpresas pra mamãe!"`
+                : `"Mãe, juro que tô treinando sério com o Tio Trevor! E olha só, a minha telecinese agora consegue segurar até seus shurikens no ar!"`,
+          ),
+          mkLine(
+            parent,
+            parent.id === 'agent_nick'
+              ? `"Haha, meu coração quase parou agora! Saber que eu e a Yuriko criamos heróis desse nível... você já me enche de orgulho, ${kid.name.split(' ')[0]}."`
+              : `*suaviza o olhar por um instante raro* "...Se você é mesmo ${g(kid, 'meu filho', 'minha filha')} com o Nick, disciplina nunca vai faltar. Mostre seu valor em campo."`,
+          ),
+        ],
+      };
+    }
+    if (isPair(heroA, heroB, 'agent_wildcard', 'agent_spectra')) {
+      const [wild, spec] = orderPair(heroA, heroB, 'agent_wildcard');
+      return {
+        title: '🧬 Irmãos Rossi: Wildcard & Spectra',
+        badge: 'Irmãos',
+        kind: 'social',
+        lines: [
+          mkLine(spec, `"Ô Nathan, para de ficar encolhido no canto da copa! Você manda bem demais lá fora com os civis — solta um pouco o ar com o pessoal da equipe também!"`),
+          mkLine(wild, `"D-desculpa, Yukari... você já nasceu sabendo conversar com todo mundo, eu preciso do uniforme pra não travar! Mas se precisar de reforço, meu cinto já tá pronto."`),
+        ],
+      };
+    }
+    if (
+      isPair(heroA, heroB, 'agent_void', 'agent_wildcard') ||
+      isPair(heroA, heroB, 'agent_void', 'agent_spectra')
+    ) {
+      const [voidHero, kid] = orderPair(heroA, heroB, 'agent_void');
+      return {
+        title: `⚡ Tio & ${g(kid, 'Sobrinho', 'Sobrinha')} Rossi: Void & ${kid.codename}`,
+        badge: 'Família Rossi',
+        kind: 'social',
+        lines: [
+          mkLine(
+            kid,
+            kid.id === 'agent_spectra'
+              ? `"Tio Adam!! Não adianta fazer essa cara de bravo que eu sei que você se importa com a gente — quer apostar quem levanta mais peso, sua gravidade ou minha telecinese?"`
+              : `"Tio Adam... você pega pesado nos treinos, mas eu sei que é porque não quer ver a gente cair lá fora. Valeu por segurar a linha."`,
+          ),
+          mkLine(
+            voidHero,
+            `"Tsc... não me chamem de 'tio' na frente dos novatos que eu perco a pose! ...Mas fiquem atentos lá fora. Ninguém encosta nos filhos do Nick."`,
+          ),
+        ],
+      };
+    }
+    if (
+      isPair(heroA, heroB, 'agent_trevor', 'agent_spectra') ||
+      isPair(heroA, heroB, 'agent_trevor', 'agent_wildcard')
+    ) {
+      const [trevor, kid] = orderPair(heroA, heroB, 'agent_trevor');
+      return {
+        title: `🎖️ Tio Trevor & ${kid.codename}`,
+        badge: 'Mentor & Família',
+        kind: 'social',
+        lines: [
+          mkLine(
+            kid,
+            kid.id === 'agent_spectra'
+              ? `"Tio Trevor!! Apliquei a varredura de perímetro policial que você me ensinou junto com a telecinese — nota dez ou vai mandar eu fazer mais flexão?"`
+              : `"General... obrigado pelas dicas de leitura de terreno. Sem poderes de combate direto no começo, seu treinamento me ajudou demais."`,
+          ),
+          mkLine(
+            trevor,
+            kid.id === 'agent_spectra'
+              ? `*sorriso discreto sob os óculos escuros* "Nota nove e meio, Yukari — só porque você ainda sorri demais no meio do cerco. Excelente execução tática."`
+              : `"Postura firme, Nathan. Você já tem o sangue frio certo diante de hostis — agora confie nos companheiros à sua volta."`,
           ),
         ],
       };

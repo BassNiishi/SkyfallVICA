@@ -89,7 +89,9 @@ export type EmblemType =
   | 'flame'
   | 'blood'
   | 'singularity'
-  | 'rupture';
+  | 'rupture'
+  | 'wildcard'
+  | 'spectra';
 
 export interface PortraitPlaceholder {
   initials: string;
@@ -113,7 +115,13 @@ export type AbilityEffectType =
   | 'low_coverage_chaos'
   | 'drunk_vampire'
   | 'crowd_penalty'
-  | 'spy_saboteur';
+  | 'spy_saboteur'
+  | 'wildcard_signature'
+  | 'wildcard_domino'
+  | 'wildcard_perfect_copy'
+  | 'wildcard_all_for_one'
+  | 'enemy_stat_debuff'
+  | 'boss_field_control';
 
 export interface AbilityCondition {
   slotIndex?: number;
@@ -223,6 +231,12 @@ export interface AgentState extends AgentDefinition {
   /** Vector: turnos completos na equipe como espião e status de redenção após salvar a irmã */
   spyShiftsInTeam?: number;
   spyRedeemed?: boolean;
+  /** Wildcard (Nathan Rossi): assinatura de atributos armazenada no cinto até a próxima missão */
+  wildcardCopiedFromId?: string | null;
+  wildcardCopiedFromCodename?: string | null;
+  wildcardCopiedStats?: StatVector | null;
+  /** Wildcard Nv.5 (Cópia Perfeita): alvo selecionado manualmente (escalação ou reserva; null = automático) */
+  wildcardPerfectCopyTargetId?: string | null;
 }
 
 export interface ShiftChatterEntry {
@@ -1067,6 +1081,8 @@ export interface TeamEvaluation {
   fitsDeadline: boolean;
   volunteeringAgentIds: string[];
   overriddenInsubordinationIds: string[];
+  /** Requisitos efetivos da missão após penalidades inimigas (ex.: Supressão Telecinética da Spectra) */
+  effectiveRequirements?: StatVector;
 }
 
 export interface DispatchRecord {

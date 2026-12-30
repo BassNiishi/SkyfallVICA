@@ -76,6 +76,7 @@ interface IntermissionHubProps {
     error?: string;
   };
   onGiveBloodToVlad: (agentId: string) => void;
+  onSetWildcardCopyTarget?: (targetHeroId: string | null) => void;
   onCompleteBossBattle: (boss: BossDefinition, result: BossBattleResult) => MissionReport;
   onOpenAffinity: () => void;
   onStartNextDay: () => void;
@@ -95,6 +96,7 @@ export function IntermissionHub({
   onRecruitHero,
   onRecruitRandomHero,
   onGiveBloodToVlad,
+  onSetWildcardCopyTarget,
   onCompleteBossBattle,
   onOpenAffinity,
   onStartNextDay,
@@ -686,6 +688,45 @@ export function IntermissionHub({
                         Vladimpala detesta sangue (perde 8 de Satisfação), mas fica sóbrio durante
                         todo o próximo dia!
                       </span>
+                    </div>
+                  )}
+
+                  {selectedHero.id === 'agent_wildcard' && (
+                    <div
+                      className="mimic-box"
+                      style={{
+                        borderColor: 'rgba(250, 204, 21, 0.5)',
+                        background: 'rgba(250, 204, 21, 0.08)',
+                      }}
+                    >
+                      <strong style={{ color: '#fde047' }}>
+                        🧬 Cinto de Assinatura Curinga:{' '}
+                        {selectedHero.wildcardCopiedFromCodename
+                          ? `Copiando ${selectedHero.wildcardCopiedFromCodename}`
+                          : 'Aguardando missão com aliado (Nv.1+)'}
+                      </strong>
+                      {selectedHero.level >= 5 && onSetWildcardCopyTarget && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 4 }}>
+                          <span style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>
+                            Cópia Perfeita (Nv.5 — vale em missões e Boss Fights, incluindo heróis da reserva):
+                          </span>
+                          <select
+                            className="dispatch-slot-select"
+                            value={selectedHero.wildcardPerfectCopyTargetId ?? ''}
+                            onChange={(e) => onSetWildcardCopyTarget(e.target.value || null)}
+                            aria-label="Alvo de Cópia Perfeita na ficha"
+                          >
+                            <option value="">Automático (Melhor encaixe)</option>
+                            {state.agents
+                              .filter((a) => a.id !== selectedHero.id && a.injuryLevel < 2)
+                              .map((cand) => (
+                                <option key={cand.id} value={cand.id}>
+                                  {cand.codename} ({cand.name}) — CMB {cand.stats.combat} / VIG {cand.stats.vigor} / AGI {cand.stats.agility} / CAR {cand.stats.charisma} / INT {cand.stats.intellect}
+                                </option>
+                              ))}
+                          </select>
+                        </div>
+                      )}
                     </div>
                   )}
 

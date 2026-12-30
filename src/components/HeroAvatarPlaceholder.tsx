@@ -265,6 +265,22 @@ function renderEmblemPath(emblem: EmblemType) {
           <polyline points="38,16 34,36 46,42 36,62" />
         </g>
       );
+    case 'wildcard':
+      return (
+        <g stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" fill="none">
+          <polyline points="16,22 26,58 40,30 54,58 64,22" />
+          <circle cx="40" cy="56" r="5" fill="currentColor" fillOpacity="0.35" />
+        </g>
+      );
+    case 'spectra':
+      return (
+        <g stroke="currentColor" strokeWidth="2.2" fill="none">
+          <circle cx="40" cy="40" r="7" fill="currentColor" fillOpacity="0.4" />
+          <circle cx="40" cy="40" r="17" strokeDasharray="6 4" />
+          <circle cx="40" cy="40" r="27" strokeOpacity="0.65" />
+          <path d="M35 33 C45 30 46 38 40 40 C34 42 35 50 45 47" strokeWidth="2.4" />
+        </g>
+      );
     case 'atom':
       return (
         <g stroke="currentColor" strokeWidth="2" fill="none">

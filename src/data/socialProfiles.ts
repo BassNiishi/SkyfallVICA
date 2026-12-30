@@ -847,6 +847,54 @@ export const HERO_SOCIAL_PROFILES: Record<string, HeroSocialProfile> = {
       petNames: ['minha estrela', 'caro amigo'],
     },
   },
+  agent_wildcard: {
+    agentId: 'agent_wildcard',
+    temperament: 'Tímido com colegas, empatia imensa por civis de uniforme, frio e calculista contra vilões',
+    communicationStyle: 'Reservado e educado na base; firme, empático com inocentes e cirúrgico diante de ameaças',
+    goals: 'Dominar o potencial do próprio cinto sem viver sob cobranças de comparação ao pai Touchdown',
+    fears: 'Ser visto apenas como uma cópia menor do Touchdown ou falhar com um civil em perigo',
+    values: 'Empatia genuína por inocentes, versatilidade, família e superação própria',
+    ambition: 54,
+    appreciatesRest: true,
+    praiseStyle: 'humble',
+    conflictStyle: 'avoidant',
+    dna: {
+      verbosity: 'concise',
+      humorStyle: 'self_deprecating',
+      affectionStyle: 'awkward_shy',
+      irritationStyle: 'passive_silence',
+      disagreementStyle: 'blunt_logic',
+      initiationDrive: 38,
+      rejectionFear: 74,
+      everydayInterests: ['repescagens antigas da NFL', 'manutenção do cinto de DNA', 'cartas de baralho no bolso', 'silêncio no vestiário'],
+      speechOpeners: ['Ah, oi...', 'Desculpa interromper,', 'Pensando bem,', 'Se precisar de cobertura,'],
+      petNames: ['ei', 'meu norte'],
+    },
+  },
+  agent_spectra: {
+    agentId: 'agent_spectra',
+    temperament: 'Extrovertida, leve, animada e extremamente afiada sob pressão tática',
+    communicationStyle: 'Solta, calorosa e cheia de energia positiva, alternando para precisão policial/militar em combate',
+    goals: 'Honrar o treinamento do Tio Trevor, manter o time unido e neutralizar grandes ameaças com telecinese',
+    fears: 'Perder o controle da leitura mental como acontecia na infância ou invadir a privacidade de quem ama',
+    values: 'Justiça, leveza, disciplina tática e lealdade à família Rossi',
+    ambition: 66,
+    appreciatesRest: false,
+    praiseStyle: 'loves_praise',
+    conflictStyle: 'diplomatic',
+    dna: {
+      verbosity: 'expressive',
+      humorStyle: 'playful',
+      affectionStyle: 'direct_warm',
+      irritationStyle: 'sarcastic_jab',
+      disagreementStyle: 'diplomatic_reframe',
+      initiationDrive: 84,
+      rejectionFear: 34,
+      everydayInterests: ['tática policial', 'café quente na copa', 'manobras telecinéticas com moedas', 'histórias do Tio Trevor'],
+      speechOpeners: ['Opa!', 'Ei, sabia que', 'Bora lá,', 'Prometo que não li sua mente, mas'],
+      petNames: ['meu bem', 'parceiro de patrulha', 'ei'],
+    },
+  },
 };
 
 export function getHeroSocialProfile(agentId: string): HeroSocialProfile {
@@ -907,6 +955,10 @@ export const VILLAIN_SOCIAL_PROFILES: Record<string, VillainSocialProfile> = {
         'Marshall Rossi: "Nick... olhe pra sua mãe ali na câmara! A doença está levando a Trinity! Tudo que eu construí aqui sob o St. Bernard é pra mantê-la viva!"',
       agent_void:
         'Marshall Rossi: "Adam... até você se voltou contra o seu próprio pai? Você carrega o meu sangue gravitacional — saia do caminho!"',
+      agent_wildcard:
+        'Marshall Rossi: "Esse uniforme... essa postura mimética... Garoto, você tem os olhos do Nick. Quem diabos é você?!"',
+      agent_spectra:
+        'Marshall Rossi: "Telecinese nessa escala?! Essa determinação... não me diga que o sangue Rossi foi ainda mais longe no futuro!"',
     },
   },
   boss_reaver: {
@@ -939,6 +991,10 @@ export const VILLAIN_SOCIAL_PROFILES: Record<string, VillainSocialProfile> = {
     specialHeroTaunts: {
       agent_trevor:
         'Yatagarasu: "Um humano sem poderes liderando metas... você é o único aqui que merece cautela, General."',
+      agent_wildcard:
+        'Yatagarasu: "Essa frieza contra o alvo... e esse cinto mimético... Por que você luta como se conhecesse cada movimento meu?"',
+      agent_spectra:
+        'Yatagarasu: "Postura tática do General combinada com leitura mental? ...Você não devia saber o jeito exato como eu penso."',
     },
   },
   boss_dinamite: {
