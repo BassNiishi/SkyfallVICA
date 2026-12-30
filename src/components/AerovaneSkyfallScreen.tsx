@@ -192,6 +192,60 @@ function renderBossIcon(boss: BossDefinition) {
   }
 }
 
+function BossCyberBanner({
+  boss,
+  variant = 'full',
+}: {
+  boss: BossDefinition;
+  variant?: 'full' | 'mini';
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  if (!boss.bannerPath || imgFailed) {
+    return null;
+  }
+
+  const focusY = boss.bannerFocusY ?? 26;
+  const frameBg = `linear-gradient(135deg, ${boss.accentColor} 0%, #f8fafc 20%, ${boss.accentColor} 52%, ${boss.secondaryColor} 100%)`;
+
+  return (
+    <div
+      className={`cyber-boss-banner-frame ${variant === 'mini' ? 'mini' : ''}`}
+      style={{
+        background: frameBg,
+        filter: `drop-shadow(0 0 ${variant === 'mini' ? 6 : 12}px ${boss.accentColor}99)`,
+      }}
+      title={`Banner oficial de ${boss.name} "${boss.codename}" (${boss.code})`}
+    >
+      <div className="cyber-boss-banner-inner">
+        <img
+          src={boss.bannerPath}
+          alt={`Banner de chefão: ${boss.name} "${boss.codename}"`}
+          loading="lazy"
+          onError={() => setImgFailed(true)}
+          className="cyber-boss-banner-img"
+          style={{ objectPosition: `center ${focusY}%` }}
+        />
+        <div
+          className="cyber-portrait-sheen"
+          style={{
+            boxShadow: `inset 0 0 ${variant === 'mini' ? 10 : 20}px ${boss.accentColor}66`,
+          }}
+          aria-hidden="true"
+        />
+        {variant === 'full' && (
+          <div
+            className="cyber-boss-banner-tag"
+            style={{ color: '#f8fafc', borderColor: `${boss.accentColor}aa` }}
+          >
+            {boss.code} • {boss.codename.toUpperCase()}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function BossAvatarPlaceholder({ boss, size = 86 }: { boss: BossDefinition; size?: number }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, flexShrink: 0 }}>
@@ -345,6 +399,7 @@ export function AerovaneSkyfallScreen({
               }}
               onClick={() => handleSelectBoss(b.id)}
             >
+              {b.bannerPath && <BossCyberBanner boss={b} variant="mini" />}
               <div className="call-card-top">
                 <span className="call-code">{b.code} • T{b.unlockAtShift}</span>
                 {st.defeated ? (
@@ -424,8 +479,17 @@ export function AerovaneSkyfallScreen({
             </div>
           </div>
 
-          <div className="boss-locked-box">
-            <BossAvatarPlaceholder boss={boss} size={96} />
+          <div
+            className="boss-locked-box"
+            style={boss.bannerPath ? { flexDirection: 'column', alignItems: 'stretch' } : undefined}
+          >
+            {boss.bannerPath ? (
+              <div style={{ display: 'flex', justifyContent: 'center' }}>
+                <BossCyberBanner boss={boss} />
+              </div>
+            ) : (
+              <BossAvatarPlaceholder boss={boss} size={96} />
+            )}
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div>
                 <span className="badge badge-rose">Alvo {boss.code}: {boss.name} "{boss.codename}"</span>
@@ -620,8 +684,17 @@ export function AerovaneSkyfallScreen({
         </div>
 
         {/* Card do Boss na Arena */}
-        <div className={`boss-arena-header ${currentFrame.side === 'boss' ? 'acting-boss' : ''}`}>
-          <BossAvatarPlaceholder boss={boss} size={78} />
+        <div
+          className={`boss-arena-header ${currentFrame.side === 'boss' ? 'acting-boss' : ''}`}
+          style={boss.bannerPath ? { flexDirection: 'column', alignItems: 'stretch' } : undefined}
+        >
+          {boss.bannerPath ? (
+            <div style={{ display: 'flex', justifyContent: 'center' }}>
+              <BossCyberBanner boss={boss} />
+            </div>
+          ) : (
+            <BossAvatarPlaceholder boss={boss} size={78} />
+          )}
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
               <div>
@@ -881,8 +954,22 @@ export function AerovaneSkyfallScreen({
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-            <BossAvatarPlaceholder boss={boss} size={92} />
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: boss.bannerPath ? 'column' : 'row',
+              gap: 14,
+              alignItems: boss.bannerPath ? 'stretch' : 'flex-start',
+              flexWrap: 'wrap',
+            }}
+          >
+            {boss.bannerPath ? (
+              <div style={{ display: 'flex', justifyContent: 'center' }}>
+                <BossCyberBanner boss={boss} />
+              </div>
+            ) : (
+              <BossAvatarPlaceholder boss={boss} size={92} />
+            )}
             <div style={{ flex: 1, minWidth: 220, display: 'flex', flexDirection: 'column', gap: 8 }}>
               <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
                 {boss.description}

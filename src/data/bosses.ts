@@ -76,6 +76,10 @@ export interface BossDefinition {
   secondaryColor: string;
   initials: string;
   code: string;
+  /** Caminho opcional para o banner oficial do Chefão (ex.: '/art/bosses/jake.jpg', ~720x300) */
+  bannerPath?: string;
+  /** Ponto vertical de foco (0-100%) para o enquadramento responsivo do banner */
+  bannerFocusY?: number;
   rewards: {
     credits: number;
     xp: number;
@@ -115,6 +119,8 @@ export const ALL_VICA_BOSSES: readonly BossDefinition[] = [
     secondaryColor: '#4c0519',
     initials: 'JK',
     code: 'BOSS-01',
+    bannerPath: '/art/bosses/jake.jpg',
+    bannerFocusY: 26,
     rewards: { credits: 580, xp: 210, reputation: 18 },
     skills: [
       {
