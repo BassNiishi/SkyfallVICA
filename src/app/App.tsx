@@ -121,6 +121,68 @@ export function App() {
     document.documentElement.classList.toggle('reduced-motion', settings.reducedMotion);
   }, [settings.reducedMotion]);
 
+  // Atalhos de teclado durante o Turno: Espaço = Pausar/Retomar, 1 = 1x, 2 = 2x, 3 = 4x, 4 = +10s
+  useEffect(() => {
+    if (screen !== 'game' || state.dayPhase !== 'shift') return;
+    const isModalBlocking =
+      showAffinityModal ||
+      showReportsModal ||
+      showSettingsModal ||
+      showCampaignSelector ||
+      showShiftRosterModal ||
+      Boolean(openComplicationCallId) ||
+      Boolean(manualTutorialMode) ||
+      !state.briefingSeen ||
+      Boolean(state.isGameOver);
+    if (isModalBlocking) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target) {
+        const tag = target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) {
+          return;
+        }
+      }
+
+      if (event.code === 'Space' || event.key === ' ') {
+        event.preventDefault();
+        togglePause();
+      } else if (event.key === '1') {
+        event.preventDefault();
+        setSpeed(1);
+      } else if (event.key === '2') {
+        event.preventDefault();
+        setSpeed(2);
+      } else if (event.key === '3') {
+        event.preventDefault();
+        setSpeed(4);
+      } else if (event.key === '4') {
+        event.preventDefault();
+        stepForwardSeconds(10);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    screen,
+    state.dayPhase,
+    state.briefingSeen,
+    state.isGameOver,
+    showAffinityModal,
+    showReportsModal,
+    showSettingsModal,
+    showCampaignSelector,
+    showShiftRosterModal,
+    openComplicationCallId,
+    manualTutorialMode,
+    togglePause,
+    setSpeed,
+    stepForwardSeconds,
+  ]);
+
   const handleUpdateSettings = (patch: Partial<UserSettings>) => {
     setSettings((prev) => {
       const next = { ...prev, ...patch };

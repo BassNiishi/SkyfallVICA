@@ -11,7 +11,11 @@ import {
   type SlotAssignment,
 } from '../game/models/types';
 import { getXpNeededForLevel } from '../game/systems/ProgressionService';
-import { getLoyaltyTier, LOYALTY_LABELS } from '../game/systems/SatisfactionService';
+import {
+  getInsubordinationOverrideHint,
+  getLoyaltyTier,
+  LOYALTY_LABELS,
+} from '../game/systems/SatisfactionService';
 import { HeroAvatarPlaceholder } from './HeroAvatarPlaceholder';
 
 interface RosterPanelProps {
@@ -209,8 +213,8 @@ export function RosterPanel({
                     color: '#fecdd3',
                   }}
                 >
-                  ⛔ Recusa <strong>{selectedCall!.code}</strong> (Insubordinação — requer General
-                  Slot 1 ou Touchdown Sintonia 50+)
+                  ⛔ Recusa <strong>{selectedCall!.code}</strong> (Insubordinação —{' '}
+                  {getInsubordinationOverrideHint(agents, agent.id)})
                 </div>
               )}
 

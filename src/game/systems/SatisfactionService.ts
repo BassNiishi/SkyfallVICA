@@ -53,9 +53,11 @@ export function getAgentBestStatKey(agent: AgentState): StatKey {
 }
 
 /**
- * Verifica se a recusa/insubordinação de um agente está sendo contornada por liderança:
+ * Verifica se a recusa/insubordinação de um agente está sendo contornada por liderança ou incentivo:
  * - Trevor "General" Blake no Slot 1 (Comando) impõe disciplina militar; OU
- * - Nick "Touchdown" Rossi na mesma equipe com afinidade >= 50 (Sintonia) convence o colega.
+ * - Nick "Touchdown" Rossi na mesma equipe com afinidade >= 50 (Sintonia) convence o colega; OU
+ * - Pedro Martins ("Pedro Pedreiro") na mesma equipe (quando não insubordinado) incentiva os colegas
+ *   com camaradagem trabalhadora (principal mecânica de cooperação na campanha Os Piores!).
  */
 export function isInsubordinationOverridden(
   agent: AgentState,
@@ -85,7 +87,49 @@ export function isInsubordinationOverridden(
     }
   }
 
+  const pedroAssignment = assignments.find(
+    (a) => a.agentId === 'agent_pedro' && a.agentId !== agent.id,
+  );
+  if (pedroAssignment) {
+    const pedro = agentMap.get('agent_pedro');
+    if (pedro && getLoyaltyTier(pedro.satisfaction) !== 'insubordinate') {
+      return {
+        overridden: true,
+        reason: `Incentivo do Pedro Pedreiro convenceu ${agent.codename} a dar uma força na ocorrência.`,
+      };
+    }
+  }
+
   return { overridden: false };
+}
+
+/**
+ * Monta o texto contextual de como contornar insubordinação mostrando APENAS os líderes/incentivadores
+ * que realmente existem no elenco atual (ex.: Pedro Pedreiro n'Os Piores; General/Touchdown na Skyfall).
+ */
+export function getInsubordinationOverrideHint(
+  roster: readonly Pick<AgentState, 'id'>[],
+  subjectAgentId?: string,
+): string {
+  const hasTrevor = roster.some((a) => a.id === 'agent_trevor' && a.id !== subjectAgentId);
+  const hasNick = roster.some((a) => a.id === 'agent_nick' && a.id !== subjectAgentId);
+  const hasPedro = roster.some((a) => a.id === 'agent_pedro' && a.id !== subjectAgentId);
+
+  const options: string[] = [];
+  if (hasTrevor) options.push('General no Slot 1');
+  if (hasNick) options.push('Touchdown (Sintonia 50+)');
+  if (hasPedro) options.push('incentivo do Pedro Pedreiro na escala');
+
+  if (options.length === 0) {
+    return 'eleve a Satisfação no Break/Rádio para cooperar';
+  }
+  if (options.length === 1) {
+    return `requer ${options[0]}`;
+  }
+  if (options.length === 2) {
+    return `requer ${options[0]} ou ${options[1]}`;
+  }
+  return `requer ${options[0]}, ${options[1]} ou ${options[2]}`;
 }
 
 /**

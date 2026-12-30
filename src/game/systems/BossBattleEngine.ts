@@ -24,7 +24,11 @@ import {
 } from '../models/types';
 import { computeFacilityBonuses } from './FacilityService';
 import type { RandomFn } from './ProbabilityResolver';
-import { getLoyaltyTier, isInsubordinationOverridden } from './SatisfactionService';
+import {
+  getInsubordinationOverrideHint,
+  getLoyaltyTier,
+  isInsubordinationOverridden,
+} from './SatisfactionService';
 import {
   generateHeroBossReplies,
   generateVillainBossIntroLines,
@@ -185,8 +189,9 @@ export function validateBossSquad(
       if (ov.overridden) {
         if (ov.reason) warnings.push(ov.reason);
       } else {
+        const hint = getInsubordinationOverrideHint(allAgents, ag.id);
         errors.push(
-          `${ag.codename} está ${g(ag, 'Insubordinado', 'Insubordinada', { situation: 'tense' })} (${ag.satisfaction}%) e recusa embarcar sem General no Slot 1 ou Touchdown (Sintonia 50+).`,
+          `${ag.codename} está ${g(ag, 'Insubordinado', 'Insubordinada', { situation: 'tense' })} (${ag.satisfaction}%) e recusa embarcar (${hint}).`,
         );
       }
     }

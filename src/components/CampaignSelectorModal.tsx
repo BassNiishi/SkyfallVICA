@@ -59,9 +59,8 @@ export function CampaignSelectorModal({
     }
   };
 
-  const selectableCustomHeroes = ALL_VICA_HEROES.filter(
-    (h) => !h.unlockAfterBossId || h.bossLockOnlyInMode === 'skyfall',
-  );
+  // No Modo Livre todos os heróis oficiais (incluindo Reaver e Singularidade) ficam liberados!
+  const selectableCustomHeroes = ALL_VICA_HEROES;
   const filteredPool =
     factionFilter === 'all'
       ? selectableCustomHeroes

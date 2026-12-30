@@ -32,6 +32,8 @@ const FORBIDDEN_ROMANCE_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['agent_tyler', 'agent_onfire'],
   // Reaver é pai biológico de Min-Jun Kael
   ['agent_reaver', 'agent_kael'],
+  // Davey Acker (Cygni) é pai adotivo de Gabriel Acker (Echolight) — apenas do Davey, não do Tate!
+  ['agent_cygni', 'agent_echolight'],
   // Família Rossi / Blake (Nick, Eddie e Adam são irmãos — Adam é irmão mais novo de Nick e de Eddie!)
   ['agent_nick', 'agent_void'],
   ['agent_eddie', 'agent_void'],
@@ -84,7 +86,13 @@ export function isExclusiveRomancePair(idA: string, idB: string): boolean {
 export function getCanonicalFamilyBond(
   idA: string,
   idB: string,
-): 'parents_and_child_blake' | 'father_and_son_reaver_kael' | 'siblings' | 'uncle_and_nephew' | null {
+):
+  | 'parents_and_child_blake'
+  | 'father_and_son_reaver_kael'
+  | 'adoptive_father_son_davey_echolight'
+  | 'siblings'
+  | 'uncle_and_nephew'
+  | null {
   const parentsBlake = new Set(['agent_eddie', 'agent_ember']);
   const kidsBlake = new Set(['agent_tyler', 'agent_onfire']);
   if ((parentsBlake.has(idA) && kidsBlake.has(idB)) || (parentsBlake.has(idB) && kidsBlake.has(idA))) {
@@ -92,6 +100,12 @@ export function getCanonicalFamilyBond(
   }
   if ((idA === 'agent_reaver' && idB === 'agent_kael') || (idA === 'agent_kael' && idB === 'agent_reaver')) {
     return 'father_and_son_reaver_kael';
+  }
+  if (
+    (idA === 'agent_cygni' && idB === 'agent_echolight') ||
+    (idA === 'agent_echolight' && idB === 'agent_cygni')
+  ) {
+    return 'adoptive_father_son_davey_echolight';
   }
   if (
     matchesPair(

@@ -961,14 +961,14 @@ export const ALL_VICA_HEROES: readonly AgentDefinition[] = [
   {
     id: 'agent_echolight',
     gender: 'male',
-    name: 'Echolight',
+    name: 'Gabriel Acker',
     codename: 'Echolight',
     title: 'Guardião dos Anéis de Energia',
     faction: 'supernovas',
     portraitPath: '/art/heroes/echolight.png',
     portraitFocus: { x: 56, y: 16, zoom: 1.82 },
     description:
-      'O herói mais completo, experiente, bem-humorado e esforçado dos Supernovas. Cria e manipula anéis de energia multifuncionais para ataque, defesa, suporte e controle.',
+      'Gabriel Acker — filho adotivo de Davey Acker (Cygni, embora o irmão Tate faça questão de dizer que é "só o tio maluco", não o pai!). É o herói mais completo, experiente, bem-humorado e esforçado dos Supernovas. Cria e manipula anéis de energia multifuncionais para ataque, defesa, suporte e controle.',
     portraitPlaceholder: {
       initials: 'EL',
       code: 'SUP-06',

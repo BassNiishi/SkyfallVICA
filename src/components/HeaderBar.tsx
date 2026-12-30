@@ -100,16 +100,18 @@ export function HeaderBar({
               className={`btn btn-sm ${state.isPaused ? 'btn-amber' : ''}`}
               onClick={onTogglePause}
               aria-label={state.isPaused ? 'Retomar relógio' : 'Pausar relógio'}
+              title="Pausar ou retomar turno (Atalho: Espaço)"
             >
               {state.isPaused ? '▶ Retomar' : '⏸ Pausar'}
             </button>
-            {([1, 2, 4] as const).map((spd) => (
+            {([1, 2, 4] as const).map((spd, idx) => (
               <button
                 key={spd}
                 type="button"
                 className={`btn btn-sm ${!state.isPaused && state.speedMultiplier === spd ? 'btn-active' : ''}`}
                 onClick={() => onSetSpeed(spd)}
                 aria-label={`Velocidade ${spd}x`}
+                title={`Velocidade ${spd}x (Atalho: tecla ${idx + 1})`}
               >
                 {spd}x
               </button>
@@ -118,7 +120,7 @@ export function HeaderBar({
               type="button"
               className="btn btn-sm"
               onClick={() => onStepForward(10)}
-              title="Avançar 10 segundos na simulação"
+              title="Avançar 10 segundos na simulação (Atalho: tecla 4)"
             >
               +10s
             </button>

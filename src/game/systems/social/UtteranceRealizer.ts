@@ -91,21 +91,115 @@ export function applySignatureVoice(
   }
   if (hero.id === 'agent_cygni' && !rawText.startsWith('Davey:') && !rawText.startsWith('*')) {
     const clean = rawText.replace(/^"|"$/g, '');
-    return `Davey: "${clean}" — Tate: "Tradução: ele tá totalmente na vibe!"`;
+    const tateQuips = [
+      'Tate: "Boa, Davey — falou bonito agora!"',
+      'Tate: "Viu? Quando eu não atrapalho, meu irmão até manda bem."',
+      'Tate: "Se der errado a culpa é dele, beleza?"',
+      'Tate: "Anota isso aí que hoje o Davey tá inspirado!"',
+    ];
+    const quip = tateQuips[clean.length % tateQuips.length];
+    return `Davey: "${clean}" — ${quip}`;
   }
   if (hero.id === 'agent_zumbi' && !rawText.startsWith('*')) {
-    return `*pisca um olho de cada vez enquanto uma caneca quase cai mas para de pé* "...Uhh?"`;
+    const zumbiQuips = [
+      '*pisca um olho de cada vez enquanto uma caneca quase cai mas para de pé* "...Uhh?"',
+      '*tropeça no cadarço, acerta o micro-ondas sem querer e esquenta um café perfeito* "...Braaains?"',
+      '*dá de ombros e uma moeda cai de pé bem no meio da mesa* "...Mmm!"',
+      '*coça a cabeça devagar enquanto o ar-condicionado da sala volta a funcionar sozinho* "...Heh."',
+    ];
+    return zumbiQuips[rawText.length % zumbiQuips.length];
   }
   return rawText;
+}
+
+const NON_VERB_AR_NOUNS = new Set(['jantar', 'almoçar', 'olhar', 'andar', 'lugar', 'colar', 'lar', 'par', 'bar', 'mar', 'ar', 'celular', 'radar', 'altar', 'estelar', 'particular', 'simulador', 'abafador', 'monitor', 'operador', 'corredor', 'visor', 'calor', 'sabor', 'humor', 'motor', 'setor']);
+
+/** Detecta se um interesse cotidiano começa com verbo no infinitivo (ex.: "afiar a espada", "passar café"). */
+export function isInfinitiveVerbPhrase(phrase: string): boolean {
+  const firstWord = phrase.trim().toLowerCase().split(/\s+/)[0] ?? '';
+  if (!firstWord || NON_VERB_AR_NOUNS.has(firstWord)) return false;
+  return /^[a-záéíóúâêôãõç]+(ar|er|ir|or)$/.test(firstWord);
+}
+
+/**
+ * Integra gramaticalmente qualquer item de `everydayInterests` (seja substantivo ou frase verbal)
+ * evitando construções sem sentido como "mexendo com [verbo]" ou "precisando de [verbo]".
+ */
+export function formatInterestInSlot(
+  interest: string,
+  slot: 'silence' | 'spending' | 'distracted' | 'need' | 'showoff' | 'return' | 'base_mood' | 'reclaim' | 'try_together' | 'focus',
+  hero: AgentState,
+  ctx?: PronounContext,
+): string {
+  const isVerb = isInfinitiveVerbPhrase(interest);
+  switch (slot) {
+    case 'silence':
+      return isVerb ? `volta a ${interest}` : `volta a mexer com ${interest}`;
+    case 'spending':
+      return isVerb
+        ? `passei um tempo focado em ${interest}`.replace('focado', g(hero, 'focado', 'focada', ctx))
+        : `passei um tempo cuidando de ${interest}`;
+    case 'distracted':
+      return isVerb
+        ? `tava ${g(hero, 'ocupado', 'ocupada', ctx)} tentando ${interest}`
+        : `tava ${g(hero, 'distraído', 'distraída', ctx)} com ${interest}`;
+    case 'need':
+      return isVerb ? `só querendo um tempo pra ${interest}` : `só precisando de ${interest}`;
+    case 'showoff':
+      return isVerb
+        ? `consegui ${interest} sem ninguém atrapalhar`
+        : `olha o que eu aprontei hoje com ${interest}`;
+    case 'return':
+      return isVerb ? `Volto a ${interest}.` : `Volto pra ${interest}.`;
+    case 'base_mood':
+      return isVerb ? `O turno hoje pede um respiro pra ${interest}.` : `O turno hoje pede ${interest}.`;
+    case 'reclaim':
+      return isVerb
+        ? `sem me ouvir falando sobre ${interest}`
+        : `sem ouvir minhas reclamações sobre ${interest}`;
+    case 'try_together':
+      return isVerb ? `a gente tentou ${interest}` : `a gente resolveu mexer com ${interest}`;
+    case 'focus':
+      return isVerb ? `pra ${interest}` : `pra curtir ${interest}`;
+  }
+}
+
+function normalizeForDedupe(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/["'.,!?;:—\-*]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function pickFreshCandidate<T extends { text: string; structureFamily: string; lexicalKey: string }>(
   candidates: ReadonlyArray<T>,
   history: readonly HeroUtteranceRecord[],
   seed: number,
+  conversation?: ConversationState,
 ): T {
+  const prevTurnTexts = new Set(
+    (conversation?.turns ?? []).map((t) => normalizeForDedupe(t.text)),
+  );
+  const notRepeatedInConv = candidates.filter((c) => {
+    const norm = normalizeForDedupe(c.text);
+    if (prevTurnTexts.has(norm)) return false;
+    // Também evita ecoar a mesma frase só trocando o nome do interlocutor!
+    for (const prev of prevTurnTexts) {
+      const aWords = new Set(norm.split(' ').filter((w) => w.length >= 4));
+      const bWords = new Set(prev.split(' ').filter((w) => w.length >= 4));
+      if (aWords.size >= 4 && bWords.size >= 4) {
+        let overlap = 0;
+        for (const w of aWords) if (bWords.has(w)) overlap += 1;
+        if (overlap / Math.min(aWords.size, bWords.size) >= 0.72) return false;
+      }
+    }
+    return true;
+  });
+  const pool = notRepeatedInConv.length > 0 ? notRepeatedInConv : candidates;
+
   // 1) Prefere candidatos que não repetiram nem lexicalKey nem structureFamily recentemente
-  const totallyFresh = candidates.filter(
+  const totallyFresh = pool.filter(
     (c) =>
       !wasLexicalKeyUsedRecently(history, c.lexicalKey) &&
       !wasStructureFamilyUsedRecently(history, c.structureFamily),
@@ -114,11 +208,11 @@ function pickFreshCandidate<T extends { text: string; structureFamily: string; l
     return totallyFresh[Math.abs(seed) % totallyFresh.length];
   }
   // 2) Fallback: pelo menos lexicalKey inédito
-  const lexFresh = candidates.filter((c) => !wasLexicalKeyUsedRecently(history, c.lexicalKey));
+  const lexFresh = pool.filter((c) => !wasLexicalKeyUsedRecently(history, c.lexicalKey));
   if (lexFresh.length > 0) {
     return lexFresh[Math.abs(seed) % lexFresh.length];
   }
-  return candidates[Math.abs(seed) % candidates.length];
+  return pool[Math.abs(seed) % pool.length];
 }
 
 function addressPartner(
@@ -201,7 +295,7 @@ export function realizeSocialUtterance(params: {
       {
         text:
           subtext.undercurrent === 'resentful_quiet'
-            ? `*escuta em silêncio, desvia o olhar e volta a mexer em ${interest} sem responder*`
+            ? `*escuta em silêncio, desvia o olhar e ${formatInterestInSlot(interest, 'silence', speaker, speakerCtx)} sem responder*`
             : dna.verbosity === 'laconic'
               ? `*apenas observa de canto, sem sentir necessidade de dizer nada*`
               : `*acompanha a conversa de longe tomando um gole de café, deixando o assunto seguir*`,
@@ -221,7 +315,7 @@ export function realizeSocialUtterance(params: {
         lexicalKey: `sil_nod_${speaker.id}_${target?.id ?? 'solo'}`,
       },
     ];
-    const picked = pickFreshCandidate(silences, history, seed);
+    const picked = pickFreshCandidate(silences, history, seed, conversation);
     return {
       ...picked,
       intent,
@@ -258,8 +352,8 @@ export function realizeSocialUtterance(params: {
             {
               text:
                 dna.verbosity === 'laconic'
-                  ? `"...Volto para ${interest}."`
-                  : `"Aproveitando cinco minutos de paz pra focar em ${interest} antes que algum alarme estoure."`,
+                  ? `"...${formatInterestInSlot(interest, 'return', speaker, speakerCtx)}"`
+                  : `"Aproveitando cinco minutos de paz ${formatInterestInSlot(interest, 'focus', speaker, speakerCtx)} antes que algum alarme estoure."`,
               structureFamily: 'idle_hobby',
               lexicalKey: `idle_hobby_${interest}`,
             },
@@ -272,7 +366,7 @@ export function realizeSocialUtterance(params: {
               lexicalKey: `idle_amb_${subtext.undercurrent}`,
             },
           ];
-    const picked = pickFreshCandidate(remarks, history, seed);
+    const picked = pickFreshCandidate(remarks, history, seed, conversation);
     return {
       ...picked,
       text: applySignatureVoice(speaker, picked.text, `Ele comentou sozinho sobre ${interest}!`),
@@ -337,7 +431,7 @@ export function realizeSocialUtterance(params: {
     } else if (tone === 'deep_bond' || tone === 'close') {
       candidates.push(
         {
-          text: `"Confessa, ${targetName}: você só apareceu aqui porque não consegue ficar meia hora sem ouvir minhas reclamações sobre ${interest}."`,
+          text: `"Confessa, ${targetName}: você só apareceu aqui porque não consegue ficar meia hora ${formatInterestInSlot(interest, 'reclaim', speaker, speakerCtx)}."`,
           structureFamily: 'provoke_friendly_tease',
           lexicalKey: `prov_close_${speaker.id}`,
         },
@@ -358,7 +452,7 @@ export function realizeSocialUtterance(params: {
       });
     }
 
-    const picked = pickFreshCandidate(candidates, history, seed);
+    const picked = pickFreshCandidate(candidates, history, seed, conversation);
     return {
       ...picked,
       text: applySignatureVoice(speaker, picked.text, `Ele deu uma provocada em ${target?.codename ?? 'você'}!`),
@@ -380,7 +474,7 @@ export function realizeSocialUtterance(params: {
               : dna.humorStyle === 'inappropriate'
                 ? `"Olha, ${targetName || 'pessoal'}, prometo que hoje eu vou me comportar... ou pelo menos tentar não esticar demais a conversa!"`
                 : tone === 'deep_bond' || tone === 'close'
-                  ? `"Lembra daquela vez que a gente tentou ${interest} e quase acionou o alarme da copa, ${targetName}? Nunca mais olhei pra micro-ondas igual!"`
+                  ? `"Lembra daquela vez que ${formatInterestInSlot(interest, 'try_together', speaker, speakerCtx)} e quase acionou o alarme da copa, ${targetName}? Nunca mais olhei pra micro-ondas igual!"`
                   : `"Se o café da VICA continuar nesse nível, ${targetName || 'pessoal'}, eu vou pedir adicional de periculosidade só pra entrar na copa."`,
         structureFamily: 'joke_situational',
         lexicalKey: `joke_sit_${speaker.id}_${tone}`,
@@ -394,7 +488,7 @@ export function realizeSocialUtterance(params: {
         lexicalKey: `joke_self_${speaker.id}`,
       },
     ];
-    const picked = pickFreshCandidate(candidates, history, seed);
+    const picked = pickFreshCandidate(candidates, history, seed, conversation);
     return {
       ...picked,
       text: applySignatureVoice(speaker, picked.text, `Ele tentou quebrar o gelo com uma piada!`),
@@ -458,7 +552,7 @@ export function realizeSocialUtterance(params: {
       });
     }
 
-    const picked = pickFreshCandidate(candidates, history, seed);
+    const picked = pickFreshCandidate(candidates, history, seed, conversation);
     return {
       ...picked,
       text: applySignatureVoice(speaker, picked.text, `Ele demonstrou carinho sincero por ${target?.codename ?? 'você'}!`),
@@ -482,12 +576,12 @@ export function realizeSocialUtterance(params: {
         lexicalKey: `def_piv_${speaker.id}_${subtext.undercurrent}`,
       },
       {
-        text: `"Ah, deixa isso pra lá, ${targetName || 'operador'}. Tô de boa — só tava ${g(speaker, 'distraído', 'distraída', speakerCtx)} com ${interest}."`,
+        text: `"Ah, deixa isso pra lá, ${targetName || 'operador'}. Tô de boa — só ${formatInterestInSlot(interest, 'distracted', speaker, speakerCtx)}."`,
         structureFamily: 'deflect_casual',
         lexicalKey: `def_cas_${speaker.id}`,
       },
     ];
-    const picked = pickFreshCandidate(candidates, history, seed);
+    const picked = pickFreshCandidate(candidates, history, seed, conversation);
     return {
       ...picked,
       text: applySignatureVoice(speaker, picked.text, `Ele desconversou rápido e olhou pro outro lado!`),
@@ -515,7 +609,7 @@ export function realizeSocialUtterance(params: {
         lexicalKey: `dis_${speaker.id}_${dna.disagreementStyle}`,
       },
     ];
-    const picked = pickFreshCandidate(candidates, history, seed);
+    const picked = pickFreshCandidate(candidates, history, seed, conversation);
     return {
       ...picked,
       text: applySignatureVoice(speaker, picked.text, `Ele balançou a cabeça discordando firme!`),
@@ -539,7 +633,7 @@ export function realizeSocialUtterance(params: {
         lexicalKey: `cons_${speaker.id}_${tone}`,
       },
     ];
-    const picked = pickFreshCandidate(candidates, history, seed);
+    const picked = pickFreshCandidate(candidates, history, seed, conversation);
     return {
       ...picked,
       text: applySignatureVoice(speaker, picked.text, `Ele deu um tapinha gentil no ombro pra consolar!`),
@@ -561,7 +655,7 @@ export function realizeSocialUtterance(params: {
         lexicalKey: `insec_${speaker.id}_${tone}`,
       },
     ];
-    const picked = pickFreshCandidate(candidates, history, seed);
+    const picked = pickFreshCandidate(candidates, history, seed, conversation);
     return {
       ...picked,
       text: applySignatureVoice(speaker, picked.text, `Ele baixou a cabeça meio inseguro...`),
@@ -573,71 +667,229 @@ export function realizeSocialUtterance(params: {
 
   // 10) CHAMAR ATENÇÃO / COMPARTILHAR EXPERIÊNCIA
   if (intent === 'seek_attention' || intent === 'share_experience') {
-    const candidates = [
-      {
-        text:
-          intent === 'seek_attention'
-            ? `"Ei ${targetName || 'pessoal'}, olha o que eu consegui fazer hoje com ${interest} — juro que ninguém aqui consegue igual!"`
-            : tone === 'deep_bond' || tone === 'close'
-              ? `"Tava ${g(speaker, 'louco', 'louca', speakerCtx)} pra te contar, ${targetName}: finalmente acertei o jeito com ${interest} hoje de manhã!"`
-              : `"Curioso, ${targetName || 'pessoal'} — passei um tempo mexendo com ${interest} e acabou me ajudando a esvaziar a cabeça."`,
-        structureFamily: intent === 'seek_attention' ? 'seek_attn_show' : 'share_exp_daily',
-        lexicalKey: `${intent}_${speaker.id}_${interest}`,
-      },
-    ];
-    const picked = pickFreshCandidate(candidates, history, seed);
-    return {
-      ...picked,
-      text: applySignatureVoice(speaker, picked.text, `Ele contou todo empolgado sobre ${interest}!`),
-      intent,
-      expectsReply: true,
-      isSilence: false,
-    };
-  }
-
-  // 11) ASSUNTO COTIDIANO (everyday_smalltalk — NUNCA forçando missão!)
-  const smalltalkCandidates =
-    tone === 'stranger'
+    const isReply = Boolean(lastTurn);
+    const candidates = isReply
       ? [
           {
             text:
               dna.verbosity === 'laconic'
-                ? `"${targetName ? `${targetName}. ` : ''}Tudo tranquilo por aqui?"`
-                : `"Ainda tô me acostumando com a rotina daqui, ${targetName || 'colega'}. Você costuma ficar por aqui nos intervalos ou some pro terraço?"`,
-            structureFamily: 'smalltalk_stranger',
-            lexicalKey: `st_str_${speaker.id}_${target?.id ?? 'x'}`,
+                ? `"...Faz sentido, ${targetName || 'colega'}. Comigo funciona melhor quando ${formatInterestInSlot(interest, 'spending', speaker, speakerCtx)}."`
+                : `"Te entendo totalmente, ${targetName || 'pessoal'}! Hoje mais cedo eu ${formatInterestInSlot(interest, 'spending', speaker, speakerCtx)} e ajudou demais a baixar a poeira."`,
+            structureFamily: 'share_exp_reply_empathy',
+            lexicalKey: `share_rep_${speaker.id}_${interest}`,
+          },
+          {
+            text: `"Olha, ${targetName || 'pessoal'}, falando nisso: ${formatInterestInSlot(interest, 'showoff', speaker, speakerCtx)} — já garantiu o destaque da semana!"`,
+            structureFamily: 'share_exp_reply_pivot',
+            lexicalKey: `share_piv_${speaker.id}_${interest}`,
+          },
+          {
+            text: `"Se você achou isso curioso, ${targetName || 'colega'}, precisa ver o caos que tava no corredor mais cedo. Nada nesta base fica parado por cinco minutos!"`,
+            structureFamily: 'share_exp_reply_banter',
+            lexicalKey: `share_ban_${speaker.id}`,
           },
         ]
       : [
           {
             text:
-              dna.verbosity === 'laconic'
-                ? `"${targetName ? `${targetName}. ` : ''}Já passou na copa? O turno hoje pede ${interest}."`
-                : `"Ei ${targetName || 'pessoal'}, mudando totalmente de assunto: você também acha que a cadeira da sala de descanso tá torta ou sou só eu?"`,
-            structureFamily: 'smalltalk_base_life',
-            lexicalKey: `st_base_${speaker.id}`,
+              intent === 'seek_attention'
+                ? `"Ei ${targetName || 'pessoal'}, ${formatInterestInSlot(interest, 'showoff', speaker, speakerCtx)} — juro que ninguém aqui faz igual!"`
+                : tone === 'deep_bond' || tone === 'close'
+                  ? `"Tava ${g(speaker, 'louco', 'louca', speakerCtx)} pra te contar, ${targetName}: hoje mais cedo ${formatInterestInSlot(interest, 'spending', speaker, speakerCtx)} e finalmente deu tudo certo!"`
+                  : `"Curioso, ${targetName || 'pessoal'} — ${formatInterestInSlot(interest, 'spending', speaker, speakerCtx)} e acabou me ajudando a esvaziar a cabeça."`,
+            structureFamily: intent === 'seek_attention' ? 'seek_attn_show' : 'share_exp_daily',
+            lexicalKey: `${intent}_${speaker.id}_${interest}`,
           },
           {
-            text: `"Tava pensando em ${interest} agora há pouco, ${targetName || 'pessoal'}. O que você faz pra desligar a cabeça quando sai daqui?"`,
-            structureFamily: 'smalltalk_hobby',
-            lexicalKey: `st_hobby_${speaker.id}_${interest}`,
+            text: `"Acabei de descobrir um atalho ótimo na base, ${targetName || 'pessoal'}: dá pra chegar na copa antes de todo mundo quando o alarme silencia."`,
+            structureFamily: 'share_exp_base_tip',
+            lexicalKey: `share_tip_${speaker.id}`,
           },
           {
-            text:
-              tone === 'deep_bond' || tone === 'close'
-                ? `"Você tá com cara de quem dormiu quatro horas de novo, ${targetName}. Bora dividir um lanche antes do próximo plantão."`
-                : `"Pelo menos hoje deu pra respirar um pouco fora do barulho das sirenes, né ${targetName || 'colega'}?"`,
-            structureFamily: 'smalltalk_warm',
-            lexicalKey: `st_warm_${speaker.id}_${tone}`,
+            text: `"Sabe o que me salvou do tédio entre os plantões, ${targetName || 'colega'}? Tirei uns minutos ${formatInterestInSlot(interest, 'focus', speaker, speakerCtx)}."`,
+            structureFamily: 'share_exp_break_habit',
+            lexicalKey: `share_hab_${speaker.id}_${interest}`,
           },
         ];
+    const picked = pickFreshCandidate(candidates, history, seed, conversation);
+    return {
+      ...picked,
+      text: applySignatureVoice(speaker, picked.text, `Ele contou todo empolgado sobre o dia dele!`),
+      intent,
+      expectsReply: !isReply,
+      isSilence: false,
+    };
+  }
 
-  const picked = pickFreshCandidate(smalltalkCandidates, history, seed);
+  // 11) ASSUNTO COTIDIANO (everyday_smalltalk — diferencia ABERTURA vs RESPOSTA e NUNCA repete a mesma frase!)
+  const isReply = Boolean(lastTurn);
+  const lastLower = (lastTurn?.text ?? '').toLowerCase();
+
+  let smalltalkCandidates: Array<{ text: string; structureFamily: string; lexicalKey: string }>;
+  if (isReply) {
+    // RESPOSTAS contextuais e criativas ao que o colega acabou de falar (nunca devolve a mesma pergunta!)
+    if (lastLower.includes('terraço') || lastLower.includes('intervalo') || lastLower.includes('rotina')) {
+      smalltalkCandidates = [
+        {
+          text:
+            dna.verbosity === 'laconic'
+              ? `"...Depende do barulho, ${targetName || 'colega'}. Prefiro o canto mais silencioso longe das telas."`
+              : `"Olha, ${targetName || 'colega'}, eu costumo sumir pro terraço quando a copa lota — lá em cima pelo menos dá pra ouvir os próprios pensamentos!"`,
+          structureFamily: 'reply_routine_terrace',
+          lexicalKey: `st_rep_terr_${speaker.id}`,
+        },
+        {
+          text: `"Eu acabo ficando por perto dos monitores mesmo, ${targetName || 'colega'} — vai que toca alarme e o pessoal sai correndo sem mim."`,
+          structureFamily: 'reply_routine_monitors',
+          lexicalKey: `st_rep_mon_${speaker.id}`,
+        },
+        {
+          text: `"Normalmente eu desapareço ${formatInterestInSlot(interest, 'focus', speaker, speakerCtx)}, ${targetName || 'colega'}. Se quiser aparecer qualquer hora, o espaço é grande."`,
+          structureFamily: 'reply_routine_hobby',
+          lexicalKey: `st_rep_hob_${speaker.id}_${interest}`,
+        },
+      ];
+    } else if (lastLower.includes('café') || lastLower.includes('copa') || lastLower.includes('lanche')) {
+      smalltalkCandidates = [
+        {
+          text: `"Aquele café da VICA devia ser classificado como arma química, ${targetName || 'colega'}... mas mesmo assim eu tomo duas canecas por turno."`,
+          structureFamily: 'reply_coffee_joke',
+          lexicalKey: `st_rep_cof1_${speaker.id}`,
+        },
+        {
+          text:
+            dna.verbosity === 'laconic'
+              ? `"...Café forte resolve. O resto é detalhe."`
+              : `"Se você achar quem escondeu o açúcar da copa, ${targetName || 'colega'}, me avisa que eu resolvo essa ocorrência antes de qualquer assalto!"`,
+          structureFamily: 'reply_coffee_banter',
+          lexicalKey: `st_rep_cof2_${speaker.id}`,
+        },
+        {
+          text: `"Topo dividir um lanche depois do expediente, ${targetName || 'colega'} — só não me deixa escolher a mesa perto da porta que o ar-condicionado congela."`,
+          structureFamily: 'reply_snack_agree',
+          lexicalKey: `st_rep_snk_${speaker.id}`,
+        },
+      ];
+    } else if (lastLower.includes('?')) {
+      smalltalkCandidates = [
+        {
+          text:
+            dna.verbosity === 'laconic'
+              ? `"...Boa pergunta, ${targetName || 'colega'}. Costumo só respirar fundo e ${isInfinitiveVerbPhrase(interest) ? interest : `focar em ${interest}`}."`
+              : `"Boa pergunta, ${targetName || 'colega'}! Quando o turno acaba, nada ganha de um tempo livre ${formatInterestInSlot(interest, 'focus', speaker, speakerCtx)}."`,
+          structureFamily: 'reply_question_hobby',
+          lexicalKey: `st_rep_qh_${speaker.id}_${interest}`,
+        },
+        {
+          text: `"Sinceramente, ${targetName || 'colega'}? Depende se o turno foi tranquilo ou se alguém derrubou metade do quarteirão — mas hoje eu tô até de bom humor."`,
+          structureFamily: 'reply_question_mood',
+          lexicalKey: `st_rep_qm_${speaker.id}`,
+        },
+        {
+          text: `"Haha, nem me lembra, ${targetName || 'colega'} — eu mal consigo desligar a cabeça cinco minutos antes de começar a pensar no próximo chamado."`,
+          structureFamily: 'reply_question_workaholic',
+          lexicalKey: `st_rep_qw_${speaker.id}`,
+        },
+      ];
+    } else {
+      smalltalkCandidates = [
+        {
+          text:
+            dna.verbosity === 'laconic'
+              ? `"...Concordo, ${targetName || 'colega'}. Aproveita enquanto a central tá calma."`
+              : `"Pois é, ${targetName || 'colega'}! É raro ter um minuto de paz sem sirene tocando — a gente tem que aproveitar antes que o radar acenda."`,
+          structureFamily: 'reply_casual_agree',
+          lexicalKey: `st_rep_ag_${speaker.id}`,
+        },
+        {
+          text: `"Falando nisso, ${targetName || 'colega'}, eu tava justamente ${formatInterestInSlot(interest, 'distracted', speaker, speakerCtx)} agora há pouco. Esse lugar nunca deixa a gente entediado."`,
+          structureFamily: 'reply_casual_add',
+          lexicalKey: `st_rep_add_${speaker.id}_${interest}`,
+        },
+        {
+          text: `"Heh, gostei do jeito que você encara a rotina daqui, ${targetName || 'colega'}. Acho que a gente vai se dar bem em campo."`,
+          structureFamily: 'reply_casual_warm',
+          lexicalKey: `st_rep_wrm_${speaker.id}`,
+        },
+      ];
+    }
+  } else if (tone === 'stranger') {
+    // Múltiplas aberturas naturais para colegas que ainda estão se conhecendo (nunca só 1 frase fixa!)
+    smalltalkCandidates = [
+      {
+        text:
+          dna.verbosity === 'laconic'
+            ? `"${targetName ? `${targetName}. ` : ''}Tudo tranquilo por aqui?"`
+            : `"Ainda tô pegando o ritmo dessa base, ${targetName || 'colega'}. Você costuma ficar na copa nos intervalos ou some pro terraço?"`,
+        structureFamily: 'smalltalk_stranger_routine',
+        lexicalKey: `st_str_rout_${speaker.id}_${target?.id ?? 'x'}`,
+      },
+      {
+        text: `"Ei ${targetName || 'colega'}, pergunta honesta de quem ainda tá conhecendo o esquadrão: o café daqui sempre tem esse gosto ou hoje capricharam no veneno?"`,
+        structureFamily: 'smalltalk_stranger_coffee',
+        lexicalKey: `st_str_cof_${speaker.id}_${target?.id ?? 'x'}`,
+      },
+      {
+        text: `"Curioso ver como cada um se prepara antes do alarme tocar, ${targetName || 'colega'}. Eu geralmente fico por aqui ${formatInterestInSlot(interest, 'focus', speaker, speakerCtx)} — e você?"`,
+        structureFamily: 'smalltalk_stranger_prep',
+        lexicalKey: `st_str_prep_${speaker.id}_${interest}`,
+      },
+      {
+        text:
+          dna.humorStyle === 'dry_sarcasm'
+            ? `"Três minutos sem nenhuma explosão no radar, ${targetName || 'colega'}. Será que a cidade resolveu tirar folga ou é armadilha?"`
+            : `"Aí ${targetName || 'colega'}, primeira vez que a gente pega plantão junto sem correria! Como tá achando a estrutura da VICA até agora?"`,
+        structureFamily: 'smalltalk_stranger_icebreak',
+        lexicalKey: `st_str_ice_${speaker.id}_${target?.id ?? 'x'}`,
+      },
+      {
+        text: `"Não repara se eu parecer ${g(speaker, 'quieto', 'quieta', speakerCtx)} demais no começo, ${targetName || 'colega'} — leva uns turnos até eu decorar o nome de todo mundo."`,
+        structureFamily: 'smalltalk_stranger_intro',
+        lexicalKey: `st_str_int_${speaker.id}`,
+      },
+    ];
+  } else {
+    smalltalkCandidates = [
+      {
+        text:
+          dna.verbosity === 'laconic'
+            ? `"${targetName ? `${targetName}. ` : ''}Já passou na copa? ${formatInterestInSlot(interest, 'base_mood', speaker, speakerCtx)}"`
+            : `"Ei ${targetName || 'pessoal'}, mudando totalmente de assunto: você também acha que a cadeira da sala de descanso tá torta ou sou só eu?"`,
+        structureFamily: 'smalltalk_base_life',
+        lexicalKey: `st_base_${speaker.id}`,
+      },
+      {
+        text: `"Tava pensando em ${interest} agora há pouco, ${targetName || 'pessoal'}. O que você faz pra desligar a cabeça quando sai daqui?"`,
+        structureFamily: 'smalltalk_hobby',
+        lexicalKey: `st_hobby_${speaker.id}_${interest}`,
+      },
+      {
+        text:
+          tone === 'deep_bond' || tone === 'close'
+            ? `"Você tá com cara de quem dormiu quatro horas de novo, ${targetName}. Bora dividir um lanche antes do próximo plantão."`
+            : `"Pelo menos hoje deu pra respirar um pouco fora do barulho das sirenes, né ${targetName || 'colega'}?"`,
+        structureFamily: 'smalltalk_warm',
+        lexicalKey: `st_warm_${speaker.id}_${tone}`,
+      },
+      {
+        text: `"Aposto um café que antes desse turno acabar alguém vai esquecer o rádio aberto na hora errada, ${targetName || 'colega'}!"`,
+        structureFamily: 'smalltalk_radio_bet',
+        lexicalKey: `st_rbet_${speaker.id}`,
+      },
+      {
+        text: `"Ei ${targetName || 'colega'}, se a gente pudesse escolher o próximo upgrade da base, você pedia uma cafeteira decente ou poltronas que não rangem?"`,
+        structureFamily: 'smalltalk_upgrade_wish',
+        lexicalKey: `st_upgw_${speaker.id}`,
+      },
+    ];
+  }
+
+  const picked = pickFreshCandidate(smalltalkCandidates, history, seed, conversation);
   return {
     ...picked,
     text: applySignatureVoice(speaker, picked.text, `Ele puxou um papo tranquilo sobre o dia a dia!`),
     intent,
-    expectsReply: true,
+    expectsReply: !isReply,
     isSilence: false,
   };
 }
@@ -747,7 +999,7 @@ export function interpretOperatorMessageForHero(params: {
               : dna.verbosity === 'laconic'
                 ? `"...Agradeço. Continuo no meu ritmo."`
                 : closeness >= 65
-                  ? `"Haha, falando assim até parece que eu mereço folga pra ${interest} depois do turno, chefe!"`
+                  ? `"Haha, falando assim até parece que eu mereço folga ${formatInterestInSlot(interest, 'focus', hero, heroCtx)} depois do turno, chefe!"`
                   : `"Bom saber que você tá acompanhando de perto, operador. Isso tira um peso das costas."`,
         structureFamily: `op_praise_${dna.affectionStyle}`,
         lexicalKey: `op_praise_${hero.id}_${closeness >= 65 ? 'hi' : 'lo'}`,
@@ -820,7 +1072,7 @@ export function interpretOperatorMessageForHero(params: {
           dna.verbosity === 'laconic'
             ? activeMissionTitle
               ? `"...Foco em ${activeMissionTitle}. Conversamos depois."`
-              : `"...Frequência livre. Eu estava ${g(hero, 'ocupado', 'ocupada', heroCtx)} com ${interest}."`
+              : `"...Frequência livre. Eu ${formatInterestInSlot(interest, 'distracted', hero, heroCtx)}."`
             : dna.humorStyle === 'playful' || dna.humorStyle === 'meta_4th_wall'
               ? `"Haha, gostei do clima na central hoje! Só não me distrai demais senão eu começo a falar de ${interest} no meio do plantão!"`
               : dna.humorStyle === 'dry_sarcasm'
@@ -861,14 +1113,14 @@ export function interpretOperatorMessageForHero(params: {
         ? dna.affectionStyle === 'action_over_words'
           ? `"...Estou ${g(hero, 'ferido', 'ferida', heroCtx)}, mas ainda me mantenho de pé. ${g(hero, 'Obrigado', 'Obrigada', heroCtx)} por perguntar."`
           : `"Ainda tá doendo um pouco, não vou mentir... valeu por checar antes de me jogar em outra fogueira."`
-        : `"${g(hero, 'Inteiro', 'Inteira', heroCtx)} por aqui, operador — só precisando de ${interest} quando esse turno fechar."`,
+        : `"${g(hero, 'Inteiro', 'Inteira', heroCtx)} por aqui, operador — ${formatInterestInSlot(interest, 'need', hero, heroCtx)} quando esse turno fechar."`,
     apology_empathy:
       dna.verbosity === 'laconic'
         ? `"...Agradeço a honestidade. Seguimos em frente."`
         : `"Fico mais ${g(hero, 'tranquilo', 'tranquila', heroCtx)} ouvindo você falar aberto assim, operador. A gente segura junto."`,
     check_status: activeMissionTitle
       ? `"Em campo em ${activeMissionTitle}. Tudo sob controle daqui."`
-      : `"De prontidão aqui na base — tava ${g(hero, 'distraído', 'distraída', heroCtx)} com ${interest}, mas o rádio tá aberto."`,
+      : `"De prontidão aqui na base — ${formatInterestInSlot(interest, 'distracted', hero, heroCtx)}, mas o rádio tá aberto."`,
     tactical_plan: activeMissionTitle
       ? `"Ajustando a aproximação em ${activeMissionTitle} conforme seu plano."`
       : `"Copiado, operador. Pode mandar a próxima coordenada quando abrir."`,

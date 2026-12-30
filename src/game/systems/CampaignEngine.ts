@@ -173,18 +173,9 @@ export function resolveStartingHeroIds(options: CampaignStartOptions = {}): stri
   if (mode === 'os_piores') return [...OS_PIORES_STARTING_IDS];
 
   if (mode === 'custom' && options.customHeroIds && options.customHeroIds.length > 0) {
+    // Modo Livre: TODOS os 33 heróis oficiais (incluindo Reaver e Singularidade) ficam liberados!
     const valid = options.customHeroIds
-      .filter(
-        (id, idx, arr) =>
-          arr.indexOf(id) === idx &&
-          ALL_VICA_HEROES.some(
-            (h) =>
-              h.id === id &&
-              (!h.unlockAfterBossId ||
-                h.bossLockOnlyInMode === 'skyfall' ||
-                h.bossLockOnlyInMode === 'supernovas'),
-          ),
-      )
+      .filter((id, idx, arr) => arr.indexOf(id) === idx && ALL_VICA_HEROES.some((h) => h.id === id))
       .slice(0, 5);
     if (valid.length === 5) return valid;
   }
@@ -1996,10 +1987,7 @@ export function getHeroRecruitmentLockReason(
     return 'Na Campanha Aleatória, novos heróis são contratados via Sorteio de Raridade (OVR).';
   }
 
-  // Modo Livre ('custom')
-  if (hero.id === 'agent_reaver' && !state.defeatedBossIds.includes('boss_reaver')) {
-    return 'Derrote o Chefão Reaver na Aeronave Skyfall para desbloquear este herói!';
-  }
+  // Modo Livre ('custom') — TODOS os heróis oficiais ficam liberados sem trava (incluindo Reaver e Singularidade)!
   return null;
 }
 

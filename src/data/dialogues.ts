@@ -187,8 +187,13 @@ const HERO_PROFILES: Record<string, HeroSoloProfile> = {
     soloOptionResponse:
       'Davey: "Valeu, operador!" — Tate: "Viu? Eu disse que eu era metade do cérebro dessa operação!"',
     soloSatDelta: 13,
-    preferredPartners: ['agent_trevor', 'agent_cyberpunk', 'agent_headshot', 'agent_nick'],
+    preferredPartners: ['agent_echolight', 'agent_trevor', 'agent_cyberpunk', 'agent_headshot', 'agent_nick'],
     partnerLines: {
+      agent_echolight: {
+        label: '"Vai trocar uma ideia com o Gabriel (Echolight) — vocês têm uma sintonia de família."',
+        response:
+          'Davey: "O Gabriel é incrível, me dá um orgulho danado!" — Tate: "Só lembrando que o pai adotivo é o Davey, eu sou só o tio radical!"',
+      },
       agent_cyberpunk: {
         label: '"Troca scripts de rede com a Cyberpunk — vocês dois quebram qualquer sistema."',
         response:
@@ -303,7 +308,14 @@ const HERO_PROFILES: Record<string, HeroSoloProfile> = {
     soloOptionResponse:
       'Haha, obrigado! Faço questão de ajudar todo mundo no esquadrão.',
     soloSatDelta: 12,
-    preferredPartners: ['agent_void', 'agent_onfire', 'agent_frostbite', 'agent_nick'],
+    preferredPartners: ['agent_cygni', 'agent_void', 'agent_onfire', 'agent_frostbite', 'agent_nick'],
+    partnerLines: {
+      agent_cygni: {
+        label: '"Aproveita o intervalo pra conversar com o Davey — é bom ter família por perto na base."',
+        response:
+          'Haha, com certeza! O Davey sempre foi o melhor pai adotivo que eu poderia pedir... e o Tate já me ameaçou caso eu chame ele de pai também!',
+      },
+    },
   },
   agent_headshot: {
     greeting:

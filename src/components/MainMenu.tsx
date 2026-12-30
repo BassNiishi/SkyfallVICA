@@ -175,7 +175,7 @@ export function MainMenu({
                         </div>
                       </div>
                     )}
-                    <div style={{ display: 'flex', gap: 4, marginTop: 'auto' }}>
+                    <div style={{ display: 'flex', gap: 4, flexDirection: 'column', marginTop: 'auto' }}>
                       {!slot.empty && !slot.incompatible && (
                         <button
                           type="button"

@@ -1,5 +1,8 @@
 import type { AgentState, CallDefinition, SlotAssignment } from '../models/types';
-import { isInsubordinationOverridden } from '../systems/SatisfactionService';
+import {
+  getInsubordinationOverrideHint,
+  isInsubordinationOverridden,
+} from '../systems/SatisfactionService';
 import { g, pronouns } from '../systems/social/PronounHelper';
 
 export interface TeamValidationResult {
@@ -87,8 +90,9 @@ export function validateTeamAssignments(
         overriddenInsubordinationIds.push(agent.id);
         if (override.reason) warnings.push(override.reason);
       } else {
+        const hint = getInsubordinationOverrideHint(Array.from(agentMap.values()), agent.id);
         errors.push(
-          `${agent.codename} RECUSOU esta ocorrência (Satisfação ${agent.satisfaction}%). Escale General no Slot 1 ou Touchdown (Afinidade 50+) para convencê-${pronouns(agent, { situation: 'tense' }).lo}.`,
+          `${agent.codename} RECUSOU esta ocorrência (Satisfação ${agent.satisfaction}% — ${hint}) para convencê-${pronouns(agent, { situation: 'tense' }).lo}.`,
         );
       }
     }

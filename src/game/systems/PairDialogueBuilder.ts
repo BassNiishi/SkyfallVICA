@@ -800,6 +800,18 @@ export function buildPairConversation(
         ],
       };
     }
+    if (familyBond === 'adoptive_father_son_davey_echolight') {
+      const [echo, cygni] = orderPair(heroA, heroB, 'agent_echolight');
+      return {
+        title: '🏡 Família Acker: Echolight & Cygni',
+        badge: 'Pai Adotivo (Davey) & Filho',
+        kind: 'social',
+        lines: [
+          mkLine(echo, `"Trabalhar ao lado do meu pai adotivo ainda tão jovem é surreal, Davey... Obrigado por tudo que você me ensinou sobre ser herói."`),
+          mkLine(cygni, `Davey: "P-peraí, Gabriel?! Eu te adotei no futuro?! Que honra absurda!" — Tate: "Ei, só deixando registrado: você é filho SÓ do Davey, tá?! Eu sou no máximo o tio descolado dentro da cabeça dele!"`),
+        ],
+      };
+    }
     if (isPair(heroA, heroB, 'agent_void', 'agent_eddie')) {
       const [voidHero, eddie] = orderPair(heroA, heroB, 'agent_void');
       return {

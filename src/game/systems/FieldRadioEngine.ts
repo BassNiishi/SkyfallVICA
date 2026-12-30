@@ -402,6 +402,20 @@ function buildLiveHeroRadioReaction(
         affinityDelta: 4,
       };
     }
+    if (familyBond === 'adoptive_father_son_davey_echolight') {
+      return {
+        reply:
+          hero.id === 'agent_echolight'
+            ? '"O Davey sempre foi o melhor pai adotivo que eu poderia ter — só não chama o Tate de pai na frente dele que ele surta na hora!"'
+            : 'Davey: "Ver o Gabriel liderando desse jeito me enche de orgulho de pai!" — Tate: "Ei, pai é VOCÊ, Davey! Eu sou só o tio estiloso!"',
+        satDelta: 4,
+        trustDelta: 3,
+        respectDelta: 3,
+        kind: 'social',
+        affinityPartnerId: mentionedTeammate.id,
+        affinityDelta: 5,
+      };
+    }
 
     const relToMate = getDirectedRelation(state.social, hero.id, mentionedTeammate.id);
     const chosenIntent = planCommunicativeIntent(
@@ -978,7 +992,191 @@ export function generateMemoryDrivenRadioConversation(
     }
   }
 
-  // 3) Ciúme sutil e dosado da Scarlet (Ember) em relação à Sofia — só se Eddie+Sofia têm boa afinidade e SEM repetir toda hora!
+  // 2b) Gabriel Acker ("Echolight") & Davey/Cygni (Pai adotivo = SÓ Davey, NÃO Tate!)
+  const echo = byId.get('agent_echolight');
+  const cygni = byId.get('agent_cygni');
+  if (echo && cygni) {
+    const topicKey = `radio_davey_echo_adoptive_t${Math.ceil(state.shiftNumber / 3)}`;
+    if (!usedTopics.has(topicKey)) {
+      return {
+        topicKey,
+        entries: [
+          makeEntry(
+            echo,
+            '"Ei Davey, ainda é maluco operar lado a lado com o meu pai adotivo no auge da juventude! Valeu por sempre ter acreditado em mim."',
+            'social',
+            0,
+          ),
+          makeEntry(
+            cygni,
+            'Davey: "Puxa, Gabriel... eu fico todo emocionado ouvindo isso!" — Tate: "Ôpa, só esclarecendo pro rádio inteiro: filho adotivo SÓ do Davey, beleza?! Eu sou o tio maneiro na cabeça dele!"',
+            'banter',
+            1,
+          ),
+        ],
+      };
+    }
+  }
+
+  // 2c) Dinâmica de Bullying / Apoio com Robson Junior ("Headshot" / "Mindset") no comunicador!
+  // Personalidades brincalhonas/sarcásticas zoam enquanto a sinergia é baixa; empáticos o defendem;
+  // conforme a sinergia sobe (30+ suaviza, 60+ para completamente e passam a chamá-lo de Mindset!).
+  const headshot = byId.get('agent_headshot');
+  if (headshot && onDuty.length >= 2) {
+    const teaserIds = new Set([
+      'agent_latex',
+      'agent_vladimpala',
+      'agent_cornelio',
+      'agent_cyberpunk',
+      'agent_ember',
+      'agent_void',
+      'agent_eddie',
+      'agent_zap',
+      'agent_espremedor',
+      'agent_focototal',
+      'agent_vector',
+    ]);
+    const empatheticIds = new Set([
+      'agent_pedro',
+      'agent_onfire',
+      'agent_nick',
+      'agent_echolight',
+      'agent_sofia',
+      'agent_ruptura',
+      'agent_singularidade',
+      'agent_remix',
+      'agent_hai',
+      'agent_antonella',
+    ]);
+
+    const otherAgents = onDuty.filter((a) => a.id !== 'agent_headshot');
+    const teasers = otherAgents.filter((a) => teaserIds.has(a.id));
+    const defenders = otherAgents.filter((a) => empatheticIds.has(a.id));
+
+    if (teasers.length > 0) {
+      const teaser = teasers[(state.shiftNumber + Math.floor(clockMs / 25000)) % teasers.length];
+      const aff = getPairAffinity(state.pairAffinities, teaser.id, 'agent_headshot');
+      const stageTag = aff >= 60 ? 'respect' : aff >= 30 ? 'softening' : 'bullying';
+      const topicKey = `radio_headshot_${stageTag}_${teaser.id}_t${state.shiftNumber}`;
+
+      if (!usedTopics.has(topicKey)) {
+        if (stageTag === 'bullying') {
+          const bullyLines: Record<string, string> = {
+            agent_latex: '"Aê HEADSHOT! Cuidado pra não entortar o pescoço carregando esse cabeção de planilha no corredor, haha!"',
+            agent_vladimpala: '"*Hic!* Ô Headshot, se eu jogar uma pedra pro alto ela entra em órbita da tua testa? Hahaha!"',
+            agent_cornelio: '"Hmph! Mesmo com 30 centímetros eu imponho mais respeito que o tal do \'Headshot\' e seus óculos de nerd!"',
+            agent_cyberpunk: '"Hihi, acabei de renomear o seu login da VICA pra HEADSHOT_NERD.exe, docinho — de nada~"',
+            agent_ember: '"Relaxa aí, Headshot, a gente sabe que sua única arma em campo é apontar a prancheta pros vilões."',
+            agent_void: '"Fica fora da minha linha, Headshot — ninguém aqui pediu palestra de estatística no meio do turno."',
+            agent_eddie: '"Haha, calma aí Headshot! Prometo não deixar o grave do fone bagunçar seu penteado de biblioteca!"',
+            agent_zap: '"EAE HEADSHOT!! Se você piscar eu já dei três voltas no quarteirão antes de você terminar a conta!"',
+            agent_espremedor: '"Pelo menos o meu apelido fui eu que escolhi, né Headshot?! Haha, brinks... mais ou menos!"',
+            agent_focototal: '"Ô Headshot, juro que tô tentando mirar no vilão, mas o brilho dos teus óculos tá me distraindo!"',
+            agent_vector: '"Tsc... sai da frequência, Headshot. Teoria de escritório não acompanha velocidade real."',
+          };
+          const entries: ShiftChatterEntry[] = [
+            makeEntry(
+              teaser,
+              bullyLines[teaser.id] ?? `"Ei Headshot, larga essa planilha um segundo e tenta acompanhar o ritmo do pessoal!"`,
+              'banter',
+              0,
+            ),
+            makeEntry(
+              headshot,
+              '"PELA MILÉSIMA VEZ, O MEU CODINOME É MINDSET!! Eu não escolhi \'Headshot\' — e meus cálculos são o único motivo de esse esquadrão ainda estar de pé!"',
+              'conflict',
+              1,
+            ),
+          ];
+          if (defenders.length > 0) {
+            const def = defenders[0];
+            const defendText =
+              def.id === 'agent_pedro'
+                ? '"Ôpa, pega leve com o garoto! Eu só chamo ele de Mindset — sem o QI dele a gente já tinha quebrado a parede errada!"'
+                : def.id === 'agent_onfire'
+                  ? '"Ei, não precisa pegar no pé dele! Eu acho Mindset um nome super legal, Robson!"'
+                  : `"Deixa ele em paz, ${teaser.codename}. O trabalho do Mindset aqui vale ouro pro time."`;
+            entries.push(
+              makeEntry(
+                def,
+                applyCharacterSpeechQuirk(def, defendText, 'Ele defendeu o Mindset e pediu respeito!'),
+                'social',
+                2,
+              ),
+            );
+          }
+          return { topicKey, entries };
+        }
+
+        if (stageTag === 'softening') {
+          return {
+            topicKey,
+            entries: [
+              makeEntry(
+                teaser,
+                `"Valeu pela rota alternativa, Head— opa, quer dizer... Mindset. Foi mal, força do hábito — mas tua leitura salvou a gente agora."`,
+                'social',
+                0,
+              ),
+              makeEntry(
+                headshot,
+                '"E-espera... você se corrigiu sozinho e me chamou de Mindset?! ...Anotado no meu caderno. Obrigado, de verdade!"',
+                'social',
+                1,
+              ),
+            ],
+          };
+        }
+
+        // stageTag === 'respect' (Sinergia 60+: o bullying acabou completamente!)
+        return {
+          topicKey,
+          entries: [
+            makeEntry(
+              teaser,
+              `"Chega de apelido idiota — pode falar a próxima jogada, Mindset. Você provou faz tempo que é o cérebro desse esquadrão."`,
+              'social',
+              0,
+            ),
+            makeEntry(
+              headshot,
+              `"Valeu demais, ${teaser.codename}! Ouvir vocês me chamando de Mindset no canal aberto finalmente faz tudo valer a pena!"`,
+              'social',
+              1,
+            ),
+          ],
+        };
+      }
+    } else if (defenders.length > 0) {
+      const def = defenders[state.shiftNumber % defenders.length];
+      const topicKey = `radio_headshot_support_${def.id}_t${state.shiftNumber}`;
+      if (!usedTopics.has(topicKey)) {
+        return {
+          topicKey,
+          entries: [
+            makeEntry(
+              def,
+              applyCharacterSpeechQuirk(
+                def,
+                def.id === 'agent_pedro'
+                  ? '"Ô Mindset, trouxe um cafezinho coado pra você! Fica tranquilo que aqui comigo ninguém te chama daquele apelido chato não."'
+                  : `"Seus cálculos no último chamado foram impecáveis, Mindset. A equipe tem sorte de ter você no rádio."`,
+                'Ele elogiou os cálculos do Mindset!',
+              ),
+              'social',
+              0,
+            ),
+            makeEntry(
+              headshot,
+              `"Muito obrigado, ${def.codename}! Trabalhar com quem respeita meu nome real muda o turno inteiro!"`,
+              'social',
+              1,
+            ),
+          ],
+        };
+      }
+    }
+  }
   const ember = byId.get('agent_ember');
   const eddie = byId.get('agent_eddie');
   const sofia = byId.get('agent_sofia');
