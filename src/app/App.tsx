@@ -450,7 +450,7 @@ export function App() {
               <span>
                 🕷 <strong>SPIDER CRISIS — INVASÃO EM RAVENSWOOD (TURNO CRÍTICO):</strong> Enxames de
                 aranhas gigantes tomaram Ravenswood! Resgate civis e sobreviva às ondas de alta
-                dificuldade antes do confronto final contra a Aranha Gigante!
+                dificuldade antes do confronto final contra a Bloodweb!
               </span>
             </div>
           )}

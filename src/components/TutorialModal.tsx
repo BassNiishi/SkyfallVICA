@@ -404,7 +404,7 @@ const INTERMISSION_TUTORIAL_STEPS: readonly TutorialStep[] = [
       },
     ],
     proTip:
-      'Levar certos heróis contra vilões ligados à história deles (como Ember vs Labareda ou Nick vs Marshall) ativa diálogos e bônus exclusivos!',
+      'Levar certos heróis contra vilões ligados à história deles (como Ember vs Blaze ou Nick vs Marshall) ativa diálogos e bônus exclusivos!',
     intermissionTargetTab: 'skyfall',
     intermissionTargetLabel: 'Ir para aba ✈ Aeronave Skyfall',
   },

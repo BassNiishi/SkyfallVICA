@@ -819,7 +819,7 @@ export const VICA_CALLS: readonly CallDefinition[] = [
     code: 'SKY-06B',
     title: 'Propagação na Refinaria (Parte 2/2)',
     description:
-      'O incêndio de Labareda rompeu a linha de contenção e ameaça atingir reservatórios vizinhos. Resgate imediato!',
+      'O incêndio de Blaze rompeu a linha de contenção e ameaça atingir prédios vizinhos. Resgate imediato!',
     category: 'disaster',
     tags: ['rescue', 'crowd'],
     sector: { name: 'Perímetro da Refinaria', x: 36, y: 72 },
@@ -1316,7 +1316,7 @@ export const VICA_CALLS: readonly CallDefinition[] = [
     code: 'SP-05',
     title: 'SPIDER CRISIS: Purgar Casulos no Subsolo',
     description:
-      'Milhares de ovos estão prestes a eclodir nos túneis sob Ravenswood! Destrua os casulos e abra passagem até o covil da Aranha Gigante.',
+      'Milhares de ovos estão prestes a eclodir nos túneis sob Ravenswood! Destrua os casulos e abra passagem até o covil da Bloodweb.',
     category: 'calamity',
     tags: ['superhuman_threat', 'investigation', 'spider_crisis'],
     sector: { name: 'Túneis Subterrâneos — Ravenswood', x: 78, y: 72 },

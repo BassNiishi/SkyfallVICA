@@ -96,7 +96,7 @@ export const ALL_VICA_BOSSES: readonly BossDefinition[] = [
     id: 'boss_jake',
     order: 1,
     name: 'Jake',
-    codename: 'Voltagem',
+    codename: 'Voltage',
     title: 'Mutante Eletrocinético',
     locationName: 'Ruas das Províncias Unidas',
     transportName: 'Aeronave Skyfall',
@@ -154,10 +154,10 @@ export const ALL_VICA_BOSSES: readonly BossDefinition[] = [
   {
     id: 'boss_labareda',
     order: 2,
-    name: 'Labareda',
+    name: 'Blaze',
     codename: 'Chama Viva',
     title: 'Pirocinética Incendiária',
-    locationName: 'Complexo Petroquímico — Províncias Unidas',
+    locationName: 'Terraço de um Prédio Comercial — Províncias Unidas',
     transportName: 'Aeronave Skyfall',
     description:
       'Meta-humana envolta em chamas constantes que transforma quarteirões inteiros em fornalhas vivas. Dano contínuo em área e explosões térmicas crescentes. (Quem conhece seu verdadeiro rosto guarda segredo profundo...)',
@@ -175,8 +175,10 @@ export const ALL_VICA_BOSSES: readonly BossDefinition[] = [
     tags: ['superhuman_threat', 'boss'],
     accentColor: '#f97316',
     secondaryColor: '#7c2d12',
-    initials: 'LB',
+    initials: 'BZ',
     code: 'BOSS-02',
+    bannerPath: '/art/bosses/blaze.jpg',
+    bannerFocusY: 24,
     rewards: { credits: 680, xp: 250, reputation: 20 },
     skills: [
       {
@@ -231,6 +233,8 @@ export const ALL_VICA_BOSSES: readonly BossDefinition[] = [
     secondaryColor: '#1e1b4b',
     initials: 'MR',
     code: 'BOSS-03',
+    bannerPath: '/art/bosses/marshall.jpg',
+    bannerFocusY: 38,
     rewards: { credits: 780, xp: 290, reputation: 23 },
     skills: [
       {
@@ -267,7 +271,7 @@ export const ALL_VICA_BOSSES: readonly BossDefinition[] = [
     name: 'Reaver',
     codename: 'Predador Alienígena',
     title: 'Assimilador de DNA • Fera Selvagem',
-    locationName: 'Reserva Biológica & Perímetro VICA',
+    locationName: 'Reserva Biológica, França — União Europeia',
     transportName: 'Aeronave Skyfall',
     description:
       'Alienígena predador que evolui consumindo formas de vida e agregando seu DNA. Como boss age como um animal selvagem com carapaça ultra-resistente e cauda controlável com lâmina. Derrotá-lo desperta sua consciência ingênua e libera Reaver para recrutamento!',
@@ -284,10 +288,12 @@ export const ALL_VICA_BOSSES: readonly BossDefinition[] = [
     maxHp: 900,
     stats: { combat: 9, vigor: 9, agility: 8, charisma: 1, intellect: 3 },
     tags: ['superhuman_threat', 'boss'],
-    accentColor: '#10b981',
+    accentColor: '#e11d48',
     secondaryColor: '#064e3b',
     initials: 'RV',
     code: 'BOSS-04',
+    bannerPath: '/art/bosses/reaver.jpg',
+    bannerFocusY: 30,
     rewards: { credits: 900, xp: 330, reputation: 26 },
     skills: [
       {
@@ -340,10 +346,12 @@ export const ALL_VICA_BOSSES: readonly BossDefinition[] = [
     maxHp: 780,
     stats: { combat: 9, vigor: 7, agility: 9, charisma: 3, intellect: 7 },
     tags: ['superhuman_threat', 'boss'],
-    accentColor: '#a855f7',
-    secondaryColor: '#3b0764',
+    accentColor: '#22c55e',
+    secondaryColor: '#1e1b4b',
     initials: 'YM',
     code: 'BOSS-05',
+    bannerPath: '/art/bosses/yuriko.jpg',
+    bannerFocusY: 20,
     rewards: { credits: 1050, xp: 380, reputation: 30 },
     skills: [
       {
@@ -376,18 +384,18 @@ export const ALL_VICA_BOSSES: readonly BossDefinition[] = [
   {
     id: 'boss_aranha_gigante',
     order: 6,
-    name: 'Aranha Gigante',
-    codename: 'Rainha de Ravenswood',
-    title: 'Colosso da Spider Crisis (Endgame)',
+    name: 'Bloodweb',
+    codename: 'Rainha da Spider Crisis',
+    title: 'Colosso Aracnídeo de Ravenswood (Endgame)',
     locationName: 'Ravenswood — Epicentro da Spider Crisis',
     transportName: 'Aeronave Skyfall',
     description:
-      'A abominação aracnídea colossal por trás da Spider Crisis em Ravenswood! Teias paralisantes em área, enxames incessantes e veneno corrosivo. Exige força máxima da VICA!',
+      'Bloodweb — a abominação aracnídea colossal por trás da Spider Crisis em Ravenswood! Teias paralisantes em área, enxames incessantes e veneno corrosivo. Exige força máxima da VICA!',
     maxParticipants: 6,
     iconType: 'spider',
     difficultyTier: 4,
     baseShift: 18,
-    /** Regra explícita: Aranha Gigante só pode aparecer APÓS o Turno 6! */
+    /** Regra explícita: Bloodweb só pode aparecer APÓS o Turno 6! */
     minRandomShift: 9,
     foreshadowCallId: 'call_spider_01',
     foreshadowCallLabel: 'SPIDER CRISIS — Ravenswood (Turno Especial)',
@@ -396,10 +404,12 @@ export const ALL_VICA_BOSSES: readonly BossDefinition[] = [
     maxHp: 1220,
     stats: { combat: 10, vigor: 10, agility: 8, charisma: 2, intellect: 5 },
     tags: ['superhuman_threat', 'boss', 'spider_crisis'],
-    accentColor: '#b91c1c',
-    secondaryColor: '#18181b',
-    initials: 'AG',
+    accentColor: '#dc2626',
+    secondaryColor: '#3b0764',
+    initials: 'BW',
     code: 'BOSS-06',
+    bannerPath: '/art/bosses/bloodweb.jpg',
+    bannerFocusY: 30,
     rewards: { credits: 1400, xp: 480, reputation: 40 },
     skills: [
       {

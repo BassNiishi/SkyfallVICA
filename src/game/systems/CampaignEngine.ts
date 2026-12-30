@@ -1941,7 +1941,7 @@ export function getHeroRecruitmentLockReason(
       return `Disponível após concluir o Turno ${hero.unlockAfterShift} (Atual: Turno ${String(state.shiftNumber).padStart(2, '0')}).`;
     }
     if (hero.id === 'agent_vector' && !state.defeatedBossIds.includes('boss_labareda')) {
-      return 'Derrote a Labareda na Aeronave Skyfall para liberar Lee Makarov ("Vector")!';
+      return 'Derrote a Blaze na Aeronave Skyfall para liberar Lee Makarov ("Vector")!';
     }
     if (hero.id === 'agent_crow' && !state.defeatedBossIds.includes('boss_marshall')) {
       return 'Derrote Marshall Rossi na Aeronave Skyfall para liberar Nay Rosenfold ("Shifter")!';

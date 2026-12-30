@@ -1060,7 +1060,7 @@ export function IntermissionHub({
               </h3>
               <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
                 {state.campaignMode === 'skyfall'
-                  ? 'Reforços exclusivos Skyfall: Hai (imediato), Ember (Turno 2), Vector Nv.6 (após Labareda — inicia como espião!), Shifter (após Marshall Rossi), Reaver e Yuriko (após seus chefões).'
+                  ? 'Reforços exclusivos Skyfall: Hai (imediato), Ember (Turno 2), Vector Nv.6 (após Blaze — inicia como espião!), Shifter (após Marshall Rossi), Reaver e Yuriko (após seus chefões).'
                   : state.campaignMode === 'supernovas'
                     ? 'Reforços exclusivos Supernovas: Kael (Turno 2), Frostbite (após Irmãos Dinamite), Mist Shot e Zap (após Video Gamer).'
                     : state.campaignMode === 'os_piores'

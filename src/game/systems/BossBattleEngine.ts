@@ -228,7 +228,7 @@ export function validateBossSquad(
     boss.id === 'boss_labareda' && teamAgents.some((a) => a.id === 'agent_ember');
   if (hasEmberVsLabareda) {
     activeDispatchPerks.push(
-      '🔥 CONFRONTO DE IRMÃS (Ember vs Labareda): Scarlet absorve calor da irmã Ashley (+35% dano, -30% dano recebido e enfraquece Onda Piroclástica)!',
+      '🔥 CONFRONTO DE IRMÃS (Ember vs Blaze): Scarlet absorve calor da irmã Ashley (+35% dano, -30% dano recebido e enfraquece Onda Piroclástica)!',
     );
   }
 
@@ -677,7 +677,7 @@ export function simulateBossBattle(
       'Ember',
       'hero',
       'phase',
-      '🔥 REVELAÇÃO EM CAMPO! Scarlet ("Ember"): "Ashley?! Você... você era a Labareda esse tempo todo?!" — Labareda (Ashley Del Carmo): "Eu avisei pra ficar longe da VICA, Scarlet!" (Calorimetria de Ember absorve as chamas da irmã!)',
+      '🔥 REVELAÇÃO EM CAMPO! Scarlet ("Ember"): "Ashley?! Você... você era a Blaze esse tempo todo?!" — Blaze (Ashley Del Carmo): "Eu avisei pra ficar longe da VICA, Scarlet!" (Calorimetria de Ember absorve as chamas da irmã!)',
     );
   }
 

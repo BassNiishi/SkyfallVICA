@@ -882,14 +882,14 @@ export const VILLAIN_SOCIAL_PROFILES: Record<string, VillainSocialProfile> = {
     ideology: 'Queimar o passado inteiro até não sobrar controle algum sobre ela',
     temperament: 'Explosiva, amarga e territorial',
     tauntFirstMeet:
-      'Labareda: "Mais agentes achando que podem apagar o que eu sou. Cheguem perto e virem cinzas!"',
+      'Blaze: "Mais agentes achando que podem apagar o que eu sou. Cheguem perto e virem cinzas!"',
     tauntAfterVillainWin:
-      'Labareda: "Não aprenderam com as queimaduras da última vez? Sumam da minha frente!"',
+      'Blaze: "Não aprenderam com as queimaduras da última vez? Sumam da minha frente!"',
     tauntAfterHeroWin:
-      'Labareda: "Vocês podem ter me derrubado antes, mas minhas chamas sempre voltam mais quentes!"',
+      'Blaze: "Vocês podem ter me derrubado antes, mas minhas chamas sempre voltam mais quentes!"',
     specialHeroTaunts: {
       agent_ember:
-        'Labareda (Ashley Del Carmo): "Eu avisei pra ficar longe da VICA, Scarlet! Você nunca soube o que eu tive que suportar!"',
+        'Blaze (Ashley Del Carmo): "Eu avisei pra ficar longe da VICA, Scarlet! Você nunca soube o que eu tive que suportar!"',
     },
   },
   boss_marshall: {
