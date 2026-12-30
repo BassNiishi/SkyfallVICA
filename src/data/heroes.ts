@@ -2461,6 +2461,7 @@ export const CAMPAIGN_PRESETS: readonly CampaignPresetDefinition[] = [
   {
     id: 'random',
     name: 'Campanha Aleatória',
+    bannerPath: '/art/campaigns/random.jpg',
     tagline: 'Modo Hardcore Infinito • Recrutamento Aleatório (OVR)',
     difficultyLabel: 'Hardcore',
     description:
@@ -2470,6 +2471,7 @@ export const CAMPAIGN_PRESETS: readonly CampaignPresetDefinition[] = [
   {
     id: 'custom',
     name: 'Campanha Livre',
+    bannerPath: '/art/campaigns/custom.jpg',
     tagline: 'Monte Seu Esquadrão • Liberdade Total',
     difficultyLabel: 'Livre',
     description:
