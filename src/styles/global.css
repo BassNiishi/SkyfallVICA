@@ -1696,24 +1696,27 @@ button:focus-visible,
 
 .autobattle-ult-cutin {
   position: absolute;
-  inset: 14% 6%;
+  left: 4%;
+  right: 4%;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 112px;
   z-index: 6;
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 10px 18px;
-  background: linear-gradient(115deg, rgba(6, 10, 22, 0.94) 10%, rgba(15, 23, 42, 0.9) 75%, rgba(6, 10, 22, 0.72));
+  padding: 8px 18px;
+  background: linear-gradient(115deg, rgba(6, 10, 22, 0.94) 10%, rgba(15, 23, 42, 0.88) 70%, rgba(6, 10, 22, 0.55));
   border-top: 2px solid var(--accent-amber);
   border-bottom: 2px solid var(--accent-amber);
-  box-shadow: 0 0 28px rgba(0, 0, 0, 0.75);
+  box-shadow: 0 0 28px rgba(0, 0, 0, 0.78);
   overflow: hidden;
   pointer-events: none;
-  animation: ultCutInSlide 0.22s ease-out;
+  animation: ultCutInSlide 0.2s ease-out;
 }
 
 .autobattle-ult-portrait {
-  height: 118%;
-  max-height: 170px;
+  height: 102px;
   width: auto;
   object-fit: contain;
   flex-shrink: 0;
@@ -1722,18 +1725,18 @@ button:focus-visible,
 .autobattle-ult-text {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
 }
 
 @keyframes ultCutInSlide {
   from {
     opacity: 0;
-    transform: translateX(-24px) scale(0.98);
+    transform: translate(-24px, -50%) scale(0.98);
   }
   to {
     opacity: 1;
-    transform: translateX(0) scale(1);
+    transform: translate(0, -50%) scale(1);
   }
 }
 
@@ -1749,12 +1752,14 @@ button:focus-visible,
   }
 
   .autobattle-ult-cutin {
-    inset: 10% 4%;
-    padding: 8px 12px;
+    left: 3%;
+    right: 3%;
+    height: 82px;
+    padding: 6px 10px;
     gap: 10px;
   }
 
   .autobattle-ult-portrait {
-    max-height: 96px;
+    height: 74px;
   }
 }

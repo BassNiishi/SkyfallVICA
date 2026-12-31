@@ -85,12 +85,12 @@ export function BossAutobattleArena({
     shownCutInsRef.current = new Set();
   }, [result]);
 
-  // Pausa curta + cut-in dramático quando uma Ultimate dispara (sem afetar a simulação nem o Pular!)
+  // 1) Detecta Ultimate nova e exibe cut-in (sem timer no mesmo effect para nunca cancelar o cleanup!)
   useEffect(() => {
     if (playheadSec >= result.durationSec || activeCutIn) return;
     const nextUlt = ultimateTimeline.find((u) => {
       const key = `${u.actorId}_${u.tick}`;
-      return !shownCutInsRef.current.has(key) && playheadSec >= u.timeSec && playheadSec <= u.timeSec + 0.45;
+      return !shownCutInsRef.current.has(key) && playheadSec >= u.timeSec && playheadSec <= u.timeSec + 0.55;
     });
     if (!nextUlt) return;
     const key = `${nextUlt.actorId}_${nextUlt.tick}`;
@@ -103,11 +103,16 @@ export function BossAutobattleArena({
       portraitPath: nextUlt.portraitPath,
       accentColor: nextUlt.accentColor,
     });
+  }, [playheadSec, result.durationSec, ultimateTimeline, activeCutIn]);
+
+  // 2) Auto-encerra o cut-in após a pausa curta (900ms em 1x, 550ms em 2x) para retomar a luta!
+  useEffect(() => {
+    if (!activeCutIn) return;
     const timer = window.setTimeout(() => {
       setActiveCutIn(null);
-    }, speed === 2 ? 620 : 950);
+    }, speed === 2 ? 550 : 900);
     return () => window.clearTimeout(timer);
-  }, [playheadSec, result.durationSec, ultimateTimeline, activeCutIn, speed]);
+  }, [activeCutIn?.key, speed]);
 
   // Loop 60 FPS (pausa durante cut-in de Ultimate ou quando o jogador pausa)
   useEffect(() => {
