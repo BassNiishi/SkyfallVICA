@@ -147,10 +147,10 @@ export function DispatchPanel({
   const handleRemoveAgent = (agentId: string) => {
     const existing = assignments.find((a) => a.agentId === agentId);
     if (existing?.locked) return;
+    // Preserva os índices dos slots restantes (permite deixar o Slot 2 Flanco vazio com Eddie no Slot 3 Suporte!)
     const filtered = assignments
       .filter((a) => a.agentId !== agentId)
-      .sort((a, b) => a.slot - b.slot)
-      .map((item, idx) => ({ ...item, slot: idx }));
+      .sort((a, b) => a.slot - b.slot);
     onChangeAssignments(filtered);
   };
 

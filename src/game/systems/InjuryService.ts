@@ -16,6 +16,7 @@ export interface InjuryApplicationResult {
 export function applyFailureInjury(
   agent: AgentState,
   isImmuneInMission: boolean,
+  options?: { capAtWounded?: boolean },
 ): InjuryApplicationResult {
   if (isImmuneInMission) {
     const usesFirstImmunity = agent.abilities.some(
@@ -31,7 +32,12 @@ export function applyFailureInjury(
     };
   }
 
-  const nextInjuryLevel: InjuryLevel = agent.injuryLevel === 0 ? 1 : 2;
+  const hasNeverIncapacitated = agent.abilities.some(
+    (a) => a.effectType === 'never_incapacitated' && agent.level >= a.unlockLevel,
+  );
+  const capAtWounded = Boolean(options?.capAtWounded || hasNeverIncapacitated);
+  const nextInjuryLevel: InjuryLevel =
+    capAtWounded ? 1 : agent.injuryLevel === 0 ? 1 : 2;
   const nextStatus = nextInjuryLevel >= 2 ? 'downed' : agent.availabilityStatus;
 
   return {

@@ -1617,3 +1617,144 @@ button:focus-visible,
   border-color: var(--accent-cyan);
   box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.18);
 }
+
+/* =========================================================================
+   AUTOBATTLE PIXEL-ART ARENA (320x180, ESTILO TEAMFIGHT MANAGER)
+   ========================================================================= */
+.autobattle-boss-hud {
+  background: rgba(10, 15, 28, 0.88);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.autobattle-canvas-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 2px solid var(--border-strong);
+  background: #060913;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+.autobattle-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.autobattle-phase-pill {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(251, 146, 60, 0.75);
+  color: #fed7aa;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.autobattle-phase-pill.enrage {
+  background: rgba(127, 29, 29, 0.92);
+  border-color: #ef4444;
+  color: #fecaca;
+}
+
+.autobattle-heroes-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 8px;
+}
+
+.autobattle-hero-tile {
+  background: rgba(10, 15, 28, 0.86);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.autobattle-hero-tile.ko {
+  opacity: 0.52;
+  filter: grayscale(0.75);
+}
+
+.autobattle-ult-cutin {
+  position: absolute;
+  inset: 14% 6%;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 18px;
+  background: linear-gradient(115deg, rgba(6, 10, 22, 0.94) 10%, rgba(15, 23, 42, 0.9) 75%, rgba(6, 10, 22, 0.72));
+  border-top: 2px solid var(--accent-amber);
+  border-bottom: 2px solid var(--accent-amber);
+  box-shadow: 0 0 28px rgba(0, 0, 0, 0.75);
+  overflow: hidden;
+  pointer-events: none;
+  animation: ultCutInSlide 0.22s ease-out;
+}
+
+.autobattle-ult-portrait {
+  height: 118%;
+  max-height: 170px;
+  width: auto;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.autobattle-ult-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+@keyframes ultCutInSlide {
+  from {
+    opacity: 0;
+    transform: translateX(-24px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@media (max-width: 640px) {
+  .autobattle-heroes-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .autobattle-phase-pill {
+    font-size: 0.62rem;
+    padding: 2px 7px;
+  }
+
+  .autobattle-ult-cutin {
+    inset: 10% 4%;
+    padding: 8px 12px;
+    gap: 10px;
+  }
+
+  .autobattle-ult-portrait {
+    max-height: 96px;
+  }
+}

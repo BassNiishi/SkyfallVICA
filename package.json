@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "sim:boss": "node scripts/run_sim_1000.cjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

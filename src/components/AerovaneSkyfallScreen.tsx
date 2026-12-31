@@ -20,6 +20,9 @@ import {
 } from '../game/systems/BossBattleEngine';
 import { getBossUnlockStatus, getCampaignBosses } from '../game/systems/CampaignEngine';
 import { getLoyaltyTier, LOYALTY_LABELS } from '../game/systems/SatisfactionService';
+import { runAutobattleSimulation } from '../game/autobattle/sim/AutobattleSimulator';
+import type { AutobattleResult } from '../game/autobattle/types';
+import { BossAutobattleArena } from './BossAutobattleArena';
 import { HeroAvatarPlaceholder } from './HeroAvatarPlaceholder';
 
 interface AerovaneSkyfallScreenProps {
@@ -335,6 +338,8 @@ export function AerovaneSkyfallScreen({
   const [selectedBossId, setSelectedBossId] = useState<string>(defaultBossId);
   const [assignments, setAssignments] = useState<SlotAssignment[]>([]);
   const [openPickerSlot, setOpenPickerSlot] = useState<number | null>(null);
+  const [useAnimatedArena, setUseAnimatedArena] = useState<boolean>(true);
+  const [animatedBattle, setAnimatedBattle] = useState<AutobattleResult | null>(null);
   const [battle, setBattle] = useState<BossBattleResult | null>(null);
   const [replayIndex, setReplayIndex] = useState(0);
   const [replaySpeed, setReplaySpeed] = useState<1 | 2>(1);
@@ -358,7 +363,7 @@ export function AerovaneSkyfallScreen({
   const agentMap = useMemo(() => new Map(agents.map((a) => [a.id, a])), [agents]);
 
   const handleSelectBoss = (bossId: string) => {
-    if (battle) return;
+    if (battle || animatedBattle) return;
     setSelectedBossId(bossId);
     setAssignments([]);
     setOpenPickerSlot(null);
@@ -379,9 +384,19 @@ export function AerovaneSkyfallScreen({
               : 'Chefões liberam de 3 em 3 turnos (Turnos 3, 6, 9, 12, 15, 18) em sequência!'}
           </span>
         </div>
-        <button type="button" className="btn btn-sm" onClick={onReturnToDispatch}>
-          ← Voltar à Base VICA
-        </button>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+          <button
+            type="button"
+            className={`btn btn-sm ${useAnimatedArena ? 'btn-active' : ''}`}
+            title="Alterna entre a nova Arena Animada Pixel-Art e o modo clássico de texto"
+            onClick={() => setUseAnimatedArena((v) => !v)}
+          >
+            {useAnimatedArena ? '🎮 Arena Animada: ON' : '📜 Modo Clássico: ON'}
+          </button>
+          <button type="button" className="btn btn-sm" onClick={onReturnToDispatch}>
+            ← Voltar à Base VICA
+          </button>
+        </div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: 8 }}>
         {campaignBosses.map((b) => {
@@ -427,7 +442,7 @@ export function AerovaneSkyfallScreen({
 
   // Limpa da seleção qualquer agente que deixou de estar disponível
   useEffect(() => {
-    if (battle) return;
+    if (battle || animatedBattle) return;
     setAssignments((prev) => {
       const valid = prev.filter((item) => {
         const ag = agentMap.get(item.agentId);
@@ -613,6 +628,26 @@ export function AerovaneSkyfallScreen({
     if (!validation.valid) return;
     resultAppliedRef.current = false;
     setAppliedReport(null);
+
+    if (useAnimatedArena) {
+      const seed = ((Date.now() ^ (campaignState.shiftNumber * 7919)) >>> 0) || 1337;
+      const simResult = runAutobattleSimulation({
+        heroes: agents,
+        boss,
+        seed,
+        assignments,
+        allRosterAgents: agents,
+        facilities,
+        pairAffinities: campaignState.pairAffinities,
+        synergies: VICA_SYNERGIES,
+        social: campaignState.social,
+        trinityAlreadyDeceased: campaignState.trinityDeceased,
+      });
+      setAnimatedBattle(simResult);
+      setBattle(null);
+      return;
+    }
+
     const result = simulateBossBattle(boss, assignments, agents, {
       facilities,
       synergies: VICA_SYNERGIES,
@@ -621,18 +656,41 @@ export function AerovaneSkyfallScreen({
       trinityAlreadyDeceased: campaignState.trinityDeceased,
     });
     setBattle(result);
+    setAnimatedBattle(null);
     setReplayIndex(0);
+  };
+
+  const handleFinishAnimatedBattle = () => {
+    if (!animatedBattle || resultAppliedRef.current) return;
+    resultAppliedRef.current = true;
+    const rep = onCompleteBattle(boss, animatedBattle.legacyResult);
+    setAppliedReport(rep);
   };
 
   const handleResetToPrep = () => {
     setBattle(null);
+    setAnimatedBattle(null);
     setReplayIndex(0);
     setAppliedReport(null);
     resultAppliedRef.current = false;
     setAssignments([]);
   };
 
-  // FASE 2 & 3: Autobatalha rodando ou finalizada
+  // FASE 2 & 3 (NOVA ARENA ANIMADA PIXEL-ART 320x180)
+  if (animatedBattle) {
+    return (
+      <BossAutobattleArena
+        boss={boss}
+        result={animatedBattle}
+        appliedReport={appliedReport}
+        onFinishPlayback={handleFinishAnimatedBattle}
+        onReturnToDispatch={onReturnToDispatch}
+        onResetToPrep={handleResetToPrep}
+      />
+    );
+  }
+
+  // FASE 2 & 3 (MODO CLÁSSICO ATRÁS DA FLAG)
   if (battle) {
     const currentFrame = battle.timeline[Math.min(replayIndex, battle.timeline.length - 1)];
     const isFinished = replayIndex >= battle.timeline.length - 1;

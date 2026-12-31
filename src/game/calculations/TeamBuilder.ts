@@ -103,6 +103,13 @@ export function validateTeamAssignments(
       );
     }
 
+    // Reaver em Forma Bestial/Monstruosa só aceita ser enviado SOZINHO!
+    if (agent.id === 'agent_reaver' && agent.reaverForm === 'beast' && assignments.length > 1) {
+      errors.push(
+        '🐺 Reaver está em Forma Bestial (Monstruosa) e só aceita ser enviado SOZINHO nesta missão! (Muda de forma automaticamente após a próxima missão.)',
+      );
+    }
+
     // E.R.V.A.S. (Ernesto Raimundo Venceslau Armando da Silva) tem pavor de mulheres e recusa atuar junto com elas!
     if (agent.refusesWomen) {
       const femaleTeammates = assignments

@@ -53,9 +53,13 @@ export function getUnlockedAbilities(agent: AgentState): AbilityDefinition[] {
 export function getInjuryAdjustedStats(agent: AgentState): StatVector {
   const penalty = agent.injuryLevel * GAME_CONFIG.stats.injuryPenaltyPerLevel;
   const sourceStats = agent.wildcardCopiedStats ?? agent.stats;
+  const isReaverBeast = agent.id === 'agent_reaver' && agent.reaverForm === 'beast';
+  const beastDelta: StatVector = isReaverBeast
+    ? { combat: 3, vigor: 2, agility: 2, charisma: 0, intellect: -1 }
+    : { combat: 0, vigor: 0, agility: 0, charisma: 0, intellect: 0 };
   const result = createZeroStats();
   for (const key of ALL_STAT_KEYS) {
-    const base = sourceStats[key];
+    const base = Math.max(0, sourceStats[key] + beastDelta[key]);
     if (base <= 0) {
       result[key] = 0;
     } else {
@@ -285,6 +289,24 @@ export function evaluateAgentAbilities(
   }
 
   const teamSize = teamAgents.length;
+  const occupiedSlots = new Set(assignments.map((a) => a.slot));
+
+  // Sinergia inata Shinigami Girl + Zumbi Específico:
+  // se Sofia estiver na missão (liderando ou só junto), Zumbi Específico ganha +1 em todos os atributos!
+  const hasSofiaInTeam = teamAgents.some((a) => a.id === 'agent_sofia');
+  const zumbiInTeam = teamAgents.find((a) => a.id === 'agent_zumbi');
+  if (hasSofiaInTeam && zumbiInTeam && individualStats[zumbiInTeam.id]) {
+    for (const k of ALL_STAT_KEYS) {
+      individualStats[zumbiInTeam.id][k] += 1;
+    }
+    activeModifiers.push({
+      id: 'sofia_zumbi_innate_synergy',
+      sourceAgentId: 'agent_sofia',
+      name: 'Shinigami Girl + Zumbi Específico: Aura da Morte',
+      description:
+        'Com Sofia Valentine na missão, Zumbi Específico recebe +1 em todos os atributos (CMB, VIG, AGI, CAR, INT)!',
+    });
+  }
 
   for (const assignment of assignments) {
     const agent = agentMap.get(assignment.agentId);
@@ -702,6 +724,55 @@ export function evaluateAgentAbilities(
           break;
         }
 
+        case 'sonic_flank_construct': {
+          // Eddie no Suporte (Slot 3 / index 2) cria 1 Construto na vaga de Flanco (Slot 2 / index 1) se estiver vazia!
+          // Não conta como herói extra para passivas/habilidades de aliados.
+          if (assignment.slot === 2 && !occupiedSlots.has(1)) {
+            applyPartialStats(teamStatBonuses, { combat: 2, vigor: 2, agility: 1 });
+            activeModifiers.push({
+              id: ability.id,
+              sourceAgentId: agent.id,
+              name: `${agent.codename}: Construto Sonoro no Flanco`,
+              description:
+                'Flanco vazio preenchido por 1 Construto Sonoro (+2 CMB, +2 VIG, +1 AGI — não conta como herói extra para passivas).',
+            });
+          }
+          break;
+        }
+
+        case 'team_failure_sacrifice': {
+          activeModifiers.push({
+            id: ability.id,
+            sourceAgentId: agent.id,
+            name: `${agent.codename}: ${ability.name}`,
+            description:
+              'Se a missão falhar, Nick absorve o golpe no lugar de toda a equipe (apenas fica Ferido, nunca incapacitado — escudos do Playlist são consumidos antes).',
+          });
+          break;
+        }
+
+        case 'shift_start_team_shield': {
+          activeModifiers.push({
+            id: ability.id,
+            sourceAgentId: agent.id,
+            name: `${agent.codename}: ${ability.name}`,
+            description:
+              'Escudo sonoro individual aplicado a cada aliado no início do turno (1 min) — consome-se primeiro ao bloquear dano.',
+          });
+          break;
+        }
+
+        case 'never_incapacitated': {
+          activeModifiers.push({
+            id: ability.id,
+            sourceAgentId: agent.id,
+            name: `${agent.codename}: ${ability.name}`,
+            description:
+              'Pode se ferir e receber debuffs, mas NUNCA fica incapacitado em falhas de missão.',
+          });
+          break;
+        }
+
         default:
           break;
       }
@@ -742,12 +813,6 @@ function isAbilityActive(
   ability: AbilityDefinition,
   ctx: { slotIndex: number; teamSize: number; call: CallDefinition },
 ): boolean {
-  if (ability.id === 'eddie_sintonia_palco') {
-    const inSlot0 = ctx.slotIndex === 0;
-    const isCrowdOrRescue =
-      ctx.call.tags.includes('crowd_control') || ctx.call.tags.includes('rescue');
-    return inSlot0 || isCrowdOrRescue;
-  }
   if (ability.id === 'spectra_supressao_telecinetica') {
     const isCombatTag = ctx.call.tags.some((t) =>
       ['combat', 'superhuman_threat', 'boss_foreshadow', 'gang', 'villain', 'crisis'].includes(t),

@@ -938,6 +938,29 @@ export function advanceCampaignTime(
 
       const agentEntries: AgentReportEntry[] = [];
 
+      // Pré-cálculo da interação Escudo Sonoro do Playlist (Nv.10) vs Suprema do Touchdown (Nv.10):
+      // Regra estrita: o Escudo Sonoro do Playlist é consumido PRIMEIRO!
+      const hasNickUltInMission =
+        !resolution.success &&
+        participatingIds.length >= 2 &&
+        participatingIds.includes('agent_nick') &&
+        agents.some((a) => a.id === 'agent_nick' && a.level >= 10);
+
+      const shieldActiveFor = (ag: AgentState): boolean =>
+        ag.eddieShiftShieldExpiresAtMs != null &&
+        nextClockMs <= ag.eddieShiftShieldExpiresAtMs &&
+        !ag.eddieShiftShieldUsed;
+
+      const unshieldedTeammateNeededNick =
+        hasNickUltInMission &&
+        agents.some(
+          (ag) =>
+            participatingIds.includes(ag.id) &&
+            ag.id !== 'agent_nick' &&
+            !shieldActiveFor(ag) &&
+            !immuneSet.has(ag.id),
+        );
+
       agents = agents.map((agent) => {
         if (!participatingIds.includes(agent.id)) return agent;
 
@@ -948,10 +971,35 @@ export function advanceCampaignTime(
         let injuryPreventedByAbility = false;
 
         if (!resolution.success) {
-          const injResult = applyFailureInjury(nextAgent, immuneSet.has(agent.id));
-          nextAgent = injResult.updatedAgent;
-          injuryApplied = injResult.injuryApplied;
-          injuryPreventedByAbility = injResult.preventedByImmunity;
+          const hasSoundShield = shieldActiveFor(nextAgent);
+          if (hasSoundShield) {
+            // PRIORIDADE 1: Escudo Sonoro da Playlist Nv.10 é consumido primeiro!
+            nextAgent = { ...nextAgent, eddieShiftShieldUsed: true };
+            injuryPreventedByAbility = true;
+            // Se for o próprio Nick com escudo E algum aliado SEM escudo precisou que ele interceptasse,
+            // Nick toma o golpe pelos colegas sem escudo (no máximo Ferido Nv.1)!
+            if (agent.id === 'agent_nick' && unshieldedTeammateNeededNick) {
+              const injRes = applyFailureInjury(nextAgent, false, { capAtWounded: true });
+              nextAgent = injRes.updatedAgent;
+              injuryApplied = injRes.injuryApplied;
+            }
+          } else if (hasNickUltInMission && agent.id !== 'agent_nick') {
+            // PRIORIDADE 2: Suprema do Touchdown Nv.10 protege os aliados sem escudo!
+            injuryPreventedByAbility = true;
+          } else if (hasNickUltInMission && agent.id === 'agent_nick') {
+            // Touchdown absorve o golpe no lugar da equipe — apenas fica Ferido (não toma mais de 1 dano)!
+            const injResult = applyFailureInjury(nextAgent, immuneSet.has(agent.id), {
+              capAtWounded: true,
+            });
+            nextAgent = injResult.updatedAgent;
+            injuryApplied = injResult.injuryApplied;
+            injuryPreventedByAbility = injResult.preventedByImmunity;
+          } else {
+            const injResult = applyFailureInjury(nextAgent, immuneSet.has(agent.id));
+            nextAgent = injResult.updatedAgent;
+            injuryApplied = injResult.injuryApplied;
+            injuryPreventedByAbility = injResult.preventedByImmunity;
+          }
         }
 
         let satDelta = 0;
@@ -1015,6 +1063,28 @@ export function advanceCampaignTime(
 
         return nextAgent;
       });
+
+      // Reaver: alterna automaticamente entre Forma Contida ('human') e Forma Bestial ('beast' — solo!) entre missões
+      if (participatingIds.includes('agent_reaver')) {
+        let nextForm: 'human' | 'beast' = 'beast';
+        agents = agents.map((a) => {
+          if (a.id !== 'agent_reaver') return a;
+          nextForm = a.reaverForm === 'beast' ? 'human' : 'beast';
+          return { ...a, reaverForm: nextForm };
+        });
+        pushShiftLog({
+          id: `reaver_form_${nextClockMs}`,
+          timestampMs: nextClockMs,
+          agentId: 'agent_reaver',
+          codename: 'Reaver',
+          accentColor: '#e11d48',
+          text:
+            nextForm === 'beast'
+              ? '🐺 Reaver assumiu a FORMA BESTIAL (+3 CMB, +2 VIG, +2 AGI, -1 INT) — na próxima missão só aceitará ser enviado SOZINHO!'
+              : '🧬 Reaver recolheu a carapaça e voltou à FORMA CONTIDA — já pode atuar em equipe novamente.',
+          kind: 'social',
+        });
+      }
 
       // Passiva do Wildcard ("Assinatura Curinga", Nv.1+):
       // No fim de cada missão (sucesso ou falha), se foi despachado com 1+ aliado,
@@ -2336,11 +2406,21 @@ export function startNextShiftAction(
   );
 
   // Contar turnos do Vector como espião; no 6º turno na equipe (após 5 turnos), dispara resgate da irmã!
+  // Playlist Nv.10 (Suprema): no início do turno, aplica escudo sonoro individual de 1 minuto (60.000 ms) em todo o time!
+  const hasEddieLevel10 = prepared.agents.some(
+    (a) => a.id === 'agent_eddie' && a.level >= 10,
+  );
+  // startNextShiftAction zera clockMs para 0, então o escudo de 1 minuto expira exatamente em 60.000 ms!
   const nextAgentsPre: AgentState[] = prepared.agents.map((a) => {
-    if (a.startsAsSpy && !a.spyRedeemed) {
-      return { ...a, spyShiftsInTeam: (a.spyShiftsInTeam ?? 0) + 1 };
+    const withShield: AgentState = {
+      ...a,
+      eddieShiftShieldExpiresAtMs: hasEddieLevel10 ? 60_000 : null,
+      eddieShiftShieldUsed: false,
+    };
+    if (withShield.startsAsSpy && !withShield.spyRedeemed) {
+      return { ...withShield, spyShiftsInTeam: (withShield.spyShiftsInTeam ?? 0) + 1 };
     }
-    return a;
+    return withShield;
   });
 
   // Determinar elenco ativo deste turno (respeitando maxHeroesPerShift)

@@ -193,6 +193,28 @@ export function RosterPanel({
                     🧬 Cinto: {agent.wildcardCopiedFromCodename}
                   </span>
                 )}
+                {agent.id === 'agent_reaver' && (
+                  <span
+                    className={`badge ${agent.reaverForm === 'beast' ? 'badge-rose' : 'badge-cyan'}`}
+                    title={
+                      agent.reaverForm === 'beast'
+                        ? 'Forma Bestial: +3 CMB, +2 VIG, +2 AGI, -1 INT (só aceita ir SOZINHO!)'
+                        : 'Forma Contida: atua normalmente em equipe'
+                    }
+                  >
+                    {agent.reaverForm === 'beast' ? '🐺 Forma Bestial (Solo)' : '🧬 Forma Contida'}
+                  </span>
+                )}
+                {agent.eddieShiftShieldExpiresAtMs != null &&
+                  !agent.eddieShiftShieldUsed &&
+                  clockMs <= agent.eddieShiftShieldExpiresAtMs && (
+                    <span
+                      className="badge badge-emerald"
+                      title="Escudo Sonoro do Playlist Nv.10 — bloqueia o primeiro dano sofrido"
+                    >
+                      🛡 Escudo Sonoro ({Math.max(1, Math.ceil((agent.eddieShiftShieldExpiresAtMs - clockMs) / 1000))}s)
+                    </span>
+                  )}
               </div>
 
               {volunteeredCall && volunteeredCall.status === 'open' && (

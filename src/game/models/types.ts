@@ -121,7 +121,11 @@ export type AbilityEffectType =
   | 'wildcard_perfect_copy'
   | 'wildcard_all_for_one'
   | 'enemy_stat_debuff'
-  | 'boss_field_control';
+  | 'boss_field_control'
+  | 'team_failure_sacrifice'
+  | 'sonic_flank_construct'
+  | 'shift_start_team_shield'
+  | 'never_incapacitated';
 
 export interface AbilityCondition {
   slotIndex?: number;
@@ -237,6 +241,11 @@ export interface AgentState extends AgentDefinition {
   wildcardCopiedStats?: StatVector | null;
   /** Wildcard Nv.5 (Cópia Perfeita): alvo selecionado manualmente (escalação ou reserva; null = automático) */
   wildcardPerfectCopyTargetId?: string | null;
+  /** Playlist Nv.10 (Despacho): escudo sonoro individual de 1 min no início do turno */
+  eddieShiftShieldExpiresAtMs?: number | null;
+  eddieShiftShieldUsed?: boolean;
+  /** Reaver: alterna entre forma Contida ('human') e Bestial ('beast' — apenas solo!) entre missões */
+  reaverForm?: 'human' | 'beast';
 }
 
 export interface ShiftChatterEntry {

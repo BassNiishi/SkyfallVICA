@@ -292,6 +292,15 @@ export const VICA_SYNERGIES: readonly SynergyDefinition[] = [
     effect: { bonusMode: 'chance' },
   },
   {
+    id: 'syn_sofia_zumbi',
+    name: 'Aura da Morte & Morto-Vivo (Shinigami & Zumbi)',
+    description:
+      'A magia da Morte de Sofia Valentine fortalece Zumbi Específico em missões e Boss Fights (+1 em todos os atributos de Zumbi + afinidade).',
+    requiredAgentIds: ['agent_sofia', 'agent_zumbi'],
+    minPairAffinity: 35,
+    effect: { bonusMode: 'stats', primaryStat: 'combat', secondaryStat: 'vigor' },
+  },
+  {
     id: 'syn_ervas_headshot',
     name: 'Maya & Mindset (E.R.V.A.S. & Headshot)',
     description:
