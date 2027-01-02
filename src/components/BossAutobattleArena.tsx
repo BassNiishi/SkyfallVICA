@@ -8,14 +8,21 @@ import {
 } from '../game/autobattle/render/AutobattlePlayback';
 import {
   drawAoEBlast,
+  drawDeathZone,
   drawFloatingText,
+  drawGetsugaWave,
   drawProjectile,
+  drawShoveArm,
   drawSonicChannelAndBeam,
 } from '../game/autobattle/render/BattleVfxRenderer';
 import {
   drawGroundTelegraph,
   drawPlaceholderUnit,
 } from '../game/autobattle/render/PlaceholderSpriteRenderer';
+import {
+  drawLoadedSpriteSheetUnit,
+  ensureSpriteSheetLoaded,
+} from '../game/autobattle/render/SpriteSheetLoader';
 import {
   AUTOBATTLE_ARENA_HEIGHT,
   AUTOBATTLE_ARENA_WIDTH,
@@ -63,8 +70,20 @@ export function BossAutobattleArena({
   const [isPaused, setIsPaused] = useState(false);
   const [speed, setSpeed] = useState<1 | 2>(1);
   const [activeCutIn, setActiveCutIn] = useState<UltimateCutIn | null>(null);
+  const [, setSpritesVersion] = useState(0);
   const finishTriggeredRef = useRef(false);
   const shownCutInsRef = useRef<Set<string>>(new Set());
+
+  // Etapa 4: tenta carregar automaticamente sprite sheets PNG+JSON de cada unidade (fallback silencioso para placeholder)
+  useEffect(() => {
+    const bump = () => setSpritesVersion((v) => v + 1);
+    for (const u of result.initialUnits) {
+      ensureSpriteSheetLoaded(u.sprite, bump);
+      if (u.id === 'agent_sofia') {
+        ensureSpriteSheetLoaded('agent_sofia_spectral', bump);
+      }
+    }
+  }, [result]);
 
   const playbackIndex = useMemo(() => buildPlaybackIndex(result), [result]);
 
@@ -169,7 +188,10 @@ export function BossAutobattleArena({
     // 1. Cenário específico do Boss
     drawBossArenaBackground(ctx, result.arenaTheme, frame.timeSec, frame.phase);
 
-    // 2. Avisos no chão (telegraphs de AoE) + explosões de AoE
+    // 2. Avisos no chão (telegraphs de AoE) + Domínio da Morte + explosões de AoE
+    for (const zone of frame.deathZones) {
+      drawDeathZone(ctx, zone, frame.timeSec);
+    }
     for (const tele of frame.telegraphs) {
       drawGroundTelegraph(ctx, tele);
     }
@@ -177,19 +199,28 @@ export function BossAutobattleArena({
       drawAoEBlast(ctx, blast);
     }
 
-    // 3. Placeholders geométricos ordenados por profundidade Y
+    // 3. Unidades ordenadas por profundidade Y (Etapa 4: Sprite Sheet PNG+JSON ou fallback para Placeholder!)
     for (const unit of frame.units) {
-      drawPlaceholderUnit(ctx, unit, frame.timeSec, frame.phase);
+      const drewSprite = drawLoadedSpriteSheetUnit(ctx, unit, frame.timeSec, frame.phase);
+      if (!drewSprite) {
+        drawPlaceholderUnit(ctx, unit, frame.timeSec, frame.phase);
+      }
     }
 
-    // 4. Feixe sônico colossal da Ultimate do Playlist (3s carga -> 5s raio estilo Vel'Koz!)
+    // 4. Feixe sônico colossal da Ultimate do Playlist + Braço Demoníaco da Shinigami Girl
     for (const ch of frame.sonicChannels) {
       drawSonicChannelAndBeam(ctx, ch, frame.timeSec);
     }
+    for (const arm of frame.shoveArms) {
+      drawShoveArm(ctx, arm);
+    }
 
-    // 5. Projéteis elementais / poderes em voo
+    // 5. Projéteis elementais / poderes em voo + ondas Getsuga
     for (const proj of frame.projectiles) {
       drawProjectile(ctx, proj);
+    }
+    for (const wave of frame.getsugaWaves) {
+      drawGetsugaWave(ctx, wave);
     }
 
     // 6. Números flutuantes de dano, crítico, cura, escudo e status
@@ -252,7 +283,7 @@ export function BossAutobattleArena({
       {/* CABEÇALHO & CONTROLES */}
       <div className="panel-header" style={{ flexWrap: 'wrap', gap: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <span className="badge badge-amber">⚡ Arena Animada (Etapa 3)</span>
+          <span className="badge badge-amber">⚡ Arena Animada (Etapa 4)</span>
           <h2 className="panel-title">
             📍 {result.arenaTheme.name} — vs {boss.name} "{boss.codename}"
           </h2>
@@ -318,6 +349,9 @@ export function BossAutobattleArena({
               {frame.phase === 3 ? '🔥 FÚRIA (60s)' : frame.phase === 2 ? '⚡ FASE 2' : 'FASE 1'}
             </span>
             {bossUnit?.marked && <span className="badge badge-amber">🎯 MARCADO (+24% DANO)</span>}
+            {bossUnit && bossUnit.deathMarks > 0 && (
+              <span className="badge badge-violet">☠ MARCA DA MORTE: {bossUnit.deathMarks}/5</span>
+            )}
           </div>
           <div className="mono" style={{ display: 'flex', gap: 10, fontSize: '0.78rem' }}>
             <span>
@@ -415,7 +449,7 @@ export function BossAutobattleArena({
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
                 <strong style={{ color: u.accentColor, fontSize: '0.77rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {u.codename} {u.beastActive ? '🐺' : ''}
+                  {u.codename} {u.beastActive ? '🐺' : ''}{u.spectralFormActive ? '💀' : ''}
                 </strong>
                 <span className="badge badge-muted" style={{ fontSize: '0.56rem', padding: '1px 5px' }}>
                   {u.role !== 'boss' ? ROLE_LABELS[u.role] : 'BOSS'}

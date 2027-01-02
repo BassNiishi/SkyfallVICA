@@ -964,7 +964,11 @@ export function advanceCampaignTime(
       agents = agents.map((agent) => {
         if (!participatingIds.includes(agent.id)) return agent;
 
-        const xpResult = grantAgentExperience(agent, grantedRewards.xp, randomFn);
+        // Sinergia Inata Mestra & Discípulo (Shinigami Girl + Tyler Blake): Tyler ganha +25% XP na mesma missão!
+        const sofiaWithTylerXpMult =
+          participatingIds.includes('agent_sofia') && agent.id === 'agent_tyler' ? 1.25 : 1;
+        const agentXpAward = Math.round(grantedRewards.xp * sofiaWithTylerXpMult);
+        const xpResult = grantAgentExperience(agent, agentXpAward, randomFn);
         let nextAgent = xpResult.updatedAgent;
 
         let injuryApplied = false;
@@ -1086,7 +1090,7 @@ export function advanceCampaignTime(
         });
       }
 
-      // Passiva do Wildcard ("Assinatura Curinga", Nv.1+):
+      // Passiva do Wildcard ("Assinatura Curinga", ativa desde o Nv.0 — exceção única!):
       // No fim de cada missão (sucesso ou falha), se foi despachado com 1+ aliado,
       // o cinto seleciona aleatoriamente a assinatura de um aliado despachado no mesmo turno
       // e iguala os atributos básicos de Wildcard até a próxima missão concluída ou falha.
@@ -1094,7 +1098,7 @@ export function advanceCampaignTime(
       if (
         wildcardAgent &&
         participatingIds.includes('agent_wildcard') &&
-        wildcardAgent.level >= 1
+        wildcardAgent.level >= 0
       ) {
         const alliesInThisMission = participatingIds.filter((id) => id !== 'agent_wildcard');
         if (alliesInThisMission.length > 0) {
@@ -1652,6 +1656,164 @@ export function resolveComplicationChoice(
 }
 
 /**
+ * Travessia Fúnebre (Shinigami Girl Nv.5+): 1× por turno, envia Sofia como reforço imediato
+ * pelo portal para uma ocorrência já em andamento com vaga livre (< maxSlots).
+ * - Chega na hora (sem deslocamento) e não atrasa o cronômetro da missão.
+ * - Recalcula os atributos e a chance antes do resultado; se a complicação já foi resolvida,
+ *   preserva exatamente o resultado e o delta da complicação.
+ * - Como reforço, ela NÃO conta como sozinha e descansa junto com a equipe.
+ */
+export function reinforceDispatchWithSofiaPortalAction(
+  state: CampaignState,
+  callId: string,
+  synergies: readonly SynergyDefinition[] = VICA_SYNERGIES,
+): { ok: boolean; state: CampaignState; error?: string } {
+  if (state.dayPhase !== 'shift') {
+    return { ok: false, state, error: 'Reforço por portal só pode ser usado durante um Turno.' };
+  }
+
+  const call = state.calls.find((c) => c.id === callId);
+  if (
+    !call ||
+    !call.activeDispatchId ||
+    (call.status !== 'traveling' &&
+      call.status !== 'working' &&
+      call.status !== 'awaiting_complication')
+  ) {
+    return { ok: false, state, error: 'Esta ocorrência não está em andamento.' };
+  }
+
+  const dispatch = state.dispatches.find((d) => d.id === call.activeDispatchId);
+  if (!dispatch || dispatch.resolved) {
+    return { ok: false, state, error: 'Despacho não encontrado ou já encerrado.' };
+  }
+
+  if (dispatch.assignments.length >= call.maxSlots) {
+    return { ok: false, state, error: 'Não há vaga livre nesta missão para reforço.' };
+  }
+
+  const sofia = state.agents.find((a) => a.id === 'agent_sofia');
+  if (!sofia) {
+    return { ok: false, state, error: 'Shinigami Girl não faz parte do elenco.' };
+  }
+  if (sofia.level < 5) {
+    return { ok: false, state, error: 'Travessia Fúnebre exige Shinigami Girl Nv.5+.' };
+  }
+  if (sofia.sofiaPortalReinforceUsed) {
+    return { ok: false, state, error: 'Reforço pelo portal já foi usado neste turno (1×/turno).' };
+  }
+  if (
+    state.activeShiftHeroIds &&
+    state.activeShiftHeroIds.length > 0 &&
+    !state.activeShiftHeroIds.includes('agent_sofia')
+  ) {
+    return { ok: false, state, error: 'Shinigami Girl não foi escalada neste turno.' };
+  }
+  if (sofia.availabilityStatus !== 'available' || sofia.injuryLevel >= 2) {
+    return { ok: false, state, error: 'Shinigami Girl não está disponível no momento.' };
+  }
+  if (dispatch.assignments.some((a) => a.agentId === 'agent_sofia')) {
+    return { ok: false, state, error: 'Shinigami Girl já está nesta missão.' };
+  }
+
+  const usedSlots = new Set(dispatch.assignments.map((a) => a.slot));
+  let freeSlot = 0;
+  while (usedSlots.has(freeSlot) && freeSlot < call.maxSlots) {
+    freeSlot += 1;
+  }
+  if (freeSlot >= call.maxSlots) {
+    return { ok: false, state, error: 'Sem vaga livre disponível.' };
+  }
+
+  const nextAssignments: SlotAssignment[] = [
+    ...dispatch.assignments,
+    { agentId: 'agent_sofia', slot: freeSlot, selectionType: 'manual' as const },
+  ].sort((a, b) => a.slot - b.slot);
+
+  const inMissionIds = new Set(dispatch.assignments.map((a) => a.agentId));
+  const evalAgents: AgentState[] = state.agents.map((a) =>
+    inMissionIds.has(a.id) ? { ...a, availabilityStatus: 'available', activeDispatchId: null } : a,
+  );
+
+  const nextEval = evaluateTeamForCall(
+    call,
+    nextAssignments,
+    evalAgents,
+    synergies,
+    state.clockMs,
+    state.facilities,
+    state.pairAffinities,
+    undefined,
+    state.social,
+  );
+
+  let recalcChance = nextEval.displayedChance;
+  if (dispatch.forcedIntruderIds && dispatch.forcedIntruderIds.length > 0) {
+    recalcChance = clamp(recalcChance - 0.12 * dispatch.forcedIntruderIds.length, 0.05, 0.94);
+  }
+  if (dispatch.complicationOutcome) {
+    recalcChance = clamp(recalcChance + dispatch.complicationOutcome.chanceDelta, 0.05, 1);
+  }
+
+  const updatedDispatch: DispatchRecord = {
+    ...dispatch,
+    assignments: nextAssignments,
+    individualEffectiveStatsSnapshot: structuredClone(nextEval.individualEffectiveStats),
+    teamStatsSnapshot: { ...nextEval.aggregatedStats },
+    coverageSnapshot: nextEval.coverage,
+    displayedChance: recalcChance,
+    activeModifiers: [...nextEval.activeModifiers],
+    activeSynergies: [...nextEval.activeSynergies],
+    nickMimic: nextEval.nickMimic ? structuredClone(nextEval.nickMimic) : null,
+    restReductionByAgent: { ...nextEval.restReductionByAgent },
+    injuryImmuneAgentIds: Array.from(
+      new Set([...dispatch.injuryImmuneAgentIds, ...nextEval.injuryImmuneAgentIds]),
+    ),
+    volunteeringAgentIds: Array.from(
+      new Set([...dispatch.volunteeringAgentIds, ...nextEval.volunteeringAgentIds]),
+    ),
+  };
+
+  const nextAgents: AgentState[] = state.agents.map((a) =>
+    a.id === 'agent_sofia'
+      ? {
+          ...a,
+          availabilityStatus: 'working',
+          activeDispatchId: dispatch.id,
+          sofiaPortalReinforceUsed: true,
+          volunteeredCallId: null,
+          consecutiveMissions: a.consecutiveMissions + 1,
+        }
+      : a,
+  );
+
+  const portalChatter: ShiftChatterEntry = {
+    id: `sofia_portal_${call.id}_${state.clockMs}`,
+    shiftNumber: state.shiftNumber,
+    timestampMs: state.clockMs,
+    agentId: 'agent_sofia',
+    codename: 'Shinigami Girl',
+    accentColor: sofia.portraitPlaceholder.accentColor,
+    text: `🌀 Travessia Fúnebre! Shinigami Girl abriu um portal e entrou como reforço imediato em "${call.title}"!`,
+    kind: 'social',
+  };
+
+  return {
+    ok: true,
+    state: {
+      ...state,
+      agents: nextAgents,
+      dispatches: state.dispatches.map((d) => (d.id === dispatch.id ? updatedDispatch : d)),
+      deployedHeroIdsThisShift: Array.from(
+        new Set([...state.deployedHeroIdsThisShift, 'agent_sofia']),
+      ),
+      shiftChatter: [portalChatter, ...state.shiftChatter].slice(0, 18),
+      shiftHistoryLog: [portalChatter, ...(state.shiftHistoryLog ?? [])].slice(0, 160),
+    },
+  };
+}
+
+/**
  * Encerra o Turno atual e leva o jogador para o Momento Entre Turnos na Base VICA.
  * - Aplica XP automático da Arena Off-Turno aos heróis fora da escala.
  * - Gera cenas sociais orgânicas do Break (Inteligência Social).
@@ -1694,6 +1856,7 @@ export function enterIntermissionAction(
       wanderEndsAtMs: null,
       wanderPos: null,
       wanderReason: null,
+      sofiaPortalReinforceUsed: false,
     };
 
     // Arena de Treinamento Off-Turno: heróis fora da escala do turno ganham XP passivo!
@@ -2489,6 +2652,7 @@ export function startNextShiftAction(
     wanderEndsAtMs: null,
     wanderPos: null,
     wanderReason: null,
+    sofiaPortalReinforceUsed: false,
   }));
   for (const call of nextCalls) {
     nextAgents = applyCallReactionsToAgents(nextAgents, call, activeShiftHeroIds);

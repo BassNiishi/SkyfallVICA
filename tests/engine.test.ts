@@ -178,7 +178,9 @@ describe('Progressão Procedural a partir do Nível 0, Habilidades (1/3/5/10) e 
     const cygni = campaign.agents.find((a) => a.id === 'agent_cygni')!;
 
     for (const hero of ALL_VICA_HEROES) {
-      expect(hero.abilities.map((a) => a.unlockLevel)).toEqual([1, 3, 5, 10]);
+      expect(hero.abilities.map((a) => a.unlockLevel)).toEqual(
+        hero.id === 'agent_wildcard' ? [0, 3, 5, 10] : [1, 3, 5, 10],
+      );
     }
 
     expect(cygni.baseStats).toEqual({ combat: 1, vigor: 3, agility: 1, charisma: 1, intellect: 4 });
@@ -801,10 +803,22 @@ describe('Assistência de RNG, Complicações, Tempo e Regras de Despacho', () =
     expect(ALL_VICA_HEROES).toHaveLength(35);
     const ruptura = ALL_VICA_HEROES.find((h) => h.id === 'agent_ruptura')!;
     const singularidade = ALL_VICA_HEROES.find((h) => h.id === 'agent_singularidade')!;
+    const cornelio = ALL_VICA_HEROES.find((h) => h.id === 'agent_cornelio')!;
+    expect(ruptura.name).toBe('Lucas Mendes');
+    expect(ruptura.codename).toBe('Ruptura');
     expect(ruptura.baseStats).toEqual({ combat: 1, vigor: 3, agility: 1, charisma: 0, intellect: 1 });
     expect(ruptura.recruitCost).toBeLessThanOrEqual(600);
-    expect(singularidade.name).toBe('Victor Dexte White');
-    expect(singularidade.baseStats).toEqual({ combat: 2, vigor: 1, agility: 2, charisma: 3, intellect: 5 });
+    expect(singularidade.name).toBe('Victor Dexter White');
+    expect(singularidade.baseStats).toEqual({ combat: 2, vigor: 1, agility: 2, charisma: 3, intellect: 4 });
+    expect(calculateHeroOvr(singularidade.baseStats)).toBe(12);
+    expect(cornelio.name).toBe('Cornélio de Souza');
+    expect(cornelio.codename).toBe('Gigante Cornélio');
+
+    // Pertencimento corrigido: Zap, Kael, Mist Shot e Frostbite -> Supernovas; Reaver -> Skyfall
+    for (const id of ['agent_zap', 'agent_kael', 'agent_mistshot', 'agent_frostbite']) {
+      expect(ALL_VICA_HEROES.find((h) => h.id === id)?.faction).toBe('supernovas');
+    }
+    expect(ALL_VICA_HEROES.find((h) => h.id === 'agent_reaver')?.faction).toBe('skyfall');
 
     // Supernovas Turnos 4, 5 e 6: EXCLUSIVAMENTE missões temáticas do Submundo + Strong Starts no T4 e T10!
     const supBase = createInitialCampaign(1000, VICA_CALLS, { mode: 'supernovas' });

@@ -40,7 +40,130 @@ export type UltimateCondition =
   | '1_ally_below_35'
   | 'boss_below_65'
   | 'after_10s'
-  | 'self_below_55';
+  | 'self_below_55'
+  | 'sofia_decreto';
+
+export type BasicAttackPattern =
+  | 'single'
+  | 'burst'
+  | 'pierce_line'
+  | 'cone'
+  | 'boomerang'
+  | 'chain'
+  | 'combo_n';
+
+export interface BasicAttackComboSpecial {
+  damagePct?: number;
+  range?: number;
+  lineLength?: number;
+  isGetsuga?: boolean;
+  knockbackPx?: number;
+  pullPx?: number;
+  stunSec?: number;
+  selfStunSec?: number;
+  selfShieldMaxHpPct?: number;
+  allyCritBonusPct?: number;
+  allyCritDurationSec?: number;
+  rangedAllyMarkBonusPct?: number;
+  rangedAllyMarkDurationSec?: number;
+  rangedAllyMarkRange?: number;
+  defShredPct?: number;
+  defShredMaxStacks?: number;
+  defShredDurationSec?: number;
+  jumpPx?: number;
+}
+
+export interface BasicAttackConfig {
+  name: string;
+  pattern: BasicAttackPattern;
+  /** Alcance em px (teto 150 px para todos, exceto Mist Shot = 200 px) */
+  range: number;
+  /** Intervalo base em segundos */
+  interval: number;
+  /** Multiplicador de dano em fração do ATK (ex.: 0.85 = 85%) */
+  damagePct: number;
+  ranged: boolean;
+  projectileStyle?: ProjectileStyle;
+  burstShots?: number;
+  burstMinShots?: number;
+  burstMaxShots?: number;
+  burstDurationSec?: number;
+  comboCount?: number;
+  comboSpecial?: BasicAttackComboSpecial;
+  returnDamagePct?: number;
+  allyPassShieldMaxHpPct?: number;
+  chainExtraTargets?: number;
+  chainDamagePct?: number;
+  aoeShockwave?: {
+    radius: number;
+    damagePct: number;
+    chance?: number;
+    selfHpCostPct?: number;
+  };
+  pierceLine?: boolean;
+  knockbackPx?: number;
+  backstabBonusPct?: number;
+  ignoreDefPct?: number;
+  lifestealPct?: number;
+  dot?: {
+    id: string;
+    label: string;
+    dpsAtkPct: number;
+    durationSec: number;
+    maxStacks: number;
+  };
+  slow?: {
+    pct: number;
+    durationSec: number;
+    maxStacks: number;
+    atkSpeedToo?: boolean;
+    atkSpeedOnly?: boolean;
+    freezeAtMaxStacksSec?: number;
+    freezeInternalCdSec?: number;
+    rootAtMaxStacksSec?: number;
+    rootInternalCdSec?: number;
+  };
+  defShred?: {
+    pct: number;
+    durationSec: number;
+    maxStacks: number;
+  };
+  elementalCycle?: Array<'fire' | 'ice' | 'acid'>;
+  healLowestAllyDamagePct?: number;
+  allyDamageVuln?: {
+    pct: number;
+    durationSec: number;
+  };
+  copyRandomAllyBasicScale?: number;
+  randomZumbiEffects?: {
+    chance: number;
+  };
+  drunkSoberMode?: {
+    drunkMissChance: number;
+    drunkCritChance: number;
+    drunkCritMult: number;
+    soberLifestealPct: number;
+  };
+  bossBasicMissAgainstMePct?: number;
+  missChanceWithPity?: {
+    baseMissChance: number;
+    pityBonusPerMiss: number;
+  };
+  closeRangePenalty?: {
+    minDistPx: number;
+    damagePenaltyPct: number;
+  };
+  stunChance?: {
+    chance: number;
+    durationSec: number;
+  };
+  lowHpIntervalOverride?: {
+    hpThresholdPct: number;
+    intervalSec: number;
+  };
+  /** Aplica Marca da Morte nos golpes normais (apenas passiva da própria Shinigami Girl) */
+  appliesDeathMark?: boolean;
+}
 
 export type HeroSkillKind =
   | 'damage'
@@ -52,7 +175,9 @@ export type HeroSkillKind =
   | 'mark_boss_dash'
   | 'self_buff_atk_def'
   | 'debuff_boss'
-  | 'dash_strike';
+  | 'dash_strike'
+  | 'spectral_transform'
+  | 'death_zone';
 
 export type HeroUltimateKind =
   | 'burst_damage'
@@ -62,7 +187,8 @@ export type HeroUltimateKind =
   | 'boss_suppress'
   | 'execute_damage'
   | 'tank_taunt_regen_cc_immune'
-  | 'channeled_sonic_beam';
+  | 'channeled_sonic_beam'
+  | 'massive_shove';
 
 export interface HeroSkillConfig {
   id: string;
@@ -78,6 +204,12 @@ export interface HeroSkillConfig {
   debuffAtkPct?: number;
   debuffSpeedPct?: number;
   lifestealPct?: number;
+  durationSec?: number;
+  zoneRadius?: number;
+  tickIntervalSec?: number;
+  marksPerSec?: number;
+  bonusRangePx?: number;
+  bonusAtkSpeedPct?: number;
 }
 
 export interface HeroUltimateConfig {
@@ -91,6 +223,12 @@ export interface HeroUltimateConfig {
   debuffAtkPct?: number;
   debuffSpeedPct?: number;
   lifestealPct?: number;
+  castSec?: number;
+  range?: number;
+  perMarkBonusPct?: number;
+  pushPx?: number;
+  wallBonusPct?: number;
+  wallStunSec?: number;
 }
 
 export interface HeroBattleProfile {
@@ -103,6 +241,8 @@ export interface HeroBattleProfile {
   /** Intervalo base entre ataques básicos (segundos) */
   attackCooldown: number;
   projectileStyle?: ProjectileStyle;
+  /** Ataque básico único e declarativo do herói (Balanceamento VICA v1) */
+  basicAttack: BasicAttackConfig;
   /** Nv.01: Passiva contínua na boss fight */
   passiveName?: string;
   /** Nv.03: 1ª Ativa com cooldown */
@@ -112,6 +252,8 @@ export interface HeroBattleProfile {
   /** Nv.10: Suprema (máx. 1x por luta) */
   ultimate: HeroUltimateConfig;
   sprite: string;
+  /** Sprite alternativo quando transformado (ex.: Forma do Cavaleiro da Shinigami Girl) */
+  alternateSprite?: string;
 }
 
 export type BossArenaThemeId =
@@ -228,6 +370,13 @@ export type AutobattleEvent =
       toY: number;
       ranged: boolean;
       projectileStyle?: ProjectileStyle;
+      pattern?: BasicAttackPattern;
+      isGetsuga?: boolean;
+      lineLength?: number;
+      isBoomerang?: boolean;
+      aoeRadius?: number;
+      burstShots?: number;
+      missed?: boolean;
     }
   | {
       tick: number;
@@ -296,6 +445,7 @@ export type AutobattleEvent =
       targetId: string;
       status:
         | 'stun'
+        | 'root'
         | 'shield'
         | 'buff'
         | 'debuff'
@@ -304,6 +454,12 @@ export type AutobattleEvent =
         | 'revive'
         | 'marked'
         | 'transform'
+        | 'spectral_form'
+        | 'death_marks'
+        | 'death_zone'
+        | 'shove_arm'
+        | 'aoe_cancelled'
+        | 'miss'
         | 'channel_start'
         | 'channel_beam'
         | 'channel_interrupted'
@@ -311,6 +467,9 @@ export type AutobattleEvent =
         | 'story';
       durationSec?: number;
       value?: number;
+      stacks?: number;
+      radius?: number;
+      wallSlam?: boolean;
       label: string;
       x: number;
       y: number;

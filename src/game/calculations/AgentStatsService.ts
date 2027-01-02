@@ -210,8 +210,11 @@ export interface TeamAbilitiesResult {
   abilityBonusChance: number;
   lowCoverageChaosBonus: number;
   travelReductionPct: number;
+  forceMinTravel: boolean;
+  ignoreRiskCap: boolean;
   workReductionPct: number;
   restReductionByAgent: Record<string, number>;
+  restMultiplierByAgent: Record<string, number>;
   injuryImmuneAgentIds: string[];
   volunteeringAgentIds: string[];
   hasTacticalGapFill: number;
@@ -270,8 +273,11 @@ export function evaluateAgentAbilities(
   let abilityBonusChance = 0;
   let lowCoverageChaosBonus = 0;
   let travelReductionPct = 0;
+  let forceMinTravel = false;
+  let ignoreRiskCap = false;
   let workReductionPct = 0;
   const restReductionByAgent: Record<string, number> = {};
+  const restMultiplierByAgent: Record<string, number> = {};
   const injuryImmuneAgentIds: string[] = [];
   const volunteeringAgentIds: string[] = [];
   let hasTacticalGapFill = 0;
@@ -285,6 +291,7 @@ export function evaluateAgentAbilities(
       teamAgents.push(agent);
       individualStats[agent.id] = getInjuryAdjustedStats(agent);
       restReductionByAgent[agent.id] = 0;
+      restMultiplierByAgent[agent.id] = 1;
     }
   }
 
@@ -305,6 +312,22 @@ export function evaluateAgentAbilities(
       name: 'Shinigami Girl + Zumbi Específico: Aura da Morte',
       description:
         'Com Sofia Valentine na missão, Zumbi Específico recebe +1 em todos os atributos (CMB, VIG, AGI, CAR, INT)!',
+    });
+  }
+
+  // Sinergia inata Mestra & Discípulo (Shinigami Girl + Tyler Blake):
+  // Na mesma missão, Tyler ganha Regeneração Fúnebre (ignora 1º ferimento do turno) e +25% de XP!
+  const tylerInTeam = teamAgents.find((a) => a.id === 'agent_tyler');
+  if (hasSofiaInTeam && tylerInTeam) {
+    if (!tylerInTeam.firstInjuryImmunityUsed && !injuryImmuneAgentIds.includes(tylerInTeam.id)) {
+      injuryImmuneAgentIds.push(tylerInTeam.id);
+    }
+    activeModifiers.push({
+      id: 'sofia_tyler_mestra_discipulo',
+      sourceAgentId: 'agent_sofia',
+      name: 'Mestra & Discípulo (Shinigami Girl + Tyler Blake)',
+      description:
+        'Sinergia inata: Tyler ganha Regeneração Fúnebre (ignora o 1º ferimento do turno) e +25% de XP ao concluir esta missão!',
     });
   }
 
@@ -454,12 +477,15 @@ export function evaluateAgentAbilities(
         }
 
         case 'injury_immunity_first': {
-          restReductionByAgent[agent.id] =
-            (restReductionByAgent[agent.id] ?? 0) + (ability.value ?? 0);
+          const red = ability.value ?? 0;
+          restReductionByAgent[agent.id] = (restReductionByAgent[agent.id] ?? 0) + red;
+          if (red > 0) {
+            restMultiplierByAgent[agent.id] = (restMultiplierByAgent[agent.id] ?? 1) * (1 - red);
+          }
           if (ability.statBonuses) {
             applyPartialStats(currentStats, ability.statBonuses);
           }
-          if (!agent.firstInjuryImmunityUsed) {
+          if (!agent.firstInjuryImmunityUsed && !injuryImmuneAgentIds.includes(agent.id)) {
             injuryImmuneAgentIds.push(agent.id);
           }
           activeModifiers.push({
@@ -470,6 +496,51 @@ export function evaluateAgentAbilities(
               ? 'Bônus ativo (imunidade de ferimento já usada neste turno).'
               : ability.description,
           });
+          break;
+        }
+
+        case 'high_risk_stat_with_rest_penalty': {
+          if (ability.statBonuses) {
+            applyPartialStats(currentStats, ability.statBonuses);
+          }
+          const mult = ability.value ?? 1.3;
+          restMultiplierByAgent[agent.id] = (restMultiplierByAgent[agent.id] ?? 1) * mult;
+          activeModifiers.push({
+            id: ability.id,
+            sourceAgentId: agent.id,
+            name: `${agent.codename}: ${ability.name}`,
+            description: `Em risco Alto/Crítico: +3 Combate, mas descanso pós-missão ×${mult.toFixed(2)} (multiplicativo).`,
+          });
+          break;
+        }
+
+        case 'portal_solo_min_travel_and_reinforce': {
+          if (teamSize === 1) {
+            forceMinTravel = true;
+            activeModifiers.push({
+              id: ability.id,
+              sourceAgentId: agent.id,
+              name: `${agent.codename}: Travessia Fúnebre (Solo)`,
+              description: `Atuando sozinha, abre portal direto: tempo de deslocamento mínimo (${GAME_CONFIG.timing.minTravelSec}s).`,
+            });
+          }
+          break;
+        }
+
+        case 'solo_risk_bonus_ignore_cap': {
+          // Só ativa quando vai SOZINHA! +10% (Baixo/Normal), +15% (Alto), +20% (Crítico) + ignora riskCaps
+          if (teamSize === 1) {
+            const soloBonus =
+              call.risk === 'critical' ? 0.2 : call.risk === 'high' ? 0.15 : 0.1;
+            abilityBonusChance += soloBonus;
+            ignoreRiskCap = true;
+            activeModifiers.push({
+              id: ability.id,
+              sourceAgentId: agent.id,
+              name: `${agent.codename}: ${ability.name} (+${Math.round(soloBonus * 100)}%)`,
+              description: `Sozinha: +${Math.round(soloBonus * 100)}% chance e ignora o teto de risco (mantém 94% se faltarem requisitos).`,
+            });
+          }
           break;
         }
 
@@ -799,8 +870,11 @@ export function evaluateAgentAbilities(
     abilityBonusChance,
     lowCoverageChaosBonus,
     travelReductionPct: clamp(travelReductionPct, 0, 0.65),
+    forceMinTravel,
+    ignoreRiskCap,
     workReductionPct: clamp(workReductionPct, 0, 0.65),
     restReductionByAgent,
+    restMultiplierByAgent,
     injuryImmuneAgentIds,
     volunteeringAgentIds,
     hasTacticalGapFill,

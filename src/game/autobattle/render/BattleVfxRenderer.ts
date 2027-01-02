@@ -1,7 +1,10 @@
 import type {
   RenderedAoEBlast,
+  RenderedDeathZone,
   RenderedFloatingText,
+  RenderedGetsugaWave,
   RenderedProjectile,
+  RenderedShoveArm,
   RenderedSonicChannel,
 } from './AutobattlePlayback';
 
@@ -284,5 +287,151 @@ export function drawFloatingText(ctx: CanvasRenderingContext2D, ft: RenderedFloa
 
   ctx.fillStyle = color;
   ctx.fillText(ft.text, x, y);
+  ctx.restore();
+}
+
+/**
+ * Desenha o Domínio da Morte (Shinigami Girl Nv.05): círculo espectral persistente no chão.
+ */
+export function drawDeathZone(
+  ctx: CanvasRenderingContext2D,
+  zone: RenderedDeathZone,
+  timeSec: number,
+): void {
+  const x = Math.round(zone.x);
+  const y = Math.round(zone.y);
+  const rx = Math.round(zone.radius);
+  const ry = Math.round(zone.radius * 0.56);
+  const fade = zone.progress > 0.85 ? Math.max(0, (1 - zone.progress) / 0.15) : 1;
+  const pulse = Math.sin(timeSec * 8) * 1.5;
+
+  ctx.save();
+  ctx.globalAlpha = fade * 0.34;
+  ctx.fillStyle = '#4c1d95';
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.globalAlpha = fade * 0.78;
+  ctx.strokeStyle = '#a855f7';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx + pulse * 0.5, ry + pulse * 0.3, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Anel rúnico interno girando
+  ctx.strokeStyle = '#f0abfc';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.ellipse(x, y, Math.round(rx * 0.65), Math.round(ry * 0.65), 0, timeSec * 2, timeSec * 2 + Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+/**
+ * Desenha o Getsuga (Shinigami Girl 3º golpe / 2º na Forma do Cavaleiro):
+ * onda espectral crescente em linha que atravessa o alvo!
+ */
+export function drawGetsugaWave(
+  ctx: CanvasRenderingContext2D,
+  wave: RenderedGetsugaWave,
+): void {
+  const ang = Math.atan2(wave.toY - wave.fromY, wave.toX - wave.fromX);
+  const travel = wave.length * wave.progress;
+  const cx = Math.round(wave.fromX + Math.cos(ang) * travel);
+  const cy = Math.round(wave.fromY + Math.sin(ang) * travel);
+  const alpha = Math.max(0, 1 - wave.progress * 0.75);
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(cx, cy);
+  ctx.rotate(ang);
+
+  // Crescente espectral roxo/negro
+  ctx.strokeStyle = '#2e1065';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(-4, 0, 13, -1.05, 1.05);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#c084fc';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(-3, 0, 12, -0.95, 0.95);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#faf5ff';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(-2, 0, 11, -0.7, 0.7);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * Desenha o Decreto do Quarto Cavaleiro (Shinigami Girl Nv.10):
+ * braço demoníaco alongado (estilo Massive Shove) agarrando e empurrando o boss!
+ */
+export function drawShoveArm(
+  ctx: CanvasRenderingContext2D,
+  arm: RenderedShoveArm,
+): void {
+  const sx = Math.round(arm.fromX);
+  const sy = Math.round(arm.fromY);
+  const reach = Math.min(1, arm.progress * 2.2);
+  const ex = Math.round(sx + (arm.toX - sx) * reach);
+  const ey = Math.round(sy + (arm.toY - sy) * reach);
+  const alpha = arm.progress > 0.75 ? Math.max(0, (1 - arm.progress) / 0.25) : 1;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.lineCap = 'round';
+
+  // Braço sombrio externo
+  ctx.strokeStyle = '#1e1b4b';
+  ctx.lineWidth = 11;
+  ctx.beginPath();
+  ctx.moveTo(sx, sy);
+  ctx.lineTo(ex, ey);
+  ctx.stroke();
+
+  // Veias demoníacas púrpuras
+  ctx.strokeStyle = '#9333ea';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(sx, sy);
+  ctx.lineTo(ex, ey);
+  ctx.stroke();
+
+  // Núcleo espectral carmesim/violeta
+  ctx.strokeStyle = '#f43f5e';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(sx, sy);
+  ctx.lineTo(ex, ey);
+  ctx.stroke();
+
+  // Garra demoníaca gigante na ponta
+  ctx.fillStyle = '#581c87';
+  ctx.strokeStyle = '#e879f9';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(ex, ey, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Impacto de parede se bateu na borda da arena!
+  if (arm.wallSlam) {
+    const r = Math.round(12 + arm.progress * 18);
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(ex, ey, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
   ctx.restore();
 }

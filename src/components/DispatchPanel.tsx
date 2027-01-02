@@ -39,6 +39,7 @@ interface DispatchPanelProps {
   onChangeAssignments: (next: SlotAssignment[]) => void;
   onConfirmDispatch: () => void;
   onOpenComplication: (callId: string) => void;
+  onReinforceSofiaPortal?: (callId: string) => void;
   onSetWildcardCopyTarget?: (targetHeroId: string | null) => void;
   onBackToMap?: () => void;
 }
@@ -59,6 +60,7 @@ export function DispatchPanel({
   onChangeAssignments,
   onConfirmDispatch,
   onOpenComplication,
+  onReinforceSofiaPortal,
   onSetWildcardCopyTarget,
   onBackToMap,
 }: DispatchPanelProps) {
@@ -757,6 +759,43 @@ export function DispatchPanel({
             ⚠ RESOLVER COMPLICAÇÃO EM CAMPO
           </button>
         )}
+
+        {onReinforceSofiaPortal &&
+          activeDispatch &&
+          !activeDispatch.resolved &&
+          (call.status === 'traveling' ||
+            call.status === 'working' ||
+            call.status === 'awaiting_complication') &&
+          activeDispatch.assignments.length < call.maxSlots &&
+          (() => {
+            const sofia = agentMap.get('agent_sofia');
+            if (
+              !sofia ||
+              sofia.level < 5 ||
+              sofia.sofiaPortalReinforceUsed ||
+              sofia.availabilityStatus !== 'available' ||
+              sofia.injuryLevel >= 2
+            ) {
+              return null;
+            }
+            if (activeSet && !activeSet.has('agent_sofia')) return null;
+            if (activeDispatch.assignments.some((a) => a.agentId === 'agent_sofia')) return null;
+            return (
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{
+                  width: '100%',
+                  padding: '10px 14px',
+                  background: 'linear-gradient(135deg, #6d28d9, #9333ea)',
+                  borderColor: '#c084fc',
+                }}
+                onClick={() => onReinforceSofiaPortal(call.id)}
+              >
+                🌀 TRAVESSIA FÚNEBRE — Reforçar com Shinigami Girl (1×/Turno)
+              </button>
+            );
+          })()}
       </div>
     </aside>
   );

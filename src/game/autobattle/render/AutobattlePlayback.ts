@@ -41,6 +41,37 @@ export interface RenderedUnitState {
   debuffed: boolean;
   marked: boolean;
   beastActive: boolean;
+  spectralFormActive: boolean;
+  deathMarks: number;
+}
+
+export interface RenderedDeathZone {
+  id: string;
+  x: number;
+  y: number;
+  radius: number;
+  progress: number; // 0..1
+}
+
+export interface RenderedGetsugaWave {
+  id: string;
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  length: number;
+  progress: number; // 0..1
+  color: string;
+}
+
+export interface RenderedShoveArm {
+  id: string;
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  progress: number; // 0..1
+  wallSlam: boolean;
 }
 
 export interface RenderedTelegraph {
@@ -101,6 +132,9 @@ export interface RenderedFrameState {
   blasts: RenderedAoEBlast[];
   floatingTexts: RenderedFloatingText[];
   sonicChannels: RenderedSonicChannel[];
+  deathZones: RenderedDeathZone[];
+  getsugaWaves: RenderedGetsugaWave[];
+  shoveArms: RenderedShoveArm[];
   screenShake: number; // 0..4 px
   finished: boolean;
 }
@@ -226,6 +260,8 @@ export function samplePlaybackFrame(index: PlaybackIndex, playheadSec: number): 
     debuffed: false,
     marked: false,
     beastActive: false,
+    spectralFormActive: false,
+    deathMarks: 0,
   });
 
   for (const u of result.initialUnits) {
@@ -240,6 +276,9 @@ export function samplePlaybackFrame(index: PlaybackIndex, playheadSec: number): 
   const projectiles: RenderedProjectile[] = [];
   const blasts: RenderedAoEBlast[] = [];
   const floatingTexts: RenderedFloatingText[] = [];
+  const deathZones: RenderedDeathZone[] = [];
+  const getsugaWaves: RenderedGetsugaWave[] = [];
+  const shoveArms: RenderedShoveArm[] = [];
   const channelStateByHero = new Map<
     string,
     { phase: 'charging' | 'firing'; startSec: number; endSec: number; x: number; y: number; tx: number; ty: number }
@@ -253,7 +292,10 @@ export function samplePlaybackFrame(index: PlaybackIndex, playheadSec: number): 
   const buffUntil = new Map<string, number>();
   const debuffUntil = new Map<string, number>();
   const markedUntil = new Map<string, number>();
+  const spectralUntil = new Map<string, number>();
+  const deathMarksByUnit = new Map<string, number>();
   const beastSet = new Set<string>();
+  let lastAoeCancelSec = -1;
 
   for (let idx = 0; idx < result.events.length; idx++) {
     const ev = result.events[idx];
@@ -263,17 +305,45 @@ export function samplePlaybackFrame(index: PlaybackIndex, playheadSec: number): 
     switch (ev.type) {
       case 'attack': {
         lastActionTime.set(ev.actorId, { state: 'attack', at: ev.timeSec });
-        if (ev.ranged && age >= 0 && age < 0.28) {
-          const actor = unitMap.get(ev.actorId);
+        const actor = unitMap.get(ev.actorId);
+        if (ev.isGetsuga && age >= 0 && age < 0.36) {
+          getsugaWaves.push({
+            id: `getsuga_${ev.tick}_${idx}`,
+            fromX: ev.fromX,
+            fromY: ev.fromY - 3,
+            toX: ev.toX,
+            toY: ev.toY - 3,
+            length: ev.lineLength ?? 70,
+            progress: Math.min(1, age / 0.36),
+            color: actor?.accentColor ?? '#a855f7',
+          });
+        } else if (ev.ranged && age >= 0 && age < (ev.isBoomerang ? 0.44 : 0.28)) {
+          const dur = ev.isBoomerang ? 0.44 : 0.28;
+          const rawProg = Math.min(1, age / dur);
+          const boomProg = ev.isBoomerang
+            ? rawProg <= 0.5
+              ? rawProg * 2
+              : (1 - rawProg) * 2
+            : rawProg;
           projectiles.push({
             id: `proj_${ev.tick}_${idx}`,
             fromX: ev.fromX,
             fromY: ev.fromY - 4,
             toX: ev.toX,
             toY: ev.toY - 4,
-            progress: Math.min(1, age / 0.28),
+            progress: boomProg,
             style: ev.projectileStyle ?? 'laser',
             color: actor?.accentColor ?? '#38bdf8',
+          });
+        }
+        if (ev.aoeRadius && age >= 0 && age < 0.28) {
+          blasts.push({
+            id: `atk_blast_${ev.tick}_${idx}`,
+            x: ev.toX,
+            y: ev.toY,
+            radius: ev.aoeRadius,
+            progress: Math.min(1, age / 0.28),
+            color: actor?.accentColor ?? '#f97316',
           });
         }
         break;
@@ -409,6 +479,43 @@ export function samplePlaybackFrame(index: PlaybackIndex, playheadSec: number): 
           markedUntil.set(ev.targetId, Math.max(markedUntil.get(ev.targetId) ?? 0, ev.timeSec + ev.durationSec));
         } else if (ev.status === 'transform') {
           beastSet.add(ev.targetId);
+        } else if (ev.status === 'spectral_form' && ev.durationSec) {
+          spectralUntil.set(
+            ev.targetId,
+            Math.max(spectralUntil.get(ev.targetId) ?? 0, ev.timeSec + ev.durationSec),
+          );
+        } else if (ev.status === 'death_marks') {
+          deathMarksByUnit.set(ev.targetId, ev.stacks ?? 0);
+        } else if (ev.status === 'death_zone' && ev.durationSec && ev.radius) {
+          const endT = ev.timeSec + ev.durationSec;
+          if (clampedTime >= ev.timeSec && clampedTime < endT) {
+            deathZones.push({
+              id: `dz_${ev.tick}_${idx}`,
+              x: ev.x,
+              y: ev.y,
+              radius: ev.radius,
+              progress: Math.max(0, Math.min(1, (clampedTime - ev.timeSec) / ev.durationSec)),
+            });
+          }
+        } else if (ev.status === 'shove_arm' && ev.targetX !== undefined && ev.targetY !== undefined) {
+          const dur = ev.durationSec ?? 0.6;
+          if (age >= 0 && age < dur) {
+            shoveArms.push({
+              id: `shove_${ev.tick}_${idx}`,
+              fromX: ev.x,
+              fromY: ev.y - 3,
+              toX: ev.targetX,
+              toY: ev.targetY - 3,
+              progress: Math.min(1, age / dur),
+              wallSlam: Boolean(ev.wallSlam),
+            });
+            if (ev.wallSlam) {
+              screenShake = Math.max(screenShake, (1 - age / dur) * 4.0);
+            }
+          }
+        } else if (ev.status === 'aoe_cancelled') {
+          lastAoeCancelSec = ev.timeSec;
+          telegraphs.length = 0;
         } else if (ev.status === 'channel_start' && ev.durationSec) {
           channelStateByHero.set(ev.sourceId, {
             phase: 'charging',
@@ -435,7 +542,18 @@ export function samplePlaybackFrame(index: PlaybackIndex, playheadSec: number): 
 
         if (
           age < 0.9 &&
-          ['stun', 'death_save', 'revive', 'transform', 'marked', 'channel_interrupted'].includes(ev.status)
+          [
+            'stun',
+            'root',
+            'death_save',
+            'revive',
+            'transform',
+            'spectral_form',
+            'marked',
+            'aoe_cancelled',
+            'miss',
+            'channel_interrupted',
+          ].includes(ev.status)
         ) {
           floatingTexts.push({
             id: `st_${ev.tick}_${idx}`,
@@ -490,6 +608,11 @@ export function samplePlaybackFrame(index: PlaybackIndex, playheadSec: number): 
     u.debuffed = (debuffUntil.get(u.id) ?? 0) > clampedTime;
     u.marked = (markedUntil.get(u.id) ?? 0) > clampedTime;
     u.beastActive = beastSet.has(u.id);
+    u.spectralFormActive = (spectralUntil.get(u.id) ?? 0) > clampedTime;
+    if (u.spectralFormActive && u.id === 'agent_sofia') {
+      u.sprite = 'agent_sofia_spectral';
+    }
+    u.deathMarks = deathMarksByUnit.get(u.id) ?? 0;
 
     const sk1Last = lastSkill1Time.get(u.id);
     if (sk1Last !== undefined) {
@@ -560,16 +683,22 @@ export function samplePlaybackFrame(index: PlaybackIndex, playheadSec: number): 
 
   units.sort((a, b) => a.y - b.y);
 
+  const activeTelegraphs =
+    lastAoeCancelSec >= 0 ? telegraphs.filter((t) => !t.id.includes('cancelled')) : telegraphs;
+
   return {
     timeSec: clampedTime,
     phase,
     phaseLabel,
     units,
-    telegraphs,
+    telegraphs: activeTelegraphs,
     projectiles,
     blasts,
     floatingTexts,
     sonicChannels,
+    deathZones,
+    getsugaWaves,
+    shoveArms,
     screenShake,
     finished: clampedTime >= result.durationSec,
   };

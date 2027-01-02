@@ -183,12 +183,12 @@ export const VICA_SYNERGIES: readonly SynergyDefinition[] = [
   },
   {
     id: 'syn_mestra_aprendiz',
-    name: 'Mestra & Aprendiz da Morte',
+    name: 'Mestra & Discípulo (Shinigami Girl & Tyler Blake)',
     description:
-      'Shinigami Girl e Tyler Blake combinam magia negra suprema (Taxa de Acerto: +8% no Nv.1, escalando com afinidade).',
+      'Sinergia inata: na mesma missão, Tyler ganha Regeneração Fúnebre (ignora o 1º ferimento do turno) e +25% de XP. Na Boss Fight, cada acerto de habilidade do Tyler aplica 1 Marca da Morte no boss.',
     requiredAgentIds: ['agent_sofia', 'agent_tyler'],
-    minPairAffinity: 35,
-    effect: { bonusMode: 'chance' },
+    minPairAffinity: 0,
+    effect: { bonusMode: 'chance', successChanceFlat: 0 },
   },
   {
     id: 'syn_mistshot_frostbite',

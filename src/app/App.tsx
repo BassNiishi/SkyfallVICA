@@ -59,6 +59,7 @@ export function App() {
     saveToSlot,
     deleteSavedCampaign,
     dispatchTeam,
+    reinforceWithSofiaPortal,
     togglePause,
     setSpeed,
     stepForwardSeconds,
@@ -675,6 +676,7 @@ export function App() {
                         onChangeAssignments={setAssignments}
                         onConfirmDispatch={handleConfirmDispatch}
                         onOpenComplication={(id) => setOpenComplicationCallId(id)}
+                        onReinforceSofiaPortal={(id) => reinforceWithSofiaPortal(id)}
                         onSetWildcardCopyTarget={setWildcardCopyTarget}
                         onBackToMap={() => setShiftTab('ops')}
                       />

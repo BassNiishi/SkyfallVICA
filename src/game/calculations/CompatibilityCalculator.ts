@@ -182,7 +182,11 @@ export function evaluateTeamForCall(
   const allRequirementsMet = ALL_STAT_KEYS.every(
     (key) => aggregatedStats[key] >= effectiveRequirements[key],
   );
-  const model = resolveProbabilityModel(call);
+  const baseModel = resolveProbabilityModel(call);
+  // Decreto do Quarto Cavaleiro (Sofia sozinha): ignora o teto de risco (riskCaps -> 1.0)!
+  const model: ProbabilityModelConfig = abilitiesResult.ignoreRiskCap
+    ? { ...baseModel, maximum: 1.0 }
+    : baseModel;
   const baseChance = calculateBaseProbability(coverage, model);
 
   let satisfactionBonusChance = 0;
@@ -227,10 +231,12 @@ export function evaluateTeamForCall(
     0.7,
   );
 
-  const travelSec = Math.max(
-    GAME_CONFIG.timing.minTravelSec,
-    Math.round(call.travelSec * (1 - totalTravelReduction)),
-  );
+  const travelSec = abilitiesResult.forceMinTravel
+    ? GAME_CONFIG.timing.minTravelSec
+    : Math.max(
+        GAME_CONFIG.timing.minTravelSec,
+        Math.round(call.travelSec * (1 - totalTravelReduction)),
+      );
   const workSec = Math.max(
     GAME_CONFIG.timing.minWorkSec,
     Math.round(call.workSec * (1 - totalWorkReduction)),
@@ -241,14 +247,14 @@ export function evaluateTeamForCall(
   const totalDurationMs = travelDurationMs + workDurationMs;
 
   const restReductionByAgent: Record<string, number> = {};
+  const restMultiplierByAgent: Record<string, number> = {};
   for (const id of assignedIds) {
-    restReductionByAgent[id] = clamp(
-      (abilitiesResult.restReductionByAgent[id] ?? 0) +
-        synergyResult.restReductionPct +
-        facBonuses.restReductionPct,
-      0,
-      0.75,
-    );
+    const abilMult = abilitiesResult.restMultiplierByAgent[id] ?? 1;
+    const extraRed = clamp(synergyResult.restReductionPct + facBonuses.restReductionPct, 0, 0.7);
+    const totalMult = clamp(abilMult * (1 - extraRed), 0.25, 1.5);
+    restMultiplierByAgent[id] = Math.round(totalMult * 1000) / 1000;
+    // Mantém compatibilidade com restReductionByAgent (1 - totalMult, podendo ser negativo se descanso subir!)
+    restReductionByAgent[id] = Math.round((1 - totalMult) * 1000) / 1000;
   }
 
   const fitsDeadline = clockMs + totalDurationMs <= call.expiresAtMs;
@@ -280,6 +286,7 @@ export function evaluateTeamForCall(
     volunteeringAgentIds: abilitiesResult.volunteeringAgentIds,
     overriddenInsubordinationIds: validation.overriddenInsubordinationIds,
     effectiveRequirements,
+    restMultiplierByAgent,
   };
 }
 

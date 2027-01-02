@@ -87,14 +87,16 @@ export function drawPlaceholderUnit(
     return;
   }
 
-  // Aura de Ultimate / Skill / Fase 2 / Fúria / Forma Bestial do Reaver / Boss Marcado!
-  if (unit.spriteState === 'ultimate' || unit.beastActive || (isBoss && phase >= 2)) {
-    ctx.strokeStyle = unit.beastActive
-      ? '#f43f5e'
-      : isBoss && phase === 3
-        ? '#ef4444'
-        : unit.accentColor;
-    ctx.lineWidth = isBoss || unit.beastActive ? 2 : 1;
+  // Aura de Ultimate / Skill / Fase 2 / Fúria / Forma Bestial do Reaver / Forma Espectral da Sofia!
+  if (unit.spriteState === 'ultimate' || unit.beastActive || unit.spectralFormActive || (isBoss && phase >= 2)) {
+    ctx.strokeStyle = unit.spectralFormActive
+      ? '#c084fc'
+      : unit.beastActive
+        ? '#f43f5e'
+        : isBoss && phase === 3
+          ? '#ef4444'
+          : unit.accentColor;
+    ctx.lineWidth = isBoss || unit.beastActive || unit.spectralFormActive ? 2 : 1;
     const pulse = Math.sin(timeSec * 10) * 2;
     ctx.beginPath();
     ctx.ellipse(drawX, drawY + (isBoss ? 2 : 0), r + 4 + pulse, r * 0.8 + 3, 0, 0, Math.PI * 2);
@@ -172,11 +174,31 @@ export function drawPlaceholderUnit(
   ctx.textBaseline = 'middle';
   ctx.fillText(unit.initials, drawX, drawY - (isBoss ? 4 : 1));
 
+  drawUnitHealthAndStatusOverlay(ctx, unit, drawX, drawY, r);
+
+  ctx.restore();
+}
+
+/**
+ * Desenha o overlay padrão de barra de HP, Escudo, STUN e Contador de Marcas da Morte (0 a 5)
+ * — reutilizado tanto pelos placeholders quanto pelos sprite sheets PNG+JSON finais (Etapa 4)!
+ */
+export function drawUnitHealthAndStatusOverlay(
+  ctx: CanvasRenderingContext2D,
+  unit: RenderedUnitState,
+  drawX: number,
+  drawY: number,
+  r: number,
+): void {
+  const isBoss = unit.side === 'boss';
+
   // Indicador de STUN acima da cabeça
   if (unit.stunned) {
     ctx.fillStyle = '#fde047';
     ctx.font = 'bold 6px monospace';
-    ctx.fillText('STUN', drawX, drawY - r - (isBoss ? 14 : 10));
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('STUN', drawX, drawY - r - (isBoss ? 18 : 11));
   }
 
   // Barra de HP + Escudo sobre o personagem (estilo Teamfight Manager!)
@@ -198,5 +220,20 @@ export function drawPlaceholderUnit(
     ctx.fillRect(barX, barY, Math.max(2, Math.round(barW * shRatio)), 1);
   }
 
-  ctx.restore();
+  // Contador de Marcas da Morte (0 a 5) sobre o Boss (Shinigami Girl)!
+  if (isBoss && unit.deathMarks > 0) {
+    const maxMarks = 5;
+    const pipSize = 4;
+    const gap = 2;
+    const totalW = maxMarks * pipSize + (maxMarks - 1) * gap;
+    const startX = Math.round(drawX - totalW / 2);
+    const pipY = barY - 7;
+    for (let i = 0; i < maxMarks; i++) {
+      const px = startX + i * (pipSize + gap);
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(px - 1, pipY - 1, pipSize + 2, pipSize + 2);
+      ctx.fillStyle = i < unit.deathMarks ? '#c084fc' : '#1e293b';
+      ctx.fillRect(px, pipY, pipSize, pipSize);
+    }
+  }
 }

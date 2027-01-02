@@ -1,0 +1,1272 @@
+==============================================================================
+   VICA // CENTRAL DE DESPACHO — FICHA DE BALANCEAMENTO DOS 35 HERÓIS
+==============================================================================
+Como usar: edite os valores de CMB/VIG/AGI/CAR/INT, Custo ou Habilidades
+direto neste arquivo e me devolva para eu aplicar no jogo!
+
+RESUMO RÁPIDO (ATRIBUTOS NO NÍVEL 0)
+------------------------------------------------------------------------------
+#   CODINOME             FACÇÃO       CMB VIG AGI CAR INT | OVR |   CUSTO
+------------------------------------------------------------------------------
+01  Touchdown            Skyfall        2   2   1   3   1 |   9 | 1750 cr
+02  Playlist             Skyfall        2   1   3   2   1 |   9 | 1550 cr
+03  Shinigami Girl       Skyfall        4   3   2   0   0 |   9 | 2250 cr
+04  Yatagarasu           Skyfall        4   2   4   1   2 |  13 | 2200 cr
+05  General              Skyfall        2   2   2   2   2 |  10 | 1700 cr
+06  Cygni                Skyfall        1   3   1   1   4 |  10 | 1600 cr
+07  Tyler Blake          Supernovas     3   2   2   0   2 |   9 | 1850 cr
+08  On Fire              Supernovas     2   1   2   3   1 |   9 | 1650 cr
+09  Antonella Diamant    Supernovas     2   2   1   3   1 |   9 | 1750 cr
+10  Cyberpunk            Supernovas     1   1   2   0   4 |   8 | 1800 cr
+11  Void                 Supernovas     4   4   1   0   0 |   9 | 2150 cr
+12  Echolight            Supernovas     3   2   3   2   2 |  12 | 2200 cr
+13  Latex Man            Os Piores      1   2   1   1   0 |   5 |  950 cr
+14  Pedro Pedreiro       Os Piores      0   2   0   2   0 |   4 |  900 cr
+15  Zumbi Específico     Os Piores      1   1   0   0   0 |   2 |  850 cr
+16  Vladimpala           Os Piores      2   2   2   1   0 |   7 | 1050 cr
+17  Headshot             Os Piores      0   0   0   0   3 |   3 |  950 cr
+18  Frostbite            Supernovas     2   2   4   1   1 |  10 | 1850 cr
+19  Mist Shot            Supernovas     3   1   2   1   2 |   9 | 1750 cr
+20  Zap                  Supernovas     2   1   3   1   1 |   8 | 1450 cr
+21  Reaver               Skyfall        5   4   3   0   1 |  13 | 2400 cr
+22  Gigante Cornélio     Os Piores      0   0   2   1   1 |   4 |  750 cr
+23  Espremedor           Os Piores      1   1   0   2   0 |   4 |  780 cr
+24  Remix                Os Piores      1   1   1   1   1 |   5 |  820 cr
+25  E.R.V.A.S.           Os Piores      2   2   0   0   0 |   4 |  850 cr
+26  Foco Total           Os Piores      1   0   2   0   1 |   4 |  840 cr
+27  Dumbell              Skyfall        2   3   2   1   1 |   9 | 1450 cr
+28  Ember                Skyfall        1   2   2   3   1 |   9 | 1500 cr
+29  Vector               Skyfall        6   3   5   4   2 |  20 | 1950 cr
+30  Shifter              Skyfall        3   2   3   1   3 |  12 | 2100 cr
+31  Kael                 Supernovas     3   3   2   0   2 |  10 | 1650 cr
+32  Ruptura              Supernovas     1   3   1   0   1 |   6 |  550 cr
+33  Singularidade        Supernovas     2   1   2   3   4 |  12 | 2100 cr
+34  Wildcard             Supernovas     2   2   1   3   1 |   9 | 1850 cr
+35  Spectra              Supernovas     2   1   2   2   2 |   9 | 1850 cr
+------------------------------------------------------------------------------
+
+
+==============================================================================
+  CAMPANHA SKYFALL (10 HERÓIS)
+==============================================================================
+
+[ TOUCHDOWN ] — Nick Rossi
+  ID Interno   : agent_nick
+  Função       : Capitão Mimético
+  Atributos N0 : CMB 2 | VIG 2 | AGI 1 | CAR 3 | INT 1   (OVR: 9)
+  Recrutamento : 1750 créditos
+  Preferências : Desastres, Calamidades
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Mimetismo de Equipe
+      Tipo     : Mimetismo por Afinidade (Nick)
+      Efeito   : Efeito especial
+      Condição : Equipe com 2+ heróis
+      Texto    : Copia atributos e o estilo de luta do aliado de maior afinidade na mesma equipe (Nv.1: 20% top stat; Nv.2: 35% + estilo; Nv.3: 50% top 2 — sem bônus extra de %).
+
+    • Nv.03 | Discurso de Capitão
+      Tipo     : Bônus de Atributo (Equipe)
+      Efeito   : +1 CAR
+      Condição : Equipe com 2+ heróis
+      Texto    : Em equipes com 2+ agentes, eleva o moral coletivo: +1 Carisma à equipe.
+
+    • Nv.05 | Jogada Ensaiada
+      Tipo     : Bônus de Atributo (Equipe)
+      Efeito   : +1 CMB, +1 VIG
+      Condição : Equipe com 2+ heróis
+      Texto    : Coordenação perfeita em campo: +1 Combate e +1 Vigor à equipe.
+
+    • Nv.10 | Suprema: Virada no Último Quarto
+      Tipo     : Bônus de Atributo (Equipe)
+      Efeito   : +2 CMB, +2 CAR
+      Condição : Equipe com 2+ heróis
+      Texto    : Liderança inspiradora absoluta: +2 Combate, +2 Carisma à equipe.
+
+------------------------------------------------------------------------------
+
+[ PLAYLIST ] — Eddie Blake
+  ID Interno   : agent_eddie
+  Função       : Herói Sonoro
+  Atributos N0 : CMB 2 | VIG 1 | AGI 3 | CAR 2 | INT 1   (OVR: 9)
+  Recrutamento : 1550 créditos
+  Preferências : Desastres, Crimes
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Drop de Frequência
+      Tipo     : Redução de Deslocamento
+      Efeito   : -20% tempo
+      Condição : Sempre ativa
+      Texto    : Propulsão por ondas sonoras reduz o tempo de deslocamento da equipe em 20%.
+
+    • Nv.03 | Sintonia de Palco
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 CAR, +1 AGI
+      Condição : No Slot 1
+      Texto    : No Slot 1 (Vanguarda), ganha +2 Carisma e +1 Agilidade improvisando com o público.
+
+    • Nv.05 | Construto Supersônico
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +1 CMB, +1 AGI
+      Condição : Missões de Desastres / Crimes
+      Texto    : Construtos acústicos de alta potência concedem +1 Combate, +1 Agilidade em Desastres/Crimes.
+
+    • Nv.10 | Suprema: Concerto Hipersônico
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 AGI, +2 CAR, +1 CMB
+      Condição : Sempre ativa
+      Texto    : Satura a arena com construtos sonoros: +2 Agilidade, +2 Carisma, +1 Combate.
+
+------------------------------------------------------------------------------
+
+[ SHINIGAMI GIRL ] — Sofia Valentine
+  ID Interno   : agent_sofia
+  Função       : Avatar da Morte
+  Atributos N0 : CMB 4 | VIG 3 | AGI 2 | CAR 0 | INT 0   (OVR: 9)
+  Recrutamento : 2250 créditos
+  Preferências : Calamidades, Terrorismo
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Regeneração Fúnebre
+      Tipo     : Imunidade ao 1º Ferimento
+      Efeito   : -25% descanso
+      Condição : Sempre ativa
+      Texto    : Ignora o primeiro ferimento que sofreria no turno e reduz seu próprio descanso em 25%.
+
+    • Nv.03 | Forma do Cavaleiro
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 CMB, +1 VIG
+      Condição : Risco Alto / Crítico
+      Texto    : Em ocorrências de risco Alto ou Crítico, assume forma espectral: +2 Combate e +1 Vigor.
+
+    • Nv.05 | Domínio da Morte
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +1 CMB, +1 INT
+      Condição : Risco Alto / Crítico
+      Texto    : Magia fúnebre avassaladora: +1 Intelecto, +1 Combate em risco Alto ou Crítico.
+
+    • Nv.10 | Suprema: Decreto do Quarto Cavaleiro
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 CMB, +2 VIG, +2 INT
+      Condição : Sempre ativa
+      Texto    : Poder pleno do Avatar da Morte: +2 Combate, +2 Vigor, +2 Intelecto.
+
+------------------------------------------------------------------------------
+
+[ YATAGARASU ] — Yuriko Murakami
+  ID Interno   : agent_yuriko
+  Função       : Infiltradora Anti-Super
+  Atributos N0 : CMB 4 | VIG 2 | AGI 4 | CAR 1 | INT 2   (OVR: 13)
+  Recrutamento : 2200 créditos
+  Preferências : Terrorismo, Crimes
+  Regras Extras: Libera após Chefão (boss_yuriko) | Escala OVR +1 acima da equipe
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Composto Anti-Super
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 CMB
+      Condição : Contra Ameaça Super-Humana
+      Texto    : Contra ameaças super-humanas, neutraliza poderes inimigos: +2 Combate.
+
+    • Nv.03 | Corte Silencioso
+      Tipo     : Redução de Execução
+      Efeito   : +1 AGI
+      Condição : No Slot 2+
+      Texto    : Posicionada no Slot 2+ (Flanco), ganha +1 Agilidade e reduz o tempo de execução em 15%.
+
+    • Nv.05 | Selo Neural Yatagarasu
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 CMB
+      Condição : Missões de Terrorismo / Calamidades
+      Texto    : Domínio letal em Terrorismo ou Calamidades: +2 Combate.
+
+    • Nv.10 | Suprema: Execução das Três Garras
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +3 CMB, +2 AGI
+      Condição : Sempre ativa
+      Texto    : Neutralização absoluta de meta-humanos: +3 Combate, +2 Agilidade.
+
+------------------------------------------------------------------------------
+
+[ GENERAL ] — Trevor Blake
+  ID Interno   : agent_trevor
+  Função       : Estrategista Veterano
+  Atributos N0 : CMB 2 | VIG 2 | AGI 2 | CAR 2 | INT 2   (OVR: 10)
+  Recrutamento : 1700 créditos
+  Preferências : Crimes, Terrorismo
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Comando Tático
+      Tipo     : Bônus de Atributo (Equipe)
+      Efeito   : +1 CMB, +1 INT
+      Condição : No Slot 1 + Equipe com 2+ heróis
+      Texto    : No Slot 1 (Comando) com 1+ aliado, concede +1 Combate e +1 Intelecto à equipe (impõe disciplina a insubordinados).
+
+    • Nv.03 | Arsenal de Apetrechos
+      Tipo     : Cobre Lacuna de Atributo da Equipe
+      Efeito   : +1 na maior lacuna
+      Condição : Sempre ativa
+      Texto    : Compensa a maior lacuna de atributo da equipe em +1 ponto com equipamento tático dedicado.
+
+    • Nv.05 | Doutrina de Campo
+      Tipo     : Bônus de Atributo (Equipe)
+      Efeito   : +1 CMB, +1 VIG
+      Condição : No Slot 1
+      Texto    : No Slot 1 (Comando), adiciona +1 em Combate e Vigor da equipe.
+
+    • Nv.10 | Suprema: Operação Xeque-Mate
+      Tipo     : Bônus de Atributo (Equipe)
+      Efeito   : +2 INT, +1 CMB, +1 VIG
+      Condição : Sempre ativa
+      Texto    : Coordenação militar impecável: +2 Intelecto, +1 Combate e +1 Vigor à equipe.
+
+------------------------------------------------------------------------------
+
+[ CYGNI ] — Davey / Tate Acker
+  ID Interno   : agent_cygni
+  Função       : Controlador de Densidade
+  Atributos N0 : CMB 1 | VIG 3 | AGI 1 | CAR 1 | INT 4   (OVR: 10)
+  Recrutamento : 1600 créditos
+  Preferências : Crimes, Desastres
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Densidade Variável
+      Tipo     : Redução de Execução
+      Efeito   : +1 AGI
+      Condição : Sempre ativa
+      Texto    : Atravessa paredes ou reforça a postura: reduz tempo de execução em 10% e ganha +1 Agilidade.
+
+    • Nv.03 | Segunda Opinião (Tate)
+      Tipo     : Cobre Lacuna de Atributo da Equipe
+      Efeito   : +1 na maior lacuna
+      Condição : Sempre ativa
+      Texto    : Os comentários de Tate revelam ângulos ocultos: cobre +1 na maior lacuna da equipe.
+
+    • Nv.05 | Alternância de Fase
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +1 VIG, +1 INT
+      Condição : Sempre ativa
+      Texto    : Alterna entre rigidez e leveza em crises: +1 Vigor, +1 Intelecto.
+
+    • Nv.10 | Suprema: Fase Fantasma Sincronizada
+      Tipo     : Imunidade ao 1º Ferimento
+      Efeito   : +2 VIG, +2 INT
+      Condição : Sempre ativa
+      Texto    : Davey e Tate em sintonia total: ignora 1º ferimento do turno, +2 Vigor, +2 Intelecto.
+
+------------------------------------------------------------------------------
+
+[ DUMBELL ] — Hai Nguyen
+  ID Interno   : agent_hai
+  Função       : Manipulador de Massa Sem Limites
+  Atributos N0 : CMB 2 | VIG 3 | AGI 2 | CAR 1 | INT 1   (OVR: 9)
+  Recrutamento : 1450 créditos
+  Preferências : Desastres, Calamidades
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Toque de Massa Variável
+      Tipo     : Redução de Execução
+      Efeito   : +2 VIG | -15% tempo
+      Condição : Missões de Desastres
+      Texto    : Deixa escombros leves como pluma em Desastres/Resgates: +2 Vigor e -15% execução.
+
+    • Nv.03 | Playground Urbano & Selvagem
+      Tipo     : Redução de Deslocamento
+      Efeito   : +1 AGI, +1 CMB | -15% tempo
+      Condição : Sempre ativa
+      Texto    : Usa o ambiente inteiro como brinquedo tático: +1 Agilidade, +1 Combate e -15% deslocamento.
+
+    • Nv.05 | Assistência Peso-Pena
+      Tipo     : Bônus de Atributo (Equipe)
+      Efeito   : +1 VIG
+      Condição : Sempre ativa
+      Texto    : Reduz o peso dos colegas e civis no campo: +1 Vigor à equipe.
+
+    • Nv.10 | Suprema: Massa Colossal Indefinida
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +3 CMB, +3 VIG
+      Condição : Sempre ativa
+      Texto    : Nem o próprio Hai sabe o limite: +3 Combate, +3 Vigor!
+
+------------------------------------------------------------------------------
+
+[ EMBER ] — Scarlet del Carmo
+  ID Interno   : agent_ember
+  Função       : Calorimetria & Chamas
+  Atributos N0 : CMB 1 | VIG 2 | AGI 2 | CAR 3 | INT 1   (OVR: 9)
+  Recrutamento : 1500 créditos
+  Preferências : Crimes, Desastres
+  Regras Extras: Libera após Turno 2
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Controle Calorimétrico
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +1 CMB, +1 CAR
+      Condição : Sempre ativa
+      Texto    : Rouba ou injeta calor em equipamentos e inimigos: +1 Combate, +1 Carisma.
+
+    • Nv.03 | "Você Não Sabe Pelo Que Passei"
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 CMB, +1 AGI
+      Condição : Contra Ameaça Super-Humana
+      Texto    : Atitude ácida e impiedosa contra ameaças super-humanas: +2 Combate e +1 Agilidade.
+
+    • Nv.05 | Ignição de Chamas
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 CMB, +1 VIG
+      Condição : Sempre ativa
+      Texto    : Evolui da calorimetria para criar fogo vivo: +2 Combate, +1 Vigor.
+
+    • Nv.10 | Suprema: Chama Própria
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +3 CMB, +2 CAR
+      Condição : Sempre ativa
+      Texto    : "Eu não sou igual à minha irmã!" — calor solar absoluto sob controle: +3 Combate, +2 Carisma.
+
+------------------------------------------------------------------------------
+
+[ VECTOR ] — Lee Makarov
+  ID Interno   : agent_vector
+  Função       : Velocista & Manipulador de Vetores
+  Atributos N0 : CMB 6 | VIG 3 | AGI 5 | CAR 4 | INT 2   (OVR: 20)
+  Recrutamento : 1950 créditos
+  Preferências : Terrorismo, Calamidades
+  Regras Extras: Entra no Nv.6 | Inicia como Espião | Libera após Chefão (boss_labareda)
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Manipulação Vetorial / Duplo Jogo
+      Tipo     : Espião / Redenção (Vector)
+      Efeito   : -25% deslocamento após redenção
+      Condição : Sempre ativa
+      Texto    : Enquanto espião não-redimido: sabota operações (-18% chance) e pode ferir colegas. Após salvar sua irmã: -25% deslocamento!
+
+    • Nv.03 | Velocidade Balística
+      Tipo     : Redução de Execução
+      Efeito   : +2 AGI | -18% tempo
+      Condição : Sempre ativa
+      Texto    : Redireciona impulsos físicos em alta velocidade: +2 Agilidade e -18% execução.
+
+    • Nv.05 | Inversão de Impulso
+      Tipo     : Imunidade ao 1º Ferimento
+      Efeito   : +2 CMB
+      Condição : Sempre ativa
+      Texto    : Devolve ataques inimigos com força dobrada: +2 Combate e ignora 1º ferimento do turno.
+
+    • Nv.10 | Suprema: Domínio Absoluto de Vetores
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +3 CMB, +3 AGI
+      Condição : Sempre ativa
+      Texto    : Redimido e imparável: +3 Combate, +3 Agilidade!
+
+------------------------------------------------------------------------------
+
+[ SHIFTER ] — Nay Rosenfold
+  ID Interno   : agent_crow
+  Função       : Ninja da Tabela Periódica
+  Atributos N0 : CMB 3 | VIG 2 | AGI 3 | CAR 1 | INT 3   (OVR: 12)
+  Recrutamento : 2100 créditos
+  Preferências : Terrorismo, Crimes
+  Regras Extras: Libera após Chefão (boss_marshall)
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Síntese da Tabela Periódica
+      Tipo     : Cobre Lacuna de Atributo da Equipe
+      Efeito   : +1 na maior lacuna
+      Condição : Sempre ativa
+      Texto    : Cria o material exato que falta para a missão: cobre +1 na maior lacuna de atributo da equipe.
+
+    • Nv.03 | Ninjutsu de Titânio
+      Tipo     : Redução de Execução
+      Efeito   : +2 CMB | -15% tempo
+      Condição : No Slot 2+
+      Texto    : No Slot 2+ (Flanco), cria armas de liga leve: +2 Combate e -15% execução.
+
+    • Nv.05 | Reação Química Tática
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 INT
+      Condição : Sempre ativa
+      Texto    : Neutraliza compostos e blindagens inimigas: +2 Intelecto.
+
+    • Nv.10 | Suprema: Transmutação Elementar Plena
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 CMB, +2 AGI, +2 INT
+      Condição : Sempre ativa
+      Texto    : Domina todos os elementos conhecidos: +2 Combate, +2 Agilidade, +2 Intelecto.
+
+------------------------------------------------------------------------------
+
+
+==============================================================================
+  CAMPANHA SUPERNOVAS (11 HERÓIS)
+==============================================================================
+
+[ TYLER BLAKE ] — Tyler Blake
+  ID Interno   : agent_tyler
+  Função       : Espadachim da Magia Negra
+  Atributos N0 : CMB 3 | VIG 2 | AGI 2 | CAR 0 | INT 2   (OVR: 9)
+  Recrutamento : 1850 créditos
+  Preferências : Crimes, Terrorismo
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Lâmina & Carapaça Negra
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +1 CMB
+      Condição : Missões de Crimes / Terrorismo
+      Texto    : Reveste corpo e espada em magia negra: +1 Combate em Crimes e Terrorismo.
+
+    • Nv.03 | Instinto Sombrio
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 VIG, +1 AGI
+      Condição : Risco Alto / Crítico
+      Texto    : Em ocorrências de risco Alto ou Crítico, +2 Vigor e +1 Agilidade com a Carapaça Compartilhada.
+
+    • Nv.05 | Portal do Tártaro
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 INT
+      Condição : Missões de Terrorismo / Calamidades
+      Texto    : Abre fenda direta para a prisão da Morte: +2 Intelecto em Terrorismo e Calamidades.
+
+    • Nv.10 | Suprema: Lâmina do Abismo
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +3 CMB, +2 INT
+      Condição : Sempre ativa
+      Texto    : Domínio absoluto de esgrima e magia negra: +3 Combate, +2 Intelecto.
+
+------------------------------------------------------------------------------
+
+[ ON FIRE ] — Samantha "Sam" Blake
+  ID Interno   : agent_onfire
+  Função       : Violinista Piro-Acústica
+  Atributos N0 : CMB 2 | VIG 1 | AGI 2 | CAR 3 | INT 1   (OVR: 9)
+  Recrutamento : 1650 créditos
+  Preferências : Desastres, Calamidades
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Sinfonia de Fogo
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 CAR, +1 CMB
+      Condição : Missões de Desastres
+      Texto    : Combina violino e empatia: +2 Carisma e +1 Combate em Desastres.
+
+    • Nv.03 | Hiperfoco & Escudo Sonoro
+      Tipo     : Bônus de Atributo (Equipe)
+      Efeito   : +1 VIG
+      Condição : Equipe com 2+ heróis
+      Texto    : Em equipe com aliados, cria escudo sonoro que dá +1 Vigor à equipe.
+
+    • Nv.05 | Acorde Incandescente
+      Tipo     : Redução de Execução
+      Efeito   : +2 CMB | -15% tempo
+      Condição : Missões de Desastres / Calamidades
+      Texto    : Domina a escala do violino: +2 Combate e -15% tempo de execução em Desastres e Calamidades.
+
+    • Nv.10 | Suprema: Réquiem da Fênix
+      Tipo     : Bônus de Atributo (Equipe)
+      Efeito   : +2 CMB, +2 CAR, +1 VIG
+      Condição : Sempre ativa
+      Texto    : Chama sonora protetora: +2 Combate, +2 Carisma, +1 Vigor à equipe.
+
+------------------------------------------------------------------------------
+
+[ ANTONELLA DIAMANT ] — Antônio Dornelas
+  ID Interno   : agent_antonella
+  Função       : Carbocinética de Palco
+  Atributos N0 : CMB 2 | VIG 2 | AGI 1 | CAR 3 | INT 1   (OVR: 9)
+  Recrutamento : 1750 créditos
+  Preferências : Crimes, Desastres
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Armadura de Grafeno
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 VIG
+      Condição : Missões de Crimes / Desastres
+      Texto    : Moldando carbono do asfalto urbano, ganha +2 Vigor em Crimes e Desastres.
+
+    • Nv.03 | Performance de Combate
+      Tipo     : Bônus de Atributo (Equipe)
+      Efeito   : +2 CAR
+      Condição : No Slot 1
+      Texto    : No Slot 1 (Vanguarda), inspira aliados e desconcerta rivais: +2 Carisma à equipe.
+
+    • Nv.05 | Segundo Impacto de Carbono
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 CMB
+      Condição : Risco Alto / Crítico
+      Texto    : Golpe marcial reforçado por grafeno: +2 Combate em risco Alto ou Crítico.
+
+    • Nv.10 | Suprema: Apoteose de Diamante
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +3 VIG, +2 CMB, +2 CAR
+      Condição : Sempre ativa
+      Texto    : Indestrutível sob os holofotes: +3 Vigor, +2 Combate, +2 Carisma.
+
+------------------------------------------------------------------------------
+
+[ CYBERPUNK ] — Identidade Oculta
+  ID Interno   : agent_cyberpunk
+  Função       : Hacker Tecnomante Remota
+  Atributos N0 : CMB 1 | VIG 1 | AGI 2 | CAR 0 | INT 4   (OVR: 8)
+  Recrutamento : 1800 créditos
+  Preferências : Crimes, Terrorismo
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Presença Digital Remota
+      Tipo     : Imunidade ao 1º Ferimento
+      Efeito   : -25% descanso
+      Condição : Sempre ativa
+      Texto    : Opera à distância sem estar fisicamente no local: ignora o 1º ferimento do turno e reduz próprio descanso em 25%.
+
+    • Nv.03 | Infiltração & Olho da Rede
+      Tipo     : Redução de Execução
+      Efeito   : +1 INT | -18% tempo
+      Condição : Missões de Crimes / Terrorismo
+      Texto    : Hackeia sistemas próximos: -18% tempo de execução em Crimes/Terrorismo e +1 Intelecto.
+
+    • Nv.05 | Contra-Ataque Digital
+      Tipo     : Bônus de Atributo (Equipe)
+      Efeito   : +2 INT
+      Condição : Sempre ativa
+      Texto    : Inverte rastreamentos inimigos: +2 Intelecto à equipe.
+
+    • Nv.10 | Suprema: Acesso Root Global
+      Tipo     : Bônus de Atributo (Equipe)
+      Efeito   : +3 INT
+      Condição : Sempre ativa
+      Texto    : Assume o controle de toda infraestrutura urbana: +3 Intelecto à equipe.
+
+------------------------------------------------------------------------------
+
+[ VOID ] — Adam Rossi
+  ID Interno   : agent_void
+  Função       : Controlador Gravitacional
+  Atributos N0 : CMB 4 | VIG 4 | AGI 1 | CAR 0 | INT 0   (OVR: 9)
+  Recrutamento : 2150 créditos
+  Preferências : Calamidades, Terrorismo
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Gravicinese Esmagadora
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +1 CMB, +1 VIG
+      Condição : Risco Normal / Alto / Crítico
+      Texto    : Impõe peso gravitacional aos alvos: +1 Combate e +1 Vigor em ameaças Normal, Alto ou Crítico.
+
+    • Nv.03 | Presença Dominante
+      Tipo     : Bônus de Atributo (Equipe)
+      Efeito   : +1 CMB
+      Condição : No Slot 1
+      Texto    : No Slot 1 (Vanguarda), impõe gravidade em área: +1 Combate à equipe.
+
+    • Nv.05 | Mini Buraco Negro
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 CMB, +1 VIG
+      Condição : Risco Alto / Crítico
+      Texto    : Força gravidade extrema em crises críticas: +2 Combate, +1 Vigor em risco Alto/Crítico.
+
+    • Nv.10 | Suprema: Horizonte de Eventos
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +3 CMB, +2 VIG
+      Condição : Sempre ativa
+      Texto    : Colapso gravitacional controlado: +3 Combate, +2 Vigor.
+
+------------------------------------------------------------------------------
+
+[ ECHOLIGHT ] — Gabriel Acker
+  ID Interno   : agent_echolight
+  Função       : Guardião dos Anéis de Energia
+  Atributos N0 : CMB 3 | VIG 2 | AGI 3 | CAR 2 | INT 2   (OVR: 12)
+  Recrutamento : 2200 créditos
+  Preferências : Desastres, Calamidades
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Anéis Multifuncionais
+      Tipo     : Cobre Lacuna de Atributo da Equipe
+      Efeito   : +1 na maior lacuna
+      Condição : Sempre ativa
+      Texto    : Adapta seus anéis de energia ao que o time mais precisa: cobre +1 na maior lacuna da equipe.
+
+    • Nv.03 | Liderança Bem-Humorada
+      Tipo     : Bônus de Atributo (Equipe)
+      Efeito   : +1 CMB, +1 CAR
+      Condição : No Slot 1 + Equipe com 2+ heróis
+      Texto    : No Slot 1 com aliados, eleva todos: +1 Combate, +1 Carisma à equipe.
+
+    • Nv.05 | Controle Total de Área
+      Tipo     : Redução de Execução
+      Efeito   : +1 CMB, +1 VIG, +1 AGI
+      Condição : Sempre ativa
+      Texto    : Anéis em plena sincronia: -18% tempo de execução e +1 Combate, +1 Vigor e +1 Agilidade.
+
+    • Nv.10 | Suprema: Constelação de Anéis
+      Tipo     : Bônus de Atributo (Equipe)
+      Efeito   : +1 CMB, +1 VIG, +1 AGI, +1 CAR, +1 INT
+      Condição : Sempre ativa
+      Texto    : Projeção energética de liga principal: +1 em todos os atributos da equipe.
+
+------------------------------------------------------------------------------
+
+[ KAEL ] — Min-Jun Kael
+  ID Interno   : agent_kael
+  Função       : Hemocinético Tóxico
+  Atributos N0 : CMB 3 | VIG 3 | AGI 2 | CAR 0 | INT 2   (OVR: 10)
+  Recrutamento : 1650 créditos
+  Preferências : Terrorismo, Crimes
+  Regras Extras: Libera após Turno 2
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Circulação & Sangue Tóxico
+      Tipo     : Redução de Descanso
+      Efeito   : +1 CMB, +1 VIG
+      Condição : Sempre ativa
+      Texto    : Acelera o fluxo sanguíneo em combate próximo: +1 Combate, +1 Vigor e -15% descanso.
+
+    • Nv.03 | Armas de Sangue Endurecido
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 CMB
+      Condição : Missões de Crimes / Terrorismo
+      Texto    : Forja lâminas letais e envenena alvos de perto: +2 Combate em Crimes/Terrorismo.
+
+    • Nv.05 | Proteção Sanguínea Resistente
+      Tipo     : Imunidade ao 1º Ferimento
+      Efeito   : +2 VIG
+      Condição : Sempre ativa
+      Texto    : Regeneração ligeira e couraça de sangue: ignora o 1º ferimento do turno e +2 Vigor.
+
+    • Nv.10 | Suprema: Herança Divina Materna
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +3 CMB, +2 VIG, +2 INT
+      Condição : Sempre ativa
+      Texto    : A energia divina da mãe desperta e estabiliza o sangue volátil: +3 Combate, +2 Vigor, +2 Intelecto!
+
+------------------------------------------------------------------------------
+
+[ RUPTURA ] — Lucas Mendes
+  ID Interno   : agent_ruptura
+  Função       : Mutante Instável do HR • Energia & Carne
+  Atributos N0 : CMB 1 | VIG 3 | AGI 1 | CAR 0 | INT 1   (OVR: 6)
+  Recrutamento : 550 créditos
+  Preferências : Desastres, Calamidades
+  Regras Extras: Satisfação inicial: 46%
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Casca de Energia Mutante
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +1 VIG
+      Condição : Missões de Desastres / Calamidades
+      Texto    : Sua forma mutante absorve impactos pesados: +1 Vigor em Desastres e Calamidades.
+
+    • Nv.03 | Pulso de Ruptura
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 CMB
+      Condição : Risco Alto / Crítico
+      Texto    : Canaliza a energia instável em ondas de choque defensivas: +2 Combate em ocorrências de risco Alto ou Crítico.
+
+    • Nv.05 | Gratidão do Sobrevivente
+      Tipo     : Bônus de Atributo (Equipe)
+      Efeito   : +1 VIG, +1 CAR
+      Condição : Equipe com 2+ heróis
+      Texto    : Quando acompanhado por colegas, luta para nunca mais machucar inocentes: +1 Vigor e +1 Carisma à equipe.
+
+    • Nv.10 | Suprema: Forma Estabilizada
+      Tipo     : Imunidade ao 1º Ferimento
+      Efeito   : +2 CMB, +3 VIG
+      Condição : Sempre ativa
+      Texto    : Aprende finalmente a domar a dor e a energia do despertar: ignora 1º ferimento do turno, +2 Combate e +3 Vigor.
+
+------------------------------------------------------------------------------
+
+[ SINGULARIDADE ] — Victor Dexter White
+  ID Interno   : agent_singularidade
+  Função       : Dr. White • Cientista Blindado Sem Poderes
+  Atributos N0 : CMB 2 | VIG 1 | AGI 2 | CAR 3 | INT 4   (OVR: 12)
+  Recrutamento : 2100 créditos
+  Preferências : Terrorismo, Desastres, Calamidades
+  Regras Extras: Satisfação inicial: 62% | Libera após Chefão (boss_conde_vlad)
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Preparo Científico
+      Tipo     : Redução de Execução
+      Efeito   : +1 INT | -12% tempo
+      Condição : Sempre ativa
+      Texto    : Sem superpoderes, Dr. White nunca entra sem plano B: reduz tempo de execução em 12% e concede +1 Intelecto à equipe.
+
+    • Nv.03 | Armadura Modular Branca
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 VIG, +1 CMB
+      Condição : Sempre ativa
+      Texto    : Sensores médicos e propulsores estabilizados: +2 Vigor e +1 Combate em qualquer ocorrência.
+
+    • Nv.05 | Rede de Inteligência
+      Tipo     : Bônus de Atributo (Equipe)
+      Efeito   : +2 CAR, +1 INT
+      Condição : Equipe com 2+ heróis
+      Texto    : Carisma e contatos adquiridos nos centros de pesquisa: +2 Carisma e +1 Intelecto à equipe quando em dupla ou trio.
+
+    • Nv.10 | Suprema: Matriz Singularidade
+      Tipo     : Imunidade ao 1º Ferimento
+      Efeito   : +2 INT, +2 CMB, +1 CAR
+      Condição : Sempre ativa
+      Texto    : Auge tecnológico de Victor Dexter White: ignora 1º ferimento do turno e adiciona +2 Intelecto, +2 Combate e +1 Carisma.
+
+------------------------------------------------------------------------------
+
+[ WILDCARD ] — Nathan Rossi
+  ID Interno   : agent_wildcard
+  Função       : Coringa Mimético • Filho de Touchdown & Yatagarasu
+  Atributos N0 : CMB 2 | VIG 2 | AGI 1 | CAR 3 | INT 1   (OVR: 9)
+  Recrutamento : 1850 créditos
+  Preferências : Desastres, Crimes, Calamidades
+  Regras Extras: Satisfação inicial: 56% • Libera após Turno 2 (recrutável a partir do Turno 3)
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Assinatura Curinga
+      Tipo     : Mimetismo de Atributos (Aleatório)
+      Efeito   : Copia atributos básicos de um aliado aleatório despachado no turno
+      Condição : Ter pelo menos 1 aliado despachado junto com ele
+      Texto    : Wildcard armazena as assinaturas energéticas dos heróis despachados no mesmo turno que ele. No fim de cada missão (com 1+ aliado), seu cinto seleciona aleatoriamente uma dessas assinaturas, fazendo com que seus atributos básicos se tornem idênticos aos do aliado selecionado até a próxima missão concluída ou falha.
+
+    • Nv.03 | Ativa: Efeito Dominó
+      Tipo     : Bônus de Atributo (Equipe)
+      Efeito   : +1 nos 2 atributos mais elevados de um aliado aleatório
+      Condição : Equipe com 2+ heróis
+      Texto    : Wildcard toca em um companheiro e reproduz suas características mais marcantes, potencializando temporariamente suas capacidades. Em equipes com 2+ heróis, um aliado aleatório recebe +1 nos seus dois atributos mais elevados durante a missão.
+
+    • Nv.05 | Ativa: Cópia Perfeita
+      Tipo     : Mimetismo de Atributos (Individual)
+      Efeito   : Assume os atributos atuais (CMB/VIG/AGI/CAR/INT) de outro herói (escalação ou reserva)
+      Condição : Pelo menos 1 outro herói disponível no elenco ou reserva
+      Texto    : Wildcard reproduz completamente a estrutura de atributos de outra pessoa, assumindo temporariamente os mesmos valores atuais de CMB, VIG, AGI, CAR e INT do alvo. Pode copiar personagens que estejam escalados ou na reserva.
+
+    • Nv.10 | Suprema: Todos por Um
+      Tipo     : Bônus de Atributo (Equipe)
+      Efeito   : +1 em todos os atributos de todos os aliados (4+ heróis: +2 nos 2 maiores de cada integrante)
+      Condição : Equipe com 2+ heróis
+      Texto    : Wildcard libera simultaneamente os padrões de poder armazenados em seu cinto. Todos os aliados recebem +1 em todos os atributos durante a missão; em equipes com 4 ou mais heróis, o bônus aumenta para +2 nos dois atributos mais elevados de cada integrante.
+
+------------------------------------------------------------------------------
+
+[ SPECTRA ] — Yukari Rossi
+  ID Interno   : agent_spectra
+  Função       : Telecinética Tática • Filha de Touchdown & Yatagarasu
+  Atributos N0 : CMB 2 | VIG 1 | AGI 2 | CAR 2 | INT 2   (OVR: 9)
+  Recrutamento : 1850 créditos
+  Preferências : Crimes, Terrorismo, Calamidades
+  Regras Extras: Satisfação inicial: 60% • Libera após Turno 2 (recrutável a partir do Turno 3) • Especialista contra Chefes
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Leitura Cognitiva
+      Tipo     : Antecipação (Probabilidade)
+      Efeito   : +10% chance de sucesso (Chefes: +12% Crítico/+20% res. Stun equipe, +15% Esquiva)
+      Condição : Qualquer missão com risco de falha
+      Texto    : Spectra interpreta pensamentos e intenções alheias, antecipando ameaças antes que aconteçam: +10% de chance de sucesso em qualquer missão com risco de falha (e antecipa golpes de Chefes na Aeronave).
+
+    • Nv.03 | Ativa: Supressão Telecinética
+      Tipo     : Penalidade (Inimigo)
+      Efeito   : -2 CMB e -1 AGI dos inimigos (Chefes: reduz dano/velocidade + arremesso -22% ATB)
+      Condição : Missões de combate (Crimes/Terrorismo/Calamidades) ou Chefes
+      Texto    : Utilizando sua telecinese, Spectra restringe movimentos ofensivos e mobilidade dos adversários em missões de combate ou confrontos contra chefes: inimigos sofrem -2 Combate e -1 Agilidade.
+
+    • Nv.05 | Ativa: Campo de Contenção
+      Tipo     : Proteção (Equipe)
+      Efeito   : +2 VIG e +1 CMB para toda a equipe (Chefes: +22 Escudo inicial + renovação periódica)
+      Condição : Equipe com 2+ heróis
+      Texto    : Spectra cria um campo telecinético ao redor dos companheiros, desviando projéteis e amortecendo impactos: +2 Vigor e +1 Combate para toda a equipe (2+ heróis) e escudo telecinético contra Chefes.
+
+    • Nv.10 | Suprema: Controle Absoluto
+      Tipo     : Controle de Campo (Inimigo / Equipe)
+      Efeito   : +2 INT e +2 CMB à equipe; inimigos sofrem -2 CMB e -2 AGI (Chefes: +Vulnerável e -12% dano sofrido)
+      Condição : Combates contra chefes ou missões de risco Alto / Crítico
+      Texto    : Spectra domina todo o ambiente em combates contra chefes ou missões de alto risco: a equipe recebe +2 Intelecto e +2 Combate enquanto os inimigos sofrem -2 Combate e -2 Agilidade.
+
+------------------------------------------------------------------------------
+
+
+==============================================================================
+  CAMPANHA OS PIORES (10 HERÓIS)
+==============================================================================
+
+[ LATEX MAN ] — Rogério Virgulino
+  ID Interno   : agent_latex
+  Função       : Herói Maleável Inconveniente
+  Atributos N0 : CMB 1 | VIG 2 | AGI 1 | CAR 1 | INT 0   (OVR: 5)
+  Recrutamento : 950 créditos
+  Preferências : Crimes
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Transformações "Sugestivas"
+      Tipo     : Penalidade de Má Fama (Multidão)
+      Efeito   : +1 AGI | -4% chance
+      Condição : Sempre ativa
+      Texto    : Sua elasticidade dá +1 Agilidade, mas sua má fama aplica -4% de chance em ocorrências de multidão/resgate (até atingir Nv.5).
+
+    • Nv.03 | Corpo de Látex
+      Tipo     : Imunidade ao 1º Ferimento
+      Efeito   : -15% descanso
+      Condição : Sempre ativa
+      Texto    : Absorve impactos elásticos e ignora o primeiro ferimento que sofreria no turno.
+
+    • Nv.05 | Herói Improvável
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 CMB, +2 VIG
+      Condição : Sempre ativa
+      Texto    : Finalmente conquista algum respeito: +2 Combate, +2 Vigor (anulando a má fama).
+
+    • Nv.10 | Suprema: Polímero Indestrutível
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +3 VIG, +2 AGI
+      Condição : Sempre ativa
+      Texto    : Domínio total do corpo elástico sem constranger o público: +3 Vigor, +2 Agilidade.
+
+------------------------------------------------------------------------------
+
+[ PEDRO PEDREIRO ] — Pedro Martins
+  ID Interno   : agent_pedro
+  Função       : Mestre da Secagem Rápida
+  Atributos N0 : CMB 0 | VIG 2 | AGI 0 | CAR 2 | INT 0   (OVR: 4)
+  Recrutamento : 900 créditos
+  Preferências : Desastres
+  Regras Extras: Satisfação inicial: 52%
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Secagem Instantânea de Cimento
+      Tipo     : Redução de Execução
+      Efeito   : +2 VIG | -18% tempo
+      Condição : Missões de Desastres
+      Texto    : Em Desastres, contém estruturas e vazamentos: +2 Vigor e -18% tempo de execução.
+
+    • Nv.03 | Dor do Trabalhador
+      Tipo     : Bônus Plano de Chance (%)
+      Efeito   : +5% chance
+      Condição : Sempre ativa
+      Texto    : Compartilha a dor dos colegas e alivia o peso da equipe: +5% de chance e reduz fadiga.
+
+    • Nv.05 | Reconhecimento Merecido
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 VIG, +2 CAR
+      Condição : Sempre ativa
+      Texto    : Finalmente valorizado pela VICA: +2 Vigor, +2 Carisma em qualquer ocorrência!
+
+    • Nv.10 | Suprema: Muralha do Trabalhador
+      Tipo     : Bônus de Atributo (Equipe)
+      Efeito   : +3 VIG, +2 CAR
+      Condição : Sempre ativa
+      Texto    : Erge estruturas sólidas instantâneas e compartilha coragem: +3 Vigor, +2 Carisma à equipe.
+
+------------------------------------------------------------------------------
+
+[ ZUMBI ESPECÍFICO ] — Michel Teló
+  ID Interno   : agent_zumbi
+  Função       : Anomalia do Caos Ambulante
+  Atributos N0 : CMB 1 | VIG 1 | AGI 0 | CAR 0 | INT 0   (OVR: 2)
+  Recrutamento : 850 créditos
+  Preferências : Calamidades, Crimes
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Coincidência Extremamente Específica
+      Tipo     : Caos em Baixa Cobertura (<65%)
+      Efeito   : +14% chance
+      Condição : Sempre ativa
+      Texto    : Quando a cobertura da equipe é baixa (<65%), um acaso bizarro soma +14% de chance inexplicável!
+
+    • Nv.03 | Corpo Morto-Vivo
+      Tipo     : Imunidade ao 1º Ferimento
+      Efeito   : -20% descanso
+      Condição : Sempre ativa
+      Texto    : Por ser um zumbi, ignora o primeiro ferimento do turno e reduz próprio descanso em 20%.
+
+    • Nv.05 | Anomalia Estatística Pura
+      Tipo     : Bônus Plano de Chance (%)
+      Efeito   : +12% chance
+      Condição : Sempre ativa
+      Texto    : O universo simplesmente desiste de fazer sentido ao redor dele: +12% de chance plana!
+
+    • Nv.10 | Suprema: Evento de 1 em 1 Bilhão
+      Tipo     : Bônus Plano de Chance (%)
+      Efeito   : +20% chance
+      Condição : Sempre ativa
+      Texto    : Um meteoro de borracha resolve o problema por acidente: +20% de chance plana em qualquer crise!
+
+------------------------------------------------------------------------------
+
+[ VLADIMPALA ] — Vladimpala
+  ID Interno   : agent_vladimpala
+  Função       : Vampiro Alcoólatra (Skol Beats)
+  Atributos N0 : CMB 2 | VIG 2 | AGI 2 | CAR 1 | INT 0   (OVR: 7)
+  Recrutamento : 1050 créditos
+  Preferências : Terrorismo, Crimes
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Sóbrio pelo Sangue
+      Tipo     : Sóbrio vs. Bêbado (Vladimpala)
+      Efeito   : Efeito especial
+      Condição : Sempre ativa
+      Texto    : Quando sóbrio (após consumir sangue na Base), desperta seu poder vampírico: +3 CMB, +2 AGI, +2 CAR! (Bêbado: -6% chance).
+
+    • Nv.03 | Forma de Morcegos
+      Tipo     : Redução de Deslocamento
+      Efeito   : -20% tempo
+      Condição : Sempre ativa
+      Texto    : Mesmo meio tonto, voa rápido: reduz tempo de deslocamento da equipe em 20%.
+
+    • Nv.05 | Lorde das Sombras (Funcional)
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 CMB, +2 VIG
+      Condição : Sempre ativa
+      Texto    : Desperta seu sangue ancestral: +2 Combate, +2 Vigor.
+
+    • Nv.10 | Suprema: Monarca da Noite
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +3 CMB, +2 AGI, +2 CAR
+      Condição : Sempre ativa
+      Texto    : Domínio vampírico pleno com hipnose em massa: +3 Combate, +2 Agilidade, +2 Carisma.
+
+------------------------------------------------------------------------------
+
+[ HEADSHOT ] — Robson Junior
+  ID Interno   : agent_headshot
+  Função       : Gênio Incompreendido ("Mindset")
+  Atributos N0 : CMB 0 | VIG 0 | AGI 0 | CAR 0 | INT 3   (OVR: 3)
+  Recrutamento : 950 créditos
+  Preferências : Crimes, Desastres
+  Regras Extras: Satisfação inicial: 48%
+
+  HABILIDADES:
+    • Nv.01 | Passiva: "Meu Nome é Mindset!"
+      Tipo     : Cobre Lacuna de Atributo da Equipe
+      Efeito   : +1 na maior lacuna
+      Condição : No Slot 2+
+      Texto    : No Slot 2+ (fora da linha de frente), usa seu QI elevado para compensar +1 na maior lacuna da equipe.
+
+    • Nv.03 | Cálculo Sob Bullying
+      Tipo     : Redução de Execução
+      Efeito   : +2 INT | -15% tempo
+      Condição : Sempre ativa
+      Texto    : Ganha +2 Intelecto e reduz tempo de execução em 15% em qualquer ocorrência.
+
+    • Nv.05 | Mente Tática
+      Tipo     : Bônus de Atributo (Equipe)
+      Efeito   : +2 INT
+      Condição : Sempre ativa
+      Texto    : Prova que é o cérebro da equipe: +2 Intelecto à equipe!
+
+    • Nv.10 | Suprema: Intelecto Nível Gênio
+      Tipo     : Bônus de Atributo (Equipe)
+      Efeito   : +3 INT, +1 CMB
+      Condição : Sempre ativa
+      Texto    : Todos finalmente o chamam de Mindset: +3 Intelecto, +1 Combate à equipe.
+
+------------------------------------------------------------------------------
+
+[ GIGANTE CORNÉLIO ] — Cornélio de Souza
+  ID Interno   : agent_cornelio
+  Função       : Tirano de 30 Centímetros
+  Atributos N0 : CMB 0 | VIG 0 | AGI 2 | CAR 1 | INT 1   (OVR: 4)
+  Recrutamento : 750 créditos
+  Preferências : Crimes
+
+  HABILIDADES:
+    • Nv.01 | Passiva: "N-Não Me Elogie!"
+      Tipo     : Redução de Execução
+      Efeito   : +1 AGI | -10% tempo
+      Condição : Sempre ativa
+      Texto    : Pequeno demais para ser acertado facilmente: +1 Agilidade e reduz tempo de execução em 10%.
+
+    • Nv.03 | Acesso de 30 Centímetros
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 INT
+      Condição : Missões de Crimes / Desastres
+      Texto    : Entra por frestas e dutos impossíveis: +2 Intelecto em Crimes e Desastres.
+
+    • Nv.05 | Domínio de Criaturas Menores
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 CAR
+      Condição : Sempre ativa
+      Texto    : Recruta enxames e animais pequenos da cidade: +2 Carisma.
+
+    • Nv.10 | Suprema: Ego Colossal de 30cm
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +3 AGI, +2 CAR
+      Condição : Sempre ativa
+      Texto    : Finalmente provando que tamanho não importa: +3 Agilidade, +2 Carisma!
+
+------------------------------------------------------------------------------
+
+[ ESPREMEDOR ] — Jeremy Sniles
+  ID Interno   : agent_espremedor
+  Função       : Mestre dos Dedões Gigantes
+  Atributos N0 : CMB 1 | VIG 1 | AGI 0 | CAR 2 | INT 0   (OVR: 4)
+  Recrutamento : 780 créditos
+  Preferências : Crimes, Desastres
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Dedão Telescópico
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +1 CMB, +1 CAR
+      Condição : Sempre ativa
+      Texto    : Desconcerta vilões que subestimam o poder ridículo dele: +1 Combate e +1 Carisma.
+
+    • Nv.03 | Pressão de Cravo
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 CMB
+      Condição : Missões de Crimes / Terrorismo
+      Texto    : Imobiliza alvos com pinça gigante de dedões: +2 Combate em Crimes e Terrorismo.
+
+    • Nv.05 | "Me Levem a Sério!"
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 VIG
+      Condição : Sempre ativa
+      Texto    : Determinação genuína inspira o grupo: +2 Vigor.
+
+    • Nv.10 | Suprema: Respeito Esmagador
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +3 CMB, +2 VIG
+      Condição : Sempre ativa
+      Texto    : Ninguém ri mais do Espremedor: +3 Combate, +2 Vigor!
+
+------------------------------------------------------------------------------
+
+[ REMIX ] — Carmen Tulipp
+  ID Interno   : agent_remix
+  Função       : Voz Supersônica Gaguejante
+  Atributos N0 : CMB 1 | VIG 1 | AGI 1 | CAR 1 | INT 1   (OVR: 5)
+  Recrutamento : 820 créditos
+  Preferências : Desastres, Crimes
+  Regras Extras: Libera após Turno 2
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Gagueira Rítmica
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +1 CAR
+      Condição : Sempre ativa
+      Texto    : As sílabas repetidas criam pulsos acústicos imprevisíveis: +1 Carisma.
+
+    • Nv.03 | Eco Entrecortado
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 CMB, +1 AGI
+      Condição : Sempre ativa
+      Texto    : Usa rimas curtas para soltar rajadas sônicas parciais: +2 Combate e +1 Agilidade.
+
+    • Nv.05 | Treino de Fonoaudiologia
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 CMB
+      Condição : Sempre ativa
+      Texto    : Consegue emplacar frases curtas sob pressão: +2 Combate.
+
+    • Nv.10 | Suprema: FRASE COMPLETA SUPERSÔNICA!
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +4 CMB, +2 CAR
+      Condição : Sempre ativa
+      Texto    : Carmen pronuncia uma frase inteira sem gaguejar — onda acústica colossal: +4 Combate, +2 Carisma!
+
+------------------------------------------------------------------------------
+
+[ E.R.V.A.S. ] — Ernesto Raimundo Venceslau Armando da Silva
+  ID Interno   : agent_ervas
+  Função       : Colosso & Maya (Papagaia Telepata)
+  Atributos N0 : CMB 2 | VIG 2 | AGI 0 | CAR 0 | INT 0   (OVR: 4)
+  Recrutamento : 850 créditos
+  Preferências : Desastres, Terrorismo
+  Regras Extras: Libera após Turno 4 | Recusa ir em missão / conversar com mulheres
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Maya, Papagaia Telepata
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +1 INT, +1 CAR
+      Condição : Sempre ativa
+      Texto    : Maya traduz as intenções gentis de Ernesto: +1 Intelecto e +1 Carisma em equipe.
+
+    • Nv.03 | Muralha "E.R.V.A.S.!"
+      Tipo     : Imunidade ao 1º Ferimento
+      Efeito   : +2 VIG
+      Condição : Sempre ativa
+      Texto    : Bloqueia ameaças com o próprio corpo: +2 Vigor e ignora o 1º ferimento do turno.
+
+    • Nv.05 | Conselho da Maya
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 CMB, +2 VIG
+      Condição : Sempre ativa
+      Texto    : Encorajado pela papagaia Maya, dá tudo de si: +2 Combate, +2 Vigor.
+
+    • Nv.10 | Suprema: "E.R.V.A.S.!!" ABSOLUTO
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +3 CMB, +3 VIG
+      Condição : Sempre ativa
+      Texto    : Supera seus medos para proteger o time inteiro: +3 Combate, +3 Vigor!
+
+------------------------------------------------------------------------------
+
+[ FOCO TOTAL ] — Luke Kennet
+  ID Interno   : agent_focototal
+  Função       : Raio Desintegrador Vesgo
+  Atributos N0 : CMB 1 | VIG 0 | AGI 2 | CAR 0 | INT 1   (OVR: 4)
+  Recrutamento : 840 créditos
+  Preferências : Terrorismo, Calamidades
+  Regras Extras: Libera após Turno 5
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Visão Periférica Dupla
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +1 AGI, +1 INT
+      Condição : Sempre ativa
+      Texto    : Cada olho vigia um lado do quarteirão: +1 Agilidade e +1 Intelecto.
+
+    • Nv.03 | Feixe Acidental
+      Tipo     : Caos em Baixa Cobertura (<65%)
+      Efeito   : +14% chance
+      Condição : Sempre ativa
+      Texto    : Quando a cobertura é baixa (<65%), os olhos alinham por 1 segundo e pulverizam o obstáculo!
+
+    • Nv.05 | Óculos Prismáticos da VICA
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +3 CMB
+      Condição : Missões de Terrorismo / Calamidades
+      Texto    : Lentes experimentais canalizam os feixes: +3 Combate em Terrorismo e Calamidades.
+
+    • Nv.10 | Suprema: ALINHAMENTO OCULAR PERFEITO
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +5 CMB
+      Condição : Sempre ativa
+      Texto    : Ambos os olhos convergem no alvo — desintegração pura: +5 Combate!
+
+------------------------------------------------------------------------------
+
+
+==============================================================================
+  EXTRAS / RECRUTÁVEIS ESPECIAIS (4 HERÓIS)
+==============================================================================
+
+[ FROSTBITE ] — Carlos Praça
+  ID Interno   : agent_frostbite
+  Função       : Acrobata das Teias de Gelo
+  Atributos N0 : CMB 2 | VIG 2 | AGI 4 | CAR 1 | INT 1   (OVR: 10)
+  Recrutamento : 1850 créditos
+  Preferências : Desastres, Crimes
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Sentido Glacial
+      Tipo     : Imunidade ao 1º Ferimento
+      Efeito   : +1 AGI
+      Condição : Sempre ativa
+      Texto    : Arrepio súbito avisa perigos milissegundos antes: ignora 1º ferimento do turno e ganha +1 Agilidade.
+
+    • Nv.03 | Lançador de Linhas de Gelo
+      Tipo     : Redução de Deslocamento
+      Efeito   : +1 AGI | -22% tempo
+      Condição : Sempre ativa
+      Texto    : Balança entre prédios com cabos de gelo instantâneo: -22% deslocamento da equipe e +1 Agilidade.
+
+    • Nv.05 | Casulo de Teia Criogênica
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 CMB, +1 VIG
+      Condição : Missões de Desastres / Crimes
+      Texto    : Imobiliza criminosos e estabiliza escombros com redes de gelo sólido: +2 Combate e +1 Vigor em Crimes/Desastres.
+
+    • Nv.10 | Suprema: Grande Responsabilidade Gélida
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 CMB, +3 AGI
+      Condição : Sempre ativa
+      Texto    : Cobre o quarteirão inteiro com teias de gelo acrobáticas: +2 Combate, +3 Agilidade.
+
+------------------------------------------------------------------------------
+
+[ MIST SHOT ] — Artemis Willians
+  ID Interno   : agent_mistshot
+  Função       : Atiradora Criocinética
+  Atributos N0 : CMB 3 | VIG 1 | AGI 2 | CAR 1 | INT 2   (OVR: 9)
+  Recrutamento : 1750 créditos
+  Preferências : Crimes, Terrorismo
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Precisão Cirúrgica
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 CMB
+      Condição : No Slot 2+
+      Texto    : No Slot 2+ (Retaguarda), dispara projéteis de gelo: +2 Combate.
+
+    • Nv.03 | Mente de Estrategista
+      Tipo     : Redução de Execução
+      Efeito   : +1 INT | -15% tempo
+      Condição : Sempre ativa
+      Texto    : Revela pontos fracos do terreno: +1 Intelecto e -15% tempo de execução.
+
+    • Nv.05 | Munição Congelante
+      Tipo     : Bônus de Atributo (Equipe)
+      Efeito   : +1 CMB
+      Condição : Sempre ativa
+      Texto    : Equipa aliados com gelo endurecido: +1 Combate à equipe.
+
+    • Nv.10 | Suprema: Disparo Zero Absoluto
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +3 CMB, +2 INT
+      Condição : Sempre ativa
+      Texto    : Tiro criogênico perfeito calculado 8 jogadas à frente: +3 Combate, +2 Intelecto.
+
+------------------------------------------------------------------------------
+
+[ ZAP ] — Zero Ollson
+  ID Interno   : agent_zap
+  Função       : Relâmpago Hiperativo
+  Atributos N0 : CMB 2 | VIG 1 | AGI 3 | CAR 1 | INT 1   (OVR: 8)
+  Recrutamento : 1450 créditos
+  Preferências : Desastres, Crimes
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Sinapses Aceleradas
+      Tipo     : Redução de Deslocamento
+      Efeito   : +1 AGI | -20% tempo
+      Condição : Sempre ativa
+      Texto    : Zoomies elétricos reduzem o deslocamento da equipe em 20% e dão +1 Agilidade.
+
+    • Nv.03 | Piada no Momento Certo
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 CAR
+      Condição : Missões de Crimes / Desastres
+      Texto    : Desconcerta inimigos com piadocas: +2 Carisma em Crimes e Desastres.
+
+    • Nv.05 | Tempestade Elétrica
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 CMB, +1 AGI
+      Condição : Sempre ativa
+      Texto    : Invoca chuva e trovões: +2 Combate, +1 Agilidade.
+
+    • Nv.10 | Suprema: Circuito Atmosférico
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +3 AGI, +2 CMB
+      Condição : Sempre ativa
+      Texto    : Aceleração elétrica máxima: +3 Agilidade, +2 Combate.
+
+------------------------------------------------------------------------------
+
+[ REAVER ] — Reaver
+  ID Interno   : agent_reaver
+  Função       : Predador Alienígena Adaptativo
+  Atributos N0 : CMB 5 | VIG 4 | AGI 3 | CAR 0 | INT 1   (OVR: 13)
+  Recrutamento : 2400 créditos
+  Preferências : Calamidades, Terrorismo
+  Regras Extras: Libera após Chefão (boss_reaver) | Escala OVR +2 acima da equipe
+
+  HABILIDADES:
+    • Nv.01 | Passiva: Carapaça Adaptativa
+      Tipo     : Redução de Descanso
+      Efeito   : +1 VIG
+      Condição : Sempre ativa
+      Texto    : Placas quitinosas evoluídas absorvem golpes: +1 Vigor e reduz próprio descanso em 20%.
+
+    • Nv.03 | Cauda Lâmina de Carapaça
+      Tipo     : Bônus de Atributo (Pessoal)
+      Efeito   : +2 CMB
+      Condição : Missões de Calamidades / Terrorismo / Crimes
+      Texto    : Ataque letal com a cauda articulada: +2 Combate em Calamidades, Terrorismo e Crimes.
+
+    • Nv.05 | Instintos de Caçador
+      Tipo     : Redução de Deslocamento
+      Efeito   : +2 AGI | -18% tempo
+      Condição : Contra Ameaça Super-Humana
+      Texto    : Fareja presas e antecipa ataques: -18% deslocamento e +2 Agilidade contra ameaças super-humanas.
+
+    • Nv.10 | Suprema: Evolução Consciente
+      Tipo     : Imunidade ao 1º Ferimento
+      Efeito   : +3 CMB, +2 VIG
+      Condição : Sempre ativa
+      Texto    : Reaver aprende a canalizar seu DNA predador para proteger humanos: ignora 1º ferimento, +3 Combate, +2 Vigor.
+
+------------------------------------------------------------------------------
+

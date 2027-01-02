@@ -30,11 +30,13 @@ import {
   type AutobattleEvent,
   type AutobattleInput,
   type AutobattleResult,
+  type BasicAttackConfig,
   type BattleRole,
   type BattleUnitInitialSnapshot,
   type HeroBattlePerformance,
   type HeroBattleProfile,
   type HeroSkillConfig,
+  type HeroUltimateConfig,
   type ProjectileStyle,
   type UltimateCondition,
 } from '../types';
@@ -45,9 +47,54 @@ const ARENA_MAX_X = 294;
 const ARENA_MIN_Y = 64;
 const ARENA_MAX_Y = 152;
 
+interface QueuedBurstShot {
+  fireAtTick: number;
+  damagePct: number;
+  projectileStyle?: ProjectileStyle;
+  defShred?: BasicAttackConfig['defShred'];
+  slow?: BasicAttackConfig['slow'];
+}
+
+interface ActiveBossDot {
+  id: string;
+  sourceId: string;
+  label: string;
+  dps: number;
+  stacks: number;
+  maxStacks: number;
+  timer: number;
+  tickAccum: number;
+}
+
+interface ActiveDeathZone {
+  ownerId: string;
+  x: number;
+  y: number;
+  radius: number;
+  timer: number;
+  dmgTickAccum: number;
+  markTickAccum: number;
+  dmgPct: number;
+  tickIntervalSec: number;
+  marksPerSec: number;
+  atkDebuffPct: number;
+  lifestealPct: number;
+}
+
 interface SimHero {
   agent: AgentState;
   profile: HeroBattleProfile;
+  basicAttack: BasicAttackConfig;
+  basicDamageScale: number;
+  canApplyDeathMarks: boolean;
+  comboStep: number;
+  elementalIdx: number;
+  missPityCount: number;
+  burstQueue: QueuedBurstShot[];
+  spectralFormTimer: number;
+  shoveCastTimer: number;
+  shovePendingUlt: HeroUltimateConfig | null;
+  bossBasicMissChance: number;
   id: string;
   name: string;
   codename: string;
@@ -130,11 +177,35 @@ interface SimBoss {
   aoeName: string;
   aoeStunSec: number;
   stunTimer: number;
+  rootTimer: number;
   debuffAtkPct: number;
   debuffSpeedPct: number;
   debuffTimer: number;
   /** Marca da Jogada Ensaiada (Touchdown Nv.05): aliados causam +24% dano no alvo marcado por 4s */
   markedTimer: number;
+  /** Marca da Morte (Shinigami Girl): máx. 5 marcas, 5s, +2% dano Sofia/marca */
+  deathMarks: number;
+  deathMarkTimer: number;
+  activeDots: ActiveBossDot[];
+  basicSlowStacks: number;
+  basicSlowPctPerStack: number;
+  basicSlowTimer: number;
+  basicSlowAtkToo: boolean;
+  bossAtkSpeedSlowPct: number;
+  bossAtkSpeedSlowTimer: number;
+  defShredStacks: number;
+  defShredPctPerStack: number;
+  defShredTimer: number;
+  scannedVulnPct: number;
+  scannedVulnTimer: number;
+  rangedVulnPct: number;
+  rangedVulnTimer: number;
+  allyCritVulnPct: number;
+  allyCritVulnTimer: number;
+  zumbiAtkDebuffPct: number;
+  zumbiAtkDebuffTimer: number;
+  pedroRootInternalCd: number;
+  frostFreezeInternalCd: number;
   phase2: boolean;
   enraged: boolean;
   enrageStacks: number;
@@ -203,9 +274,16 @@ function checkUltimateCondition(
   heroes: readonly SimHero[],
   boss: SimBoss,
   timeSec: number,
+  bossChargingAoe: boolean,
 ): boolean {
   const alive = heroes.filter((h) => h.alive);
   switch (cond) {
+    case 'sofia_decreto': {
+      const ultRange = hero.profile.ultimate.range ?? 120;
+      if (dist(hero.x, hero.y, boss.x, boss.y) > ultRange + 12) return false;
+      if (timeSec >= 40) return true;
+      return (boss.phase2 || bossChargingAoe) && boss.deathMarks >= 2;
+    }
     case 'boss_phase2':
       return boss.phase2 || timeSec >= 20;
     case 'boss_below_65':
@@ -282,6 +360,9 @@ export function runAutobattleSimulation(input: AutobattleInput): AutobattleResul
     ),
   );
   const hasSofiaInTeam = teamAgents.some((a) => a.id === 'agent_sofia');
+  const sofiaDeathMarkSystemActive = teamAgents.some(
+    (a) => a.id === 'agent_sofia' && (a.level >= 1 || ignoreLocks),
+  );
   const hasSpectraRead = teamAgents.some(
     (a) => a.id === 'agent_spectra' && (a.level >= 1 || ignoreLocks),
   );
@@ -425,25 +506,40 @@ export function runAutobattleSimulation(input: AutobattleInput): AutobattleResul
     const moveSpeedMult = (hasEddiePassive ? 1.18 : 1) * (hasOtherSpeedPassive ? 1.1 : 1);
     const atkSpeedPassiveMult = hasEddiePassive ? 1.15 : 1;
     const speed = Math.round((profile.baseSpeed + stats.agility * 2.6) * moveSpeedMult);
+
+    // Determinar o ataque básico efetivo:
+    // - Wildcard: no início da luta copia o básico de um aliado aleatório (padrão e efeito) com 85% da força (sem marcas da Sofia!)
+    // - Touchdown Nv.01: copia o básico do aliado de maior afinidade (sem marcas da Sofia!)
+    let effectiveBasic: BasicAttackConfig = { ...profile.basicAttack };
+    let basicDamageScale = 1.0;
+
+    if (agent.id === 'agent_wildcard' && effectiveBasic.copyRandomAllyBasicScale && teamAgents.length >= 2) {
+      const otherAllies = teamAgents.filter((a) => a.id !== 'agent_wildcard');
+      if (otherAllies.length > 0) {
+        const pickedAlly = otherAllies[Math.floor(rng() * otherAllies.length)] ?? otherAllies[0];
+        const allyProf = getHeroBattleProfile(pickedAlly.id);
+        effectiveBasic = {
+          ...allyProf.basicAttack,
+          appliesDeathMark: false, // Mimetismo copia o combo e o Getsuga, mas SEM marcas da Sofia!
+        };
+        basicDamageScale = profile.basicAttack.copyRandomAllyBasicScale ?? 0.85;
+      }
+    } else if (agent.id === 'agent_nick' && nickCopiedBasicProfile) {
+      effectiveBasic = {
+        ...nickCopiedBasicProfile.basicAttack,
+        appliesDeathMark: false, // Mimetismo copia o combo e o Getsuga, mas SEM marcas da Sofia!
+      };
+    }
+
     const attackCooldown = clamp(
-      profile.attackCooldown / ((1 + stats.agility * 0.028) * atkSpeedPassiveMult),
-      0.48,
-      1.35,
+      effectiveBasic.interval / ((1 + stats.agility * 0.014) * atkSpeedPassiveMult),
+      0.32,
+      2.2,
     );
 
-    // Touchdown Nv.01 copia também o ataque básico (alcance & projétil) do aliado de maior afinidade!
-    const copiedRanged =
-      agent.id === 'agent_nick' && nickCopiedBasicProfile
-        ? nickCopiedBasicProfile.papel === 'ranged' || nickCopiedBasicProfile.papel === 'suporte'
-        : profile.papel === 'ranged' || profile.papel === 'suporte';
-    const effectiveRange =
-      agent.id === 'agent_nick' && nickCopiedBasicProfile
-        ? Math.max(profile.range, nickCopiedBasicProfile.range)
-        : profile.range;
-    const effectiveBasicProj =
-      agent.id === 'agent_nick' && nickCopiedBasicProfile
-        ? nickCopiedBasicProfile.projectileStyle
-        : profile.projectileStyle;
+    const copiedRanged = effectiveBasic.ranged;
+    const effectiveRange = effectiveBasic.range;
+    const effectiveBasicProj = effectiveBasic.projectileStyle ?? profile.projectileStyle;
 
     const bucket = roleBuckets[profile.papel];
     const roleIdx = Math.max(0, bucket.indexOf(agent.id));
@@ -461,10 +557,22 @@ export function runAutobattleSimulation(input: AutobattleInput): AutobattleResul
     const hasSkill2 = ignoreLocks || agent.level >= 5;
     const hasUltimate = ignoreLocks || agent.level >= 10;
     const zumbiHasRevive = agent.id === 'agent_zumbi' && (ignoreLocks || agent.level >= 3);
+    const sofiaHasPassive = agent.id === 'agent_sofia' && (ignoreLocks || agent.level >= 1);
 
     return {
       agent,
       profile,
+      basicAttack: effectiveBasic,
+      basicDamageScale,
+      canApplyDeathMarks: sofiaHasPassive && Boolean(effectiveBasic.appliesDeathMark),
+      comboStep: 0,
+      elementalIdx: 0,
+      missPityCount: 0,
+      burstQueue: [],
+      spectralFormTimer: 0,
+      shoveCastTimer: 0,
+      shovePendingUlt: null,
+      bossBasicMissChance: effectiveBasic.bossBasicMissAgainstMePct ?? 0,
       id: agent.id,
       name: agent.name,
       codename: agent.codename,
@@ -531,9 +639,12 @@ export function runAutobattleSimulation(input: AutobattleInput): AutobattleResul
         0.88,
       ),
       tauntWeight: profile.papel === 'tanque' ? 3.2 : profile.papel === 'melee' ? 1.4 : 0.75,
-      lifestealRatio: unlockedIds.has('sofia_transformacao_ceifador') ? 0.2 : 0,
+      // Removido o roubo de vida passivo antigo de 20% da Sofia: agora só no básico (10%) e na zona (30%)!
+      lifestealRatio: 0,
       deathSaveAvailable:
-        hasFirstImmunity || Boolean(nickMimic?.copiedInjuryImmunity && agent.id === 'agent_nick'),
+        sofiaHasPassive ||
+        hasFirstImmunity ||
+        Boolean(nickMimic?.copiedInjuryImmunity && agent.id === 'agent_nick'),
       alive: true,
       flankAngle,
       damageDealt: 0,
@@ -574,10 +685,33 @@ export function runAutobattleSimulation(input: AutobattleInput): AutobattleResul
     aoeName: bossProfile.aoeName,
     aoeStunSec: bossProfile.aoeStunSec,
     stunTimer: 0,
+    rootTimer: 0,
     debuffAtkPct: 0,
     debuffSpeedPct: 0,
     debuffTimer: 0,
     markedTimer: 0,
+    deathMarks: 0,
+    deathMarkTimer: 0,
+    activeDots: [],
+    basicSlowStacks: 0,
+    basicSlowPctPerStack: 0,
+    basicSlowTimer: 0,
+    basicSlowAtkToo: false,
+    bossAtkSpeedSlowPct: 0,
+    bossAtkSpeedSlowTimer: 0,
+    defShredStacks: 0,
+    defShredPctPerStack: 0,
+    defShredTimer: 0,
+    scannedVulnPct: 0,
+    scannedVulnTimer: 0,
+    rangedVulnPct: 0,
+    rangedVulnTimer: 0,
+    allyCritVulnPct: 0,
+    allyCritVulnTimer: 0,
+    zumbiAtkDebuffPct: 0,
+    zumbiAtkDebuffTimer: 0,
+    pedroRootInternalCd: 0,
+    frostFreezeInternalCd: 0,
     phase2: false,
     enraged: false,
     enrageStacks: 0,
@@ -646,6 +780,7 @@ export function runAutobattleSimulation(input: AutobattleInput): AutobattleResul
   let stunsSuffered = 0;
   let trinityDied = false;
   let activeTelegraph: ActiveAoeTelegraph | null = null;
+  const deathZoneRef: { current: ActiveDeathZone | null } = { current: null };
 
   const pushLegacy = (
     actorId: string,
@@ -698,19 +833,263 @@ export function runAutobattleSimulation(input: AutobattleInput): AutobattleResul
     `Esquadrão de ${heroes.length} herói(s) desembarcou em ${bossProfile.arena.name} contra ${boss.name} "${boss.codename}" (Seed #${input.seed}).`,
   );
 
+  const applyDeathMarkToBoss = (
+    tick: number,
+    timeSec: number,
+    sourceId: string,
+    amount = 1,
+  ): void => {
+    if (!sofiaDeathMarkSystemActive || boss.hp <= 0) return;
+    boss.deathMarks = Math.min(5, boss.deathMarks + amount);
+    boss.deathMarkTimer = 5.0;
+    events.push({
+      tick,
+      timeSec,
+      type: 'status',
+      sourceId,
+      targetId: boss.id,
+      status: 'death_marks',
+      stacks: boss.deathMarks,
+      durationSec: 5.0,
+      label: `☠ MARCA ${boss.deathMarks}/5`,
+      x: round1(boss.x),
+      y: round1(boss.y),
+    });
+  };
+
+  const consumeDeathMarks = (
+    tick: number,
+    timeSec: number,
+    sourceId: string,
+  ): number => {
+    const consumed = boss.deathMarks;
+    if (consumed <= 0) return 0;
+    boss.deathMarks = 0;
+    boss.deathMarkTimer = 0;
+    events.push({
+      tick,
+      timeSec,
+      type: 'status',
+      sourceId,
+      targetId: boss.id,
+      status: 'death_marks',
+      stacks: 0,
+      label: `☠ CONSUMIU ${consumed} MARCA(S)`,
+      x: round1(boss.x),
+      y: round1(boss.y),
+    });
+    return consumed;
+  };
+
+  const pushBoss = (
+    tick: number,
+    timeSec: number,
+    fromX: number,
+    fromY: number,
+    distancePx: number,
+  ): { hitWall: boolean } => {
+    const dx = boss.x - fromX;
+    const dy = boss.y - fromY;
+    const len = Math.hypot(dx, dy);
+    const ux = len > 0.01 ? dx / len : 1;
+    const uy = len > 0.01 ? dy / len : 0;
+    const minX = ARENA_MIN_X + 12;
+    const maxX = ARENA_MAX_X - 12;
+    const rawX = boss.x + ux * distancePx;
+    const rawY = boss.y + uy * distancePx;
+    const hitWall = rawX <= minX || rawX >= maxX || rawY <= ARENA_MIN_Y || rawY >= ARENA_MAX_Y;
+    boss.x = clamp(rawX, minX, maxX);
+    boss.y = clamp(rawY, ARENA_MIN_Y, ARENA_MAX_Y);
+    boss.lastEmittedX = boss.x;
+    boss.lastEmittedY = boss.y;
+    events.push({
+      tick,
+      timeSec,
+      type: 'move',
+      unitId: boss.id,
+      x: round1(boss.x),
+      y: round1(boss.y),
+      facing: boss.facing,
+    });
+    return { hitWall };
+  };
+
+  const pullBoss = (
+    tick: number,
+    timeSec: number,
+    towardX: number,
+    towardY: number,
+    distancePx: number,
+  ): void => {
+    const dx = towardX - boss.x;
+    const dy = towardY - boss.y;
+    const len = Math.hypot(dx, dy);
+    if (len <= 18) return;
+    const move = Math.min(distancePx, Math.max(0, len - 18));
+    boss.x = clamp(boss.x + (dx / len) * move, ARENA_MIN_X + 12, ARENA_MAX_X - 12);
+    boss.y = clamp(boss.y + (dy / len) * move, ARENA_MIN_Y, ARENA_MAX_Y);
+    boss.lastEmittedX = boss.x;
+    boss.lastEmittedY = boss.y;
+    events.push({
+      tick,
+      timeSec,
+      type: 'move',
+      unitId: boss.id,
+      x: round1(boss.x),
+      y: round1(boss.y),
+      facing: boss.facing,
+    });
+  };
+
+  const applyBossDot = (
+    source: SimHero,
+    dotId: string,
+    label: string,
+    dpsAtkPct: number,
+    durationSec: number,
+    maxStacks: number,
+  ): void => {
+    const existing = boss.activeDots.find((d) => d.id === dotId);
+    const dps = Math.max(1, source.atk * dpsAtkPct);
+    if (existing) {
+      existing.stacks = Math.min(maxStacks, existing.stacks + 1);
+      existing.dps = Math.max(existing.dps, dps);
+      existing.timer = durationSec;
+    } else {
+      boss.activeDots.push({
+        id: dotId,
+        sourceId: source.id,
+        label,
+        dps,
+        stacks: 1,
+        maxStacks,
+        timer: durationSec,
+        tickAccum: 0,
+      });
+    }
+  };
+
+  const applyBossDefShred = (pct: number, durationSec: number, maxStacks: number): void => {
+    if (boss.defShredTimer <= 0 || Math.abs(boss.defShredPctPerStack - pct) > 0.001) {
+      boss.defShredPctPerStack = Math.max(boss.defShredPctPerStack, pct);
+      boss.defShredStacks = Math.min(maxStacks, boss.defShredStacks + 1);
+    } else {
+      boss.defShredStacks = Math.min(maxStacks, boss.defShredStacks + 1);
+    }
+    boss.defShredTimer = Math.max(boss.defShredTimer, durationSec);
+  };
+
+  const applyBossBasicSlow = (
+    tick: number,
+    timeSec: number,
+    sourceId: string,
+    slow: NonNullable<BasicAttackConfig['slow']>,
+  ): void => {
+    if (slow.atkSpeedOnly) {
+      boss.bossAtkSpeedSlowPct = Math.max(boss.bossAtkSpeedSlowPct, slow.pct);
+      boss.bossAtkSpeedSlowTimer = slow.durationSec;
+      return;
+    }
+    boss.basicSlowPctPerStack = Math.max(boss.basicSlowPctPerStack, slow.pct);
+    boss.basicSlowStacks = Math.min(slow.maxStacks, boss.basicSlowStacks + 1);
+    boss.basicSlowTimer = Math.max(boss.basicSlowTimer, slow.durationSec);
+    if (slow.atkSpeedToo) {
+      boss.basicSlowAtkToo = true;
+    }
+    if (
+      slow.freezeAtMaxStacksSec &&
+      boss.basicSlowStacks >= slow.maxStacks &&
+      boss.frostFreezeInternalCd <= 0
+    ) {
+      boss.frostFreezeInternalCd = slow.freezeInternalCdSec ?? 5.0;
+      boss.stunTimer = Math.max(boss.stunTimer, slow.freezeAtMaxStacksSec);
+      events.push({
+        tick,
+        timeSec,
+        type: 'status',
+        sourceId,
+        targetId: boss.id,
+        status: 'stun',
+        durationSec: slow.freezeAtMaxStacksSec,
+        label: '❄ CONGELADO!',
+        x: round1(boss.x),
+        y: round1(boss.y),
+      });
+    }
+    if (
+      slow.rootAtMaxStacksSec &&
+      boss.basicSlowStacks >= slow.maxStacks &&
+      boss.pedroRootInternalCd <= 0
+    ) {
+      boss.pedroRootInternalCd = slow.rootInternalCdSec ?? 6.0;
+      boss.rootTimer = Math.max(boss.rootTimer, slow.rootAtMaxStacksSec);
+      events.push({
+        tick,
+        timeSec,
+        type: 'status',
+        sourceId,
+        targetId: boss.id,
+        status: 'root',
+        durationSec: slow.rootAtMaxStacksSec,
+        label: '🧱 ENRAIZADO!',
+        x: round1(boss.x),
+        y: round1(boss.y),
+      });
+    }
+  };
+
   const applyDamageToBoss = (
     tick: number,
     timeSec: number,
     source: SimHero,
     rawDmg: number,
     forceCrit = false,
+    opts?: {
+      ignoreDefPct?: number;
+      critMultOverride?: number;
+      overrideLifestealPct?: number;
+      canCrit?: boolean;
+    },
   ): number => {
     if (boss.hp <= 0) return 0;
-    const isCrit = forceCrit || rng() < source.critChance;
-    const defMit = 1 - boss.def / (boss.def + 46);
-    const atkBuff = (1 + (source.buffTimer > 0 ? source.buffAtkPct : 0)) * (source.reaverBeastActive ? 1.35 : 1);
+    const canCrit = opts?.canCrit !== false;
+    const effCritChance = clamp(
+      source.critChance + (boss.allyCritVulnTimer > 0 ? boss.allyCritVulnPct : 0),
+      0.05,
+      0.95,
+    );
+    const isCrit = forceCrit || (canCrit && rng() < effCritChance);
+    const defShredRatio = boss.defShredTimer > 0
+      ? clamp(boss.defShredStacks * boss.defShredPctPerStack, 0, 0.5)
+      : 0;
+    const effBossDef = boss.def * (1 - defShredRatio) * (1 - (opts?.ignoreDefPct ?? 0));
+    const defMit = 1 - effBossDef / (effBossDef + 46);
+    const atkBuff =
+      (1 + (source.buffTimer > 0 ? source.buffAtkPct : 0)) *
+      (source.reaverBeastActive ? 1.35 : 1);
     const markedMult = boss.markedTimer > 0 ? 1.24 : 1;
-    const finalDmg = Math.max(4, Math.round(rawDmg * atkBuff * markedMult * (isCrit ? 1.45 : 1) * defMit));
+    // Marca da Morte: cada marca dá +2% de dano a TUDO que a Sofia causa (até +10%)!
+    const sofiaDeathMarkMult =
+      source.id === 'agent_sofia' && boss.deathMarks > 0
+        ? 1 + boss.deathMarks * 0.02
+        : 1;
+    const scannedMult = boss.scannedVulnTimer > 0 ? 1 + boss.scannedVulnPct : 1;
+    const rangedVulnMult =
+      boss.rangedVulnTimer > 0 && source.basicIsRanged ? 1 + boss.rangedVulnPct : 1;
+    const critMult = isCrit ? (opts?.critMultOverride ?? 1.45) : 1;
+    const finalDmg = Math.max(
+      2,
+      Math.round(
+        rawDmg *
+          atkBuff *
+          markedMult *
+          sofiaDeathMarkMult *
+          scannedMult *
+          rangedVulnMult *
+          critMult *
+          defMit,
+      ),
+    );
     boss.hp = Math.max(0, boss.hp - finalDmg);
     source.damageDealt += finalDmg;
 
@@ -730,8 +1109,12 @@ export function runAutobattleSimulation(input: AutobattleInput): AutobattleResul
       y: round1(boss.y),
     });
 
-    if (source.lifestealRatio > 0 && source.alive && source.hp < source.maxHp) {
-      const healAmt = Math.max(3, Math.round(finalDmg * source.lifestealRatio));
+    const lifestealPct =
+      opts?.overrideLifestealPct !== undefined
+        ? opts.overrideLifestealPct
+        : source.lifestealRatio;
+    if (lifestealPct > 0 && source.alive && source.hp < source.maxHp) {
+      const healAmt = Math.max(2, Math.round(finalDmg * lifestealPct));
       source.hp = Math.min(source.maxHp, source.hp + healAmt);
       source.healingDone += healAmt;
       events.push({
@@ -768,8 +1151,24 @@ export function runAutobattleSimulation(input: AutobattleInput): AutobattleResul
     target: SimHero,
     rawDmg: number,
     stunSec = 0,
+    isBossBasic = false,
   ): void => {
     if (!target.alive) return;
+    // Gigante Cornélio: o boss erra 25% dos ataques básicos contra ele!
+    if (isBossBasic && target.bossBasicMissChance > 0 && rng() < target.bossBasicMissChance) {
+      events.push({
+        tick,
+        timeSec,
+        type: 'status',
+        sourceId: boss.id,
+        targetId: target.id,
+        status: 'miss',
+        label: 'ERROU (30cm)!',
+        x: round1(target.x),
+        y: round1(target.y),
+      });
+      return;
+    }
     if (rng() < target.dodgeChance) {
       events.push({
         tick,
@@ -790,7 +1189,18 @@ export function runAutobattleSimulation(input: AutobattleInput): AutobattleResul
       (target.buffDefTimer > 0 ? target.buffDefBonus : 0) +
       (target.reaverBeastActive ? 10 : 0);
     const defMit = 1 - totalDef / (totalDef + 36);
-    const bossDebuffMult = 1 - (boss.debuffTimer > 0 ? boss.debuffAtkPct : 0);
+    const dz = deathZoneRef.current;
+    const bossInDeathZone =
+      dz !== null &&
+      dist(boss.x, boss.y, dz.x, dz.y) <= dz.radius + 6;
+    const totalBossAtkDebuff = clamp(
+      (boss.debuffTimer > 0 ? boss.debuffAtkPct : 0) +
+        (bossInDeathZone && dz ? dz.atkDebuffPct : 0) +
+        (boss.zumbiAtkDebuffTimer > 0 ? boss.zumbiAtkDebuffPct : 0),
+      0,
+      0.55,
+    );
+    const bossDebuffMult = 1 - totalBossAtkDebuff;
     const phaseMult = boss.phase2 ? bossProfile.phase2AtkMult : 1;
     const enrageMult = boss.enraged ? 1.65 + boss.enrageStacks * 0.2 : 1;
     let dmg = Math.max(5, Math.round(rawDmg * defMit * bossDebuffMult * phaseMult * enrageMult));
@@ -889,7 +1299,11 @@ export function runAutobattleSimulation(input: AutobattleInput): AutobattleResul
 
     if (target.hp === 0 && target.deathSaveAvailable) {
       target.deathSaveAvailable = false;
-      target.hp = Math.max(18, Math.round(target.maxHp * 0.14));
+      // Shinigami Girl Nv.01: sobrevive a 1 golpe fatal voltando com 15% HP máx. (mínimo 18)
+      target.hp = Math.max(
+        18,
+        Math.round(target.maxHp * (target.id === 'agent_sofia' ? 0.15 : 0.14)),
+      );
       events.push({
         tick,
         timeSec,
@@ -982,6 +1396,87 @@ export function runAutobattleSimulation(input: AutobattleInput): AutobattleResul
     dBoss: number,
   ): boolean => {
     const skillRange = sk.range ?? Math.max(h.range + 16, 48);
+
+    if (sk.tipo === 'spectral_transform') {
+      // Shinigami Girl Nv.03 Forma do Cavaleiro: 6s, alcance 36->50px, +25% atk speed, Getsuga a cada 2 golpes, imune a slow!
+      const dur = sk.durationSec ?? 6.0;
+      h.spectralFormTimer = dur;
+      events.push({
+        tick,
+        timeSec,
+        type: 'skill',
+        actorId: h.id,
+        skillId: sk.id,
+        skillName: sk.name,
+        x: round1(h.x),
+        y: round1(h.y),
+      });
+      events.push({
+        tick,
+        timeSec,
+        type: 'status',
+        sourceId: h.id,
+        targetId: h.id,
+        status: 'spectral_form',
+        durationSec: dur,
+        label: '💀 FORMA DO CAVALEIRO (6s)!',
+        x: round1(h.x),
+        y: round1(h.y),
+      });
+      return true;
+    }
+
+    if (sk.tipo === 'death_zone') {
+      // Shinigami Girl Nv.05 Domínio da Morte: círculo de raio 40px conjurado a até 80px no chão do boss!
+      const castRange = sk.range ?? 80;
+      if (dBoss > castRange + 8) return false;
+      const radius = sk.zoneRadius ?? 40;
+      const dur = sk.durationSec ?? 4.0;
+      const newZone: ActiveDeathZone = {
+        ownerId: h.id,
+        x: round1(boss.x),
+        y: round1(boss.y),
+        radius,
+        timer: dur,
+        dmgTickAccum: 0,
+        markTickAccum: 0,
+        dmgPct: sk.valor,
+        tickIntervalSec: sk.tickIntervalSec ?? 0.5,
+        marksPerSec: sk.marksPerSec ?? 1,
+        atkDebuffPct: sk.debuffAtkPct ?? 0.1,
+        lifestealPct: sk.lifestealPct ?? 0.3,
+      };
+      deathZoneRef.current = newZone;
+      events.push({
+        tick,
+        timeSec,
+        type: 'skill',
+        actorId: h.id,
+        targetId: boss.id,
+        skillId: sk.id,
+        skillName: sk.name,
+        x: round1(h.x),
+        y: round1(h.y),
+        targetX: newZone.x,
+        targetY: newZone.y,
+        aoeRadius: radius,
+        projectileStyle: 'dark',
+      });
+      events.push({
+        tick,
+        timeSec,
+        type: 'status',
+        sourceId: h.id,
+        targetId: boss.id,
+        status: 'death_zone',
+        durationSec: dur,
+        radius,
+        label: '☠ DOMÍNIO DA MORTE (4s)',
+        x: newZone.x,
+        y: newZone.y,
+      });
+      return true;
+    }
 
     if (sk.tipo === 'heal') {
       const injuredAlly = [...heroes.filter((a) => a.alive)].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
@@ -1214,6 +1709,10 @@ export function runAutobattleSimulation(input: AutobattleInput): AutobattleResul
       projectileStyle: h.profile.projectileStyle,
     });
     const dealt = applyDamageToBoss(tick, timeSec, h, h.atk * sk.valor);
+    // Sinergia Inata Mestra & Discípulo: cada acerto de habilidade do Tyler aplica 1 Marca da Morte no boss!
+    if (h.id === 'agent_tyler' && dealt > 0 && sofiaDeathMarkSystemActive) {
+      applyDeathMarkToBoss(tick, timeSec, h.id, 1);
+    }
     if (sk.lifestealPct && dealt > 0) {
       const healAmt = Math.max(5, Math.round(dealt * sk.lifestealPct));
       h.hp = Math.min(h.maxHp, h.hp + healAmt);
@@ -1270,6 +1769,510 @@ export function runAutobattleSimulation(input: AutobattleInput): AutobattleResul
     return true;
   };
 
+  /**
+   * Executa o ataque básico único de cada herói (Balanceamento VICA v1 — 35 básicos declarativos!).
+   * Usa exclusivamente RNG com seed para total determinismo.
+   */
+  const executeHeroBasicAttack = (tick: number, timeSec: number, h: SimHero): void => {
+    const ba = h.basicAttack;
+    const scale = h.basicDamageScale;
+    const dBossNow = dist(h.x, h.y, boss.x, boss.y);
+    h.facing = boss.x >= h.x ? 1 : -1;
+
+    // 1. Checagem de erro com RNG da seed (Foco Total com pity; Vladimpala bêbado)
+    if (ba.missChanceWithPity) {
+      const effMiss = clamp(
+        ba.missChanceWithPity.baseMissChance - h.missPityCount * ba.missChanceWithPity.pityBonusPerMiss,
+        0,
+        0.95,
+      );
+      if (rng() < effMiss) {
+        h.missPityCount += 1;
+        events.push({
+          tick,
+          timeSec,
+          type: 'attack',
+          actorId: h.id,
+          targetId: boss.id,
+          fromX: round1(h.x),
+          fromY: round1(h.y),
+          toX: round1(boss.x + (rng() > 0.5 ? 18 : -18)),
+          toY: round1(boss.y - 16),
+          ranged: ba.ranged,
+          projectileStyle: ba.projectileStyle,
+          pattern: ba.pattern,
+          missed: true,
+        });
+        events.push({
+          tick,
+          timeSec,
+          type: 'status',
+          sourceId: h.id,
+          targetId: boss.id,
+          status: 'miss',
+          label: `VESGO! (+${Math.round(h.missPityCount * ba.missChanceWithPity.pityBonusPerMiss * 100)}% próx.)`,
+          x: round1(boss.x),
+          y: round1(boss.y),
+        });
+        return;
+      }
+      h.missPityCount = 0;
+    }
+
+    const isVladSober = Boolean(ba.drunkSoberMode && h.agent.isSoberForShift);
+    let vladForceCrit = false;
+    let vladCritMult: number | undefined;
+    if (ba.drunkSoberMode && !isVladSober) {
+      if (rng() < ba.drunkSoberMode.drunkMissChance) {
+        events.push({
+          tick,
+          timeSec,
+          type: 'attack',
+          actorId: h.id,
+          targetId: boss.id,
+          fromX: round1(h.x),
+          fromY: round1(h.y),
+          toX: round1(boss.x),
+          toY: round1(boss.y),
+          ranged: false,
+          pattern: ba.pattern,
+          missed: true,
+        });
+        events.push({
+          tick,
+          timeSec,
+          type: 'status',
+          sourceId: h.id,
+          targetId: h.id,
+          status: 'miss',
+          label: '🍺 BÊBADO (ERROU)',
+          x: round1(h.x),
+          y: round1(h.y),
+        });
+        return;
+      }
+      if (rng() < ba.drunkSoberMode.drunkCritChance) {
+        vladForceCrit = true;
+        vladCritMult = ba.drunkSoberMode.drunkCritMult;
+      }
+    }
+
+    // 2. Padrão BURST (General: 7 tiros em 0,2s; Remix: 2 a 4 pulsos com seed)
+    if (ba.pattern === 'burst') {
+      const shots =
+        ba.burstShots ??
+        (ba.burstMinShots !== undefined && ba.burstMaxShots !== undefined
+          ? ba.burstMinShots + Math.floor(rng() * (ba.burstMaxShots - ba.burstMinShots + 1))
+          : 3);
+      const totalTicks = Math.max(1, Math.round((ba.burstDurationSec ?? 0.2) * AUTOBATTLE_TICK_RATE));
+      // Dispara o 1º tiro imediatamente e agenda os demais no burstQueue
+      events.push({
+        tick,
+        timeSec,
+        type: 'attack',
+        actorId: h.id,
+        targetId: boss.id,
+        fromX: round1(h.x),
+        fromY: round1(h.y),
+        toX: round1(boss.x),
+        toY: round1(boss.y),
+        ranged: ba.ranged,
+        projectileStyle: ba.projectileStyle,
+        pattern: 'burst',
+        burstShots: shots,
+      });
+      const dealtFirst = applyDamageToBoss(tick, timeSec, h, h.atk * ba.damagePct * scale, false, {
+        ignoreDefPct: ba.ignoreDefPct,
+        overrideLifestealPct: ba.lifestealPct ?? 0,
+      });
+      if (dealtFirst > 0) {
+        if (ba.defShred) applyBossDefShred(ba.defShred.pct, ba.defShred.durationSec, ba.defShred.maxStacks);
+        if (ba.slow) applyBossBasicSlow(tick, timeSec, h.id, ba.slow);
+      }
+      for (let i = 1; i < shots; i++) {
+        const offsetTicks = Math.max(1, Math.round((i / Math.max(1, shots - 1)) * totalTicks));
+        h.burstQueue.push({
+          fireAtTick: tick + offsetTicks,
+          damagePct: ba.damagePct * scale,
+          projectileStyle: ba.projectileStyle,
+          defShred: ba.defShred,
+          slow: ba.slow,
+        });
+      }
+      return;
+    }
+
+    // 3. Determinar se é o golpe especial do ciclo COMBO_N
+    h.comboStep += 1;
+    // Shinigami Girl na Forma do Cavaleiro: combo passa a ser 2 golpes (golpe + Getsuga)!
+    const effectiveComboCount =
+      h.id === 'agent_sofia' && h.spectralFormTimer > 0 && ba.comboSpecial?.isGetsuga
+        ? 2
+        : (ba.comboCount ?? 0);
+    const isComboTrigger =
+      ba.pattern === 'combo_n' &&
+      effectiveComboCount > 0 &&
+      h.comboStep % effectiveComboCount === 0;
+    const spec = isComboTrigger ? ba.comboSpecial : undefined;
+
+    let dmgPct = (spec?.damagePct ?? ba.damagePct) * scale;
+    let forceCrit = vladForceCrit;
+    let critMultOverride = vladCritMult;
+    let lifestealPct = isVladSober
+      ? (ba.drunkSoberMode?.soberLifestealPct ?? 0.25)
+      : (ba.lifestealPct ?? 0);
+
+    // 4. Shinigami Girl — Getsuga (3º golpe, ou 2º na Forma do Cavaleiro):
+    // consome todas as Marcas da Morte (110% + 15% por marca consumida, máx 185%) e NÃO aplica marca!
+    let isGetsugaShot = false;
+    if (spec?.isGetsuga) {
+      isGetsugaShot = true;
+      if (h.canApplyDeathMarks && boss.deathMarks > 0) {
+        const consumed = consumeDeathMarks(tick, timeSec, h.id);
+        dmgPct = (1.1 + consumed * 0.15) * scale;
+      } else {
+        // Mimetismo (Touchdown/Wildcard) copia o Getsuga SEM marcas (110% * scale)!
+        dmgPct = 1.1 * scale;
+      }
+    }
+
+    // 5. Bônus pelas costas (Yatagarasu: +25% pelas costas!)
+    if (ba.backstabBonusPct) {
+      const heroBehindBoss =
+        (boss.facing === 1 && h.x < boss.x - 4) || (boss.facing === -1 && h.x > boss.x + 4);
+      if (heroBehindBoss) {
+        dmgPct *= 1 + ba.backstabBonusPct;
+      }
+    }
+
+    // 6. Penalidade de curta distância (Mist Shot: < 50 px -> -35% dano)
+    if (ba.closeRangePenalty && dBossNow < ba.closeRangePenalty.minDistPx) {
+      dmgPct *= 1 - ba.closeRangePenalty.damagePenaltyPct;
+    }
+
+    // 7. Zumbi Específico: 12% de chance de sortear 1 dos 4 efeitos com seed!
+    let zumbiStunSec = 0;
+    if (ba.randomZumbiEffects && rng() < ba.randomZumbiEffects.chance) {
+      const roll = Math.floor(rng() * 4);
+      if (roll === 0) {
+        forceCrit = true;
+        critMultOverride = 3.0;
+        events.push({
+          tick,
+          timeSec,
+          type: 'status',
+          sourceId: h.id,
+          targetId: boss.id,
+          status: 'buff',
+          label: '🎲 CRÍTICO 300%!',
+          x: round1(boss.x),
+          y: round1(boss.y),
+        });
+      } else if (roll === 1) {
+        zumbiStunSec = 0.8;
+      } else if (roll === 2) {
+        const healAmt = Math.max(8, Math.round(h.maxHp * 0.1));
+        h.hp = Math.min(h.maxHp, h.hp + healAmt);
+        h.healingDone += healAmt;
+        events.push({
+          tick,
+          timeSec,
+          type: 'heal',
+          sourceId: h.id,
+          targetId: h.id,
+          amount: healAmt,
+          targetHp: h.hp,
+          targetMaxHp: h.maxHp,
+          x: round1(h.x),
+          y: round1(h.y),
+        });
+      } else {
+        boss.zumbiAtkDebuffPct = 0.2;
+        boss.zumbiAtkDebuffTimer = 3.0;
+        events.push({
+          tick,
+          timeSec,
+          type: 'status',
+          sourceId: h.id,
+          targetId: boss.id,
+          status: 'debuff',
+          durationSec: 3.0,
+          label: '🎲 -20% ATK (3s)',
+          x: round1(boss.x),
+          y: round1(boss.y),
+        });
+      }
+    }
+
+    // 8. Emitir evento visual do ataque básico
+    const isLineWave = Boolean(ba.pierceLine || spec?.lineLength);
+    events.push({
+      tick,
+      timeSec,
+      type: 'attack',
+      actorId: h.id,
+      targetId: boss.id,
+      fromX: round1(h.x),
+      fromY: round1(h.y),
+      toX: round1(boss.x),
+      toY: round1(boss.y),
+      ranged: ba.ranged || isLineWave,
+      projectileStyle: ba.projectileStyle ?? h.basicProjectileStyle,
+      pattern: ba.pattern,
+      isGetsuga: isGetsugaShot,
+      lineLength: spec?.lineLength,
+      isBoomerang: ba.pattern === 'boomerang',
+      aoeRadius: ba.aoeShockwave && (ba.aoeShockwave.chance ?? 1) >= 1 ? ba.aoeShockwave.radius : undefined,
+    });
+
+    const dealt = applyDamageToBoss(tick, timeSec, h, h.atk * dmgPct, forceCrit, {
+      ignoreDefPct: ba.ignoreDefPct,
+      critMultOverride,
+      overrideLifestealPct: lifestealPct,
+    });
+
+    // 9. Marca da Morte nos golpes 1 e 2 da Shinigami Girl (Getsuga NÃO aplica marca!)
+    if (h.canApplyDeathMarks && !isGetsugaShot && dealt > 0) {
+      applyDeathMarkToBoss(tick, timeSec, h.id, 1);
+    }
+
+    // 10. Padrão BOOMERANG (Echolight: 50% ida + 40% volta + escudo 3% HP máx aos aliados no caminho)
+    if (ba.pattern === 'boomerang' && ba.returnDamagePct && boss.hp > 0) {
+      applyDamageToBoss(tick, timeSec, h, h.atk * ba.returnDamagePct * scale, false, {
+        ignoreDefPct: ba.ignoreDefPct,
+        overrideLifestealPct: lifestealPct,
+      });
+      if (ba.allyPassShieldMaxHpPct) {
+        const ax = boss.x;
+        const ay = boss.y;
+        const bx = h.x;
+        const by = h.y;
+        const abx = bx - ax;
+        const aby = by - ay;
+        const abLenSq = abx * abx + aby * aby || 1;
+        for (const ally of heroes) {
+          if (!ally.alive) continue;
+          const t = clamp(((ally.x - ax) * abx + (ally.y - ay) * aby) / abLenSq, 0, 1);
+          const projX = ax + abx * t;
+          const projY = ay + aby * t;
+          if (dist(ally.x, ally.y, projX, projY) <= 22) {
+            const sh = Math.max(4, Math.round(ally.maxHp * ba.allyPassShieldMaxHpPct));
+            ally.shield += sh;
+            h.shieldGranted += sh;
+            events.push({
+              tick,
+              timeSec,
+              type: 'status',
+              sourceId: h.id,
+              targetId: ally.id,
+              status: 'shield',
+              value: sh,
+              label: `+${sh} ESC`,
+              x: round1(ally.x),
+              y: round1(ally.y),
+            });
+          }
+        }
+      }
+    }
+
+    // 11. Onda de choque / Descarga Instável (Dumbell 100% raio 20 / Ruptura 20% chance raio 26 + perde 2% HP)
+    if (ba.aoeShockwave && boss.hp > 0) {
+      const proc = (ba.aoeShockwave.chance ?? 1) >= 1 || rng() < (ba.aoeShockwave.chance ?? 1);
+      if (proc) {
+        if (ba.aoeShockwave.selfHpCostPct && h.hp > 1) {
+          const selfCost = Math.max(1, Math.round(h.maxHp * ba.aoeShockwave.selfHpCostPct));
+          h.hp = Math.max(1, h.hp - selfCost);
+        }
+        // Em luta contra boss único, aplica dano de descarga se for proc de chance (Ruptura)
+        if ((ba.aoeShockwave.chance ?? 1) < 1) {
+          applyDamageToBoss(tick, timeSec, h, h.atk * ba.aoeShockwave.damagePct * scale, false, {
+            overrideLifestealPct: 0,
+          });
+          events.push({
+            tick,
+            timeSec,
+            type: 'status',
+            sourceId: h.id,
+            targetId: boss.id,
+            status: 'buff',
+            label: '💥 DESCARGA INSTÁVEL!',
+            x: round1(boss.x),
+            y: round1(boss.y),
+          });
+        }
+      }
+    }
+
+    // 12. Efeitos ao acertar (DoT, Slow, DefShred, Elemental Cycle, Cura Menor HP, Escaneado, Empurrão, Puxão, Stun)
+    if (dealt > 0 && boss.hp > 0) {
+      if (ba.dot) {
+        applyBossDot(h, ba.dot.id, ba.dot.label, ba.dot.dpsAtkPct * scale, ba.dot.durationSec, ba.dot.maxStacks);
+      }
+      if (ba.slow) {
+        applyBossBasicSlow(tick, timeSec, h.id, ba.slow);
+      }
+      if (ba.defShred) {
+        applyBossDefShred(ba.defShred.pct, ba.defShred.durationSec, ba.defShred.maxStacks);
+      }
+      if (ba.elementalCycle && ba.elementalCycle.length > 0) {
+        const elem = ba.elementalCycle[h.elementalIdx % ba.elementalCycle.length];
+        h.elementalIdx += 1;
+        if (elem === 'fire') {
+          applyBossDot(h, 'shifter_fire', 'FOGO', 0.08 * scale, 3.0, 2);
+        } else if (elem === 'ice') {
+          applyBossBasicSlow(tick, timeSec, h.id, { pct: 0.1, durationSec: 3.0, maxStacks: 1 });
+        } else if (elem === 'acid') {
+          applyBossDefShred(0.08, 3.0, 1);
+        }
+      }
+      if (ba.healLowestAllyDamagePct) {
+        const lowest = [...heroes.filter((a) => a.alive)].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+        if (lowest && lowest.hp < lowest.maxHp) {
+          const healAmt = Math.max(2, Math.round(dealt * ba.healLowestAllyDamagePct));
+          lowest.hp = Math.min(lowest.maxHp, lowest.hp + healAmt);
+          h.healingDone += healAmt;
+          events.push({
+            tick,
+            timeSec,
+            type: 'heal',
+            sourceId: h.id,
+            targetId: lowest.id,
+            amount: healAmt,
+            targetHp: lowest.hp,
+            targetMaxHp: lowest.maxHp,
+            x: round1(lowest.x),
+            y: round1(lowest.y),
+          });
+        }
+      }
+      if (ba.allyDamageVuln) {
+        boss.scannedVulnPct = Math.max(boss.scannedVulnPct, ba.allyDamageVuln.pct);
+        boss.scannedVulnTimer = ba.allyDamageVuln.durationSec;
+      }
+      if (ba.knockbackPx) {
+        pushBoss(tick, timeSec, h.x, h.y, ba.knockbackPx);
+      }
+      if (ba.stunChance && rng() < ba.stunChance.chance) {
+        boss.stunTimer = Math.max(boss.stunTimer, ba.stunChance.durationSec);
+        events.push({
+          tick,
+          timeSec,
+          type: 'status',
+          sourceId: h.id,
+          targetId: boss.id,
+          status: 'stun',
+          durationSec: ba.stunChance.durationSec,
+          label: '⚡ MINI-STUN!',
+          x: round1(boss.x),
+          y: round1(boss.y),
+        });
+      }
+      if (zumbiStunSec > 0) {
+        boss.stunTimer = Math.max(boss.stunTimer, zumbiStunSec);
+        events.push({
+          tick,
+          timeSec,
+          type: 'status',
+          sourceId: h.id,
+          targetId: boss.id,
+          status: 'stun',
+          durationSec: zumbiStunSec,
+          label: '🎲 STUN BIZARRO!',
+          x: round1(boss.x),
+          y: round1(boss.y),
+        });
+      }
+
+      // Efeitos do golpe especial do COMBO_N
+      if (spec) {
+        if (spec.knockbackPx) {
+          pushBoss(tick, timeSec, h.x, h.y, spec.knockbackPx);
+        }
+        if (spec.pullPx) {
+          pullBoss(tick, timeSec, h.x, h.y, spec.pullPx);
+        }
+        if (spec.defShredPct) {
+          applyBossDefShred(
+            spec.defShredPct,
+            spec.defShredDurationSec ?? 4.0,
+            spec.defShredMaxStacks ?? 5,
+          );
+        }
+        if (spec.selfShieldMaxHpPct) {
+          const sh = Math.max(6, Math.round(h.maxHp * spec.selfShieldMaxHpPct));
+          h.shield += sh;
+          h.shieldGranted += sh;
+          events.push({
+            tick,
+            timeSec,
+            type: 'status',
+            sourceId: h.id,
+            targetId: h.id,
+            status: 'shield',
+            value: sh,
+            label: `+${sh} GRAFENO`,
+            x: round1(h.x),
+            y: round1(h.y),
+          });
+        }
+        if (spec.stunSec) {
+          boss.stunTimer = Math.max(boss.stunTimer, spec.stunSec);
+          events.push({
+            tick,
+            timeSec,
+            type: 'status',
+            sourceId: h.id,
+            targetId: boss.id,
+            status: 'stun',
+            durationSec: spec.stunSec,
+            label: 'ATORD.!',
+            x: round1(boss.x),
+            y: round1(boss.y),
+          });
+        }
+        if (spec.selfStunSec && h.ccImmuneTimer <= 0) {
+          h.stunTimer = Math.max(h.stunTimer, spec.selfStunSec);
+        }
+        if (spec.allyCritBonusPct) {
+          boss.allyCritVulnPct = Math.max(boss.allyCritVulnPct, spec.allyCritBonusPct);
+          boss.allyCritVulnTimer = Math.max(boss.allyCritVulnTimer, spec.allyCritDurationSec ?? 3.0);
+        }
+        if (spec.rangedAllyMarkBonusPct) {
+          boss.rangedVulnPct = Math.max(boss.rangedVulnPct, spec.rangedAllyMarkBonusPct);
+          boss.rangedVulnTimer = Math.max(boss.rangedVulnTimer, spec.rangedAllyMarkDurationSec ?? 2.0);
+          events.push({
+            tick,
+            timeSec,
+            type: 'status',
+            sourceId: h.id,
+            targetId: boss.id,
+            status: 'marked',
+            durationSec: spec.rangedAllyMarkDurationSec ?? 2.0,
+            label: '🦜 MAYA (+8% DIST.)',
+            x: round1(boss.x),
+            y: round1(boss.y),
+          });
+        }
+        if (spec.jumpPx) {
+          // Frostbite: salto lateral de 20 px a cada 3 ataques!
+          const jumpDir = h.y > 108 ? -1 : 1;
+          h.y = clamp(h.y + jumpDir * spec.jumpPx, ARENA_MIN_Y, ARENA_MAX_Y);
+          h.lastEmittedY = h.y;
+          events.push({
+            tick,
+            timeSec,
+            type: 'move',
+            unitId: h.id,
+            x: round1(h.x),
+            y: round1(h.y),
+            facing: h.facing,
+          });
+        }
+      }
+    }
+  };
+
   const maxTicks = AUTOBATTLE_MAX_SIM_SEC * AUTOBATTLE_TICK_RATE;
   let finalTick = 0;
 
@@ -1283,13 +2286,120 @@ export function runAutobattleSimulation(input: AutobattleInput): AutobattleResul
     boss.attackCd = Math.max(0, boss.attackCd - AUTOBATTLE_DT);
     boss.aoeCd = Math.max(0, boss.aoeCd - AUTOBATTLE_DT);
     boss.stunTimer = Math.max(0, boss.stunTimer - AUTOBATTLE_DT);
+    boss.rootTimer = Math.max(0, boss.rootTimer - AUTOBATTLE_DT);
     boss.markedTimer = Math.max(0, boss.markedTimer - AUTOBATTLE_DT);
+    boss.pedroRootInternalCd = Math.max(0, boss.pedroRootInternalCd - AUTOBATTLE_DT);
+    boss.frostFreezeInternalCd = Math.max(0, boss.frostFreezeInternalCd - AUTOBATTLE_DT);
+
+    if (boss.deathMarkTimer > 0) {
+      boss.deathMarkTimer = Math.max(0, boss.deathMarkTimer - AUTOBATTLE_DT);
+      if (boss.deathMarkTimer === 0 && boss.deathMarks > 0) {
+        boss.deathMarks = 0;
+        events.push({
+          tick,
+          timeSec,
+          type: 'status',
+          sourceId: 'system',
+          targetId: boss.id,
+          status: 'death_marks',
+          stacks: 0,
+          label: 'MARCAS EXPIRARAM',
+          x: round1(boss.x),
+          y: round1(boss.y),
+        });
+      }
+    }
     if (boss.debuffTimer > 0) {
       boss.debuffTimer = Math.max(0, boss.debuffTimer - AUTOBATTLE_DT);
       if (boss.debuffTimer === 0) {
         boss.debuffAtkPct = 0;
         boss.debuffSpeedPct = 0;
       }
+    }
+    if (boss.basicSlowTimer > 0) {
+      boss.basicSlowTimer = Math.max(0, boss.basicSlowTimer - AUTOBATTLE_DT);
+      if (boss.basicSlowTimer === 0) {
+        boss.basicSlowStacks = 0;
+        boss.basicSlowPctPerStack = 0;
+        boss.basicSlowAtkToo = false;
+      }
+    }
+    if (boss.bossAtkSpeedSlowTimer > 0) {
+      boss.bossAtkSpeedSlowTimer = Math.max(0, boss.bossAtkSpeedSlowTimer - AUTOBATTLE_DT);
+      if (boss.bossAtkSpeedSlowTimer === 0) boss.bossAtkSpeedSlowPct = 0;
+    }
+    if (boss.defShredTimer > 0) {
+      boss.defShredTimer = Math.max(0, boss.defShredTimer - AUTOBATTLE_DT);
+      if (boss.defShredTimer === 0) {
+        boss.defShredStacks = 0;
+        boss.defShredPctPerStack = 0;
+      }
+    }
+    if (boss.scannedVulnTimer > 0) {
+      boss.scannedVulnTimer = Math.max(0, boss.scannedVulnTimer - AUTOBATTLE_DT);
+      if (boss.scannedVulnTimer === 0) boss.scannedVulnPct = 0;
+    }
+    if (boss.rangedVulnTimer > 0) {
+      boss.rangedVulnTimer = Math.max(0, boss.rangedVulnTimer - AUTOBATTLE_DT);
+      if (boss.rangedVulnTimer === 0) boss.rangedVulnPct = 0;
+    }
+    if (boss.allyCritVulnTimer > 0) {
+      boss.allyCritVulnTimer = Math.max(0, boss.allyCritVulnTimer - AUTOBATTLE_DT);
+      if (boss.allyCritVulnTimer === 0) boss.allyCritVulnPct = 0;
+    }
+    if (boss.zumbiAtkDebuffTimer > 0) {
+      boss.zumbiAtkDebuffTimer = Math.max(0, boss.zumbiAtkDebuffTimer - AUTOBATTLE_DT);
+      if (boss.zumbiAtkDebuffTimer === 0) boss.zumbiAtkDebuffPct = 0;
+    }
+
+    // Resolver DoTs ativos no boss (Queimadura da Ember, Veneno do Kael, Fogo da Shifter)
+    if (boss.activeDots.length > 0 && boss.hp > 0) {
+      for (const dot of boss.activeDots) {
+        dot.timer = Math.max(0, dot.timer - AUTOBATTLE_DT);
+        dot.tickAccum += AUTOBATTLE_DT;
+        if (dot.tickAccum >= 0.5 && boss.hp > 0) {
+          dot.tickAccum -= 0.5;
+          const owner = heroes.find((hero) => hero.id === dot.sourceId);
+          if (owner) {
+            applyDamageToBoss(tick, timeSec, owner, dot.dps * dot.stacks * 0.5, false, {
+              overrideLifestealPct: 0,
+              canCrit: false,
+            });
+          }
+        }
+      }
+      boss.activeDots = boss.activeDots.filter((d) => d.timer > 0);
+      if (boss.hp <= 0) break;
+    }
+
+    // Resolver Zona de Morte ativa no chão (Shinigami Girl Nv.05 — Domínio da Morte!)
+    const activeDz = deathZoneRef.current;
+    if (activeDz && boss.hp > 0) {
+      activeDz.timer = Math.max(0, activeDz.timer - AUTOBATTLE_DT);
+      const bossInsideZone =
+        dist(boss.x, boss.y, activeDz.x, activeDz.y) <= activeDz.radius + 6;
+      if (bossInsideZone) {
+        activeDz.dmgTickAccum += AUTOBATTLE_DT;
+        activeDz.markTickAccum += AUTOBATTLE_DT;
+        if (activeDz.dmgTickAccum >= activeDz.tickIntervalSec) {
+          activeDz.dmgTickAccum -= activeDz.tickIntervalSec;
+          const owner = heroes.find((hero) => hero.id === activeDz.ownerId);
+          if (owner) {
+            applyDamageToBoss(tick, timeSec, owner, owner.atk * activeDz.dmgPct, false, {
+              overrideLifestealPct: activeDz.lifestealPct,
+              canCrit: false,
+            });
+          }
+        }
+        if (activeDz.markTickAccum >= 1.0 / activeDz.marksPerSec && boss.hp > 0) {
+          activeDz.markTickAccum -= 1.0 / activeDz.marksPerSec;
+          applyDeathMarkToBoss(tick, timeSec, activeDz.ownerId, 1);
+        }
+      }
+      if (activeDz.timer <= 0) {
+        deathZoneRef.current = null;
+      }
+      if (boss.hp <= 0) break;
     }
 
     for (const h of aliveHeroes) {
@@ -1299,6 +2409,29 @@ export function runAutobattleSimulation(input: AutobattleInput): AutobattleResul
       h.stunTimer = Math.max(0, h.stunTimer - AUTOBATTLE_DT);
       h.ccImmuneTimer = Math.max(0, h.ccImmuneTimer - AUTOBATTLE_DT);
       h.tauntOverrideTimer = Math.max(0, h.tauntOverrideTimer - AUTOBATTLE_DT);
+      h.spectralFormTimer = Math.max(0, h.spectralFormTimer - AUTOBATTLE_DT);
+
+      // Processar tiros enfileirados de rajada (General 7x11% / Remix 2-4x28%)
+      if (h.burstQueue.length > 0 && boss.hp > 0) {
+        const due = h.burstQueue.filter((q) => tick >= q.fireAtTick);
+        if (due.length > 0) {
+          h.burstQueue = h.burstQueue.filter((q) => tick < q.fireAtTick);
+          for (const shot of due) {
+            if (boss.hp <= 0) break;
+            const dealtBurst = applyDamageToBoss(tick, timeSec, h, h.atk * shot.damagePct, false, {
+              overrideLifestealPct: 0,
+            });
+            if (dealtBurst > 0) {
+              if (shot.defShred) {
+                applyBossDefShred(shot.defShred.pct, shot.defShred.durationSec, shot.defShred.maxStacks);
+              }
+              if (shot.slow) {
+                applyBossBasicSlow(tick, timeSec, h.id, shot.slow);
+              }
+            }
+          }
+        }
+      }
 
       if (h.buffTimer > 0) {
         h.buffTimer = Math.max(0, h.buffTimer - AUTOBATTLE_DT);
@@ -1448,6 +2581,17 @@ export function runAutobattleSimulation(input: AutobattleInput): AutobattleResul
           const guestHero: SimHero = {
             agent: guestAgent,
             profile: singProfile,
+            basicAttack: { ...singProfile.basicAttack },
+            basicDamageScale: 1,
+            canApplyDeathMarks: false,
+            comboStep: 0,
+            elementalIdx: 0,
+            missPityCount: 0,
+            burstQueue: [],
+            spectralFormTimer: 0,
+            shoveCastTimer: 0,
+            shovePendingUlt: null,
+            bossBasicMissChance: 0,
             id: singDef.id,
             name: singDef.name,
             codename: singDef.codename,
@@ -1612,13 +2756,96 @@ export function runAutobattleSimulation(input: AutobattleInput): AutobattleResul
         continue;
       }
 
+      // 5.0b Conjuração ativa do Decreto do Quarto Cavaleiro (Shinigami Girl Nv.10 — 0,4s!)
+      if (h.shoveCastTimer > 0 && h.shovePendingUlt) {
+        h.shoveCastTimer = Math.max(0, h.shoveCastTimer - AUTOBATTLE_DT);
+        h.facing = boss.x >= h.x ? 1 : -1;
+        if (h.shoveCastTimer <= 0) {
+          const ult = h.shovePendingUlt;
+          h.shovePendingUlt = null;
+          // Consome marcas restantes (280% + 30% por marca, máx. 430%)
+          const consumed = consumeDeathMarks(tick, timeSec, h.id);
+          // Cancela qualquer ataque em área que o boss esteja carregando!
+          let cancelledAoe = false;
+          if (activeTelegraph) {
+            const cancelledName = activeTelegraph.skillName;
+            activeTelegraph = null;
+            cancelledAoe = true;
+            events.push({
+              tick,
+              timeSec,
+              type: 'status',
+              sourceId: h.id,
+              targetId: boss.id,
+              status: 'aoe_cancelled',
+              label: `✋ ${cancelledName} INTERROMPIDO!`,
+              x: round1(boss.x),
+              y: round1(boss.y),
+            });
+            pushLegacy(
+              h.id,
+              h.codename,
+              'hero',
+              'skill',
+              `✋ ${h.codename} interrompeu ${cancelledName} com o Decreto do Quarto Cavaleiro!`,
+            );
+          }
+          // Empurra o boss 40 px e verifica colisão na borda da arena (+25% dano e 0,75s stun!)
+          const { hitWall } = pushBoss(tick, timeSec, h.x, h.y, ult.pushPx ?? 40);
+          const markBonus = consumed * (ult.perMarkBonusPct ?? 0.3);
+          const wallMult = hitWall ? 1 + (ult.wallBonusPct ?? 0.25) : 1;
+          const totalPct = (ult.valor + markBonus) * wallMult;
+          events.push({
+            tick,
+            timeSec,
+            type: 'status',
+            sourceId: h.id,
+            targetId: boss.id,
+            status: 'shove_arm',
+            durationSec: 0.65,
+            wallSlam: hitWall,
+            label: hitWall
+              ? `💀 IMPACTO NA BORDA (+25% / STUN)!`
+              : cancelledAoe
+                ? '💀 DECRETO + CANCELAMENTO!'
+                : '💀 DECRETO DO QUARTO CAVALEIRO!',
+            x: round1(h.x),
+            y: round1(h.y),
+            targetX: round1(boss.x),
+            targetY: round1(boss.y),
+          });
+          // Sem roubo de vida (overrideLifestealPct: 0)!
+          applyDamageToBoss(tick, timeSec, h, h.atk * totalPct, true, {
+            overrideLifestealPct: 0,
+          });
+          if (hitWall && boss.hp > 0) {
+            const wallStun = ult.wallStunSec ?? 0.75;
+            boss.stunTimer = Math.max(boss.stunTimer, wallStun);
+            events.push({
+              tick,
+              timeSec,
+              type: 'status',
+              sourceId: h.id,
+              targetId: boss.id,
+              status: 'stun',
+              durationSec: wallStun,
+              label: '🧱 STUN DE BORDA!',
+              x: round1(boss.x),
+              y: round1(boss.y),
+            });
+          }
+          if (boss.hp <= 0) break;
+        }
+        continue;
+      }
+
       const dBoss = dist(h.x, h.y, boss.x, boss.y);
 
       // 5a. Ultimate (Nv.10, máximo 1x por luta!)
       if (
         h.hasUltimate &&
         !h.ultimateUsed &&
-        checkUltimateCondition(h.profile.ultimate.condicao, h, heroes, boss, timeSec)
+        checkUltimateCondition(h.profile.ultimate.condicao, h, heroes, boss, timeSec, activeTelegraph !== null)
       ) {
         h.ultimateUsed = true;
         const ult = h.profile.ultimate;
@@ -1639,7 +2866,25 @@ export function runAutobattleSimulation(input: AutobattleInput): AutobattleResul
         });
         pushLegacy(h.id, h.codename, 'hero', 'skill', `🌟 ULTIMATE! ${h.codename} ativou ${ult.name}!`);
 
-        if (ult.tipo === 'tank_taunt_regen_cc_immune') {
+        if (ult.tipo === 'massive_shove') {
+          // Shinigami Girl Nv.10 Decreto do Quarto Cavaleiro: conjuração de 0,4s do braço demoníaco!
+          h.shoveCastTimer = ult.castSec ?? 0.4;
+          h.shovePendingUlt = ult;
+          events.push({
+            tick,
+            timeSec,
+            type: 'status',
+            sourceId: h.id,
+            targetId: boss.id,
+            status: 'shove_arm',
+            durationSec: h.shoveCastTimer,
+            label: 'CONJURANDO DECRETO (0.4s)...',
+            x: round1(h.x),
+            y: round1(h.y),
+            targetX: round1(boss.x),
+            targetY: round1(boss.y),
+          });
+        } else if (ult.tipo === 'tank_taunt_regen_cc_immune') {
           // Touchdown Nv.10: puxa atenção do boss, ganha regeneração de vida, defesa e imunidade a CC!
           const dur = ult.valor;
           h.tauntOverrideTimer = Math.max(h.tauntOverrideTimer, dur);
@@ -1685,6 +2930,10 @@ export function runAutobattleSimulation(input: AutobattleInput): AutobattleResul
         } else if (ult.tipo === 'burst_damage' || ult.tipo === 'execute_damage' || ult.tipo === 'boss_suppress') {
           const execBonus = ult.tipo === 'execute_damage' ? 1 + (1 - boss.hp / boss.maxHp) * 0.45 : 1;
           const dealt = applyDamageToBoss(tick, timeSec, h, h.atk * ult.valor * execBonus, true);
+          // Sinergia Inata Mestra & Discípulo: habilidade/ultimate do Tyler aplica 1 Marca da Morte!
+          if (h.id === 'agent_tyler' && dealt > 0 && sofiaDeathMarkSystemActive) {
+            applyDeathMarkToBoss(tick, timeSec, h.id, 1);
+          }
           if (ult.lifestealPct && dealt > 0) {
             const healAmt = Math.max(8, Math.round(dealt * ult.lifestealPct));
             h.hp = Math.min(h.maxHp, h.hp + healAmt);
@@ -1827,8 +3076,9 @@ export function runAutobattleSimulation(input: AutobattleInput): AutobattleResul
         }
       }
 
-      // 5d. Movimentação por papel (com desvio tático de AoE no chão!)
+      // 5d. Movimentação por papel (com desvio tático de AoE no chão e kiting da Mist Shot > 50px!)
       const effMoveSpeed = h.speed * (h.reaverBeastActive ? 1.35 : 1);
+      const effHeroRange = h.range + (h.spectralFormTimer > 0 ? (h.profile.skill.bonusRangePx ?? 14) : 0);
       let desiredX = h.x;
       let desiredY = h.y;
       const inDangerZone =
@@ -1840,30 +3090,36 @@ export function runAutobattleSimulation(input: AutobattleInput): AutobattleResul
         desiredX = activeTelegraph.x + Math.cos(awayAng) * (activeTelegraph.radius + 18);
         desiredY = activeTelegraph.y + Math.sin(awayAng) * (activeTelegraph.radius + 18);
       } else if (h.role === 'tanque') {
-        desiredX = boss.x - 28;
+        desiredX = boss.x - Math.min(28, Math.max(20, effHeroRange - 6));
         desiredY = boss.y + (h.slot % 2 === 0 ? -8 : 8);
       } else if (h.role === 'melee') {
-        desiredX = boss.x + Math.cos(h.flankAngle) * Math.max(24, h.range - 4);
-        desiredY = boss.y + Math.sin(h.flankAngle) * Math.max(20, h.range - 8);
+        desiredX = boss.x + Math.cos(h.flankAngle) * Math.max(20, effHeroRange - 4);
+        desiredY = boss.y + Math.sin(h.flankAngle) * Math.max(18, effHeroRange - 8);
       } else if (h.role === 'ranged') {
-        if (dBoss < h.range * 0.58) {
+        const minSafeDist = h.basicAttack.closeRangePenalty
+          ? Math.max(h.basicAttack.closeRangePenalty.minDistPx + 18, effHeroRange * 0.65)
+          : effHeroRange * 0.58;
+        if (dBoss < minSafeDist) {
           const ang = Math.atan2(h.y - boss.y, h.x - boss.x);
-          desiredX = boss.x + Math.cos(ang) * (h.range * 0.88);
-          desiredY = boss.y + Math.sin(ang) * (h.range * 0.88);
-        } else if (dBoss > h.range * 0.96) {
+          desiredX = boss.x + Math.cos(ang) * Math.min(effHeroRange * 0.9, 180);
+          desiredY = boss.y + Math.sin(ang) * Math.min(effHeroRange * 0.72, 90);
+        } else if (dBoss > effHeroRange * 0.96) {
           const ang = Math.atan2(h.y - boss.y, h.x - boss.x);
-          desiredX = boss.x + Math.cos(ang) * (h.range * 0.85);
-          desiredY = boss.y + Math.sin(ang) * (h.range * 0.85);
+          desiredX = boss.x + Math.cos(ang) * (effHeroRange * 0.85);
+          desiredY = boss.y + Math.sin(ang) * (effHeroRange * 0.85);
         }
       } else {
-        if (dBoss < 76) {
+        if (effHeroRange < 60) {
+          desiredX = boss.x + Math.cos(h.flankAngle) * Math.max(18, effHeroRange - 4);
+          desiredY = boss.y + Math.sin(h.flankAngle) * Math.max(16, effHeroRange - 6);
+        } else if (dBoss < 76) {
           const ang = Math.atan2(h.y - boss.y, h.x - boss.x);
           desiredX = boss.x + Math.cos(ang) * 96;
           desiredY = boss.y + Math.sin(ang) * 78;
-        } else if (dBoss > h.range) {
+        } else if (dBoss > effHeroRange) {
           const ang = Math.atan2(h.y - boss.y, h.x - boss.x);
-          desiredX = boss.x + Math.cos(ang) * (h.range * 0.88);
-          desiredY = boss.y + Math.sin(ang) * (h.range * 0.88);
+          desiredX = boss.x + Math.cos(ang) * (effHeroRange * 0.88);
+          desiredY = boss.y + Math.sin(ang) * (effHeroRange * 0.88);
         }
       }
 
@@ -1893,27 +3149,27 @@ export function runAutobattleSimulation(input: AutobattleInput): AutobattleResul
         }
       }
 
-      // 5e. Ataque básico se estiver no alcance (aplica bônus de atkSpeed do Discurso de Capitão + Reaver Bestial!)
-      if (h.attackCd <= 0 && dist(h.x, h.y, boss.x, boss.y) <= h.range + 4) {
+      // 5e. Ataque básico único se estiver no alcance (considera alcance extra da Forma do Cavaleiro, Reaver <50% HP e cauda 55px!)
+      const nextIsReaverTail =
+        h.basicAttack.comboSpecial?.range !== undefined &&
+        h.basicAttack.comboCount !== undefined &&
+        (h.comboStep + 1) % h.basicAttack.comboCount === 0;
+      const effectiveAttackReach = nextIsReaverTail
+        ? Math.max(effHeroRange, h.basicAttack.comboSpecial?.range ?? effHeroRange)
+        : effHeroRange;
+
+      if (h.attackCd <= 0 && dist(h.x, h.y, boss.x, boss.y) <= effectiveAttackReach + 4) {
+        const lowHpInterval =
+          h.basicAttack.lowHpIntervalOverride &&
+          h.hp <= h.maxHp * h.basicAttack.lowHpIntervalOverride.hpThresholdPct
+            ? h.basicAttack.lowHpIntervalOverride.intervalSec
+            : h.baseAttackCooldown;
         const atkSpdMult =
           (1 + (h.atkSpeedBuffTimer > 0 ? h.atkSpeedBuffPct : 0)) *
+          (h.spectralFormTimer > 0 ? 1 + (h.profile.skill.bonusAtkSpeedPct ?? 0.25) : 1) *
           (h.reaverBeastActive ? 1.3 : 1);
-        h.attackCd = Math.max(0.35, h.baseAttackCooldown / atkSpdMult);
-        h.facing = boss.x >= h.x ? 1 : -1;
-        events.push({
-          tick,
-          timeSec,
-          type: 'attack',
-          actorId: h.id,
-          targetId: boss.id,
-          fromX: round1(h.x),
-          fromY: round1(h.y),
-          toX: round1(boss.x),
-          toY: round1(boss.y),
-          ranged: h.basicIsRanged,
-          projectileStyle: h.basicIsRanged ? h.basicProjectileStyle : undefined,
-        });
-        applyDamageToBoss(tick, timeSec, h, h.atk);
+        h.attackCd = Math.max(0.28, lowHpInterval / atkSpdMult);
+        executeHeroBasicAttack(tick, timeSec, h);
         if (boss.hp <= 0) break;
       }
     }
@@ -1973,13 +3229,29 @@ export function runAutobattleSimulation(input: AutobattleInput): AutobattleResul
         });
       }
 
+      const basicMoveSlow = boss.basicSlowTimer > 0
+        ? clamp(boss.basicSlowStacks * boss.basicSlowPctPerStack, 0, 0.45)
+        : 0;
+      const totalBossMoveSlow = clamp(
+        (boss.debuffTimer > 0 ? boss.debuffSpeedPct : 0) + basicMoveSlow,
+        0,
+        0.6,
+      );
+      const totalBossAtkSlow = clamp(
+        (boss.debuffTimer > 0 ? boss.debuffSpeedPct : 0) +
+          (boss.bossAtkSpeedSlowTimer > 0 ? boss.bossAtkSpeedSlowPct : 0) +
+          (boss.basicSlowTimer > 0 && boss.basicSlowAtkToo ? basicMoveSlow : 0),
+        0,
+        0.55,
+      );
+
       const dTarget = dist(boss.x, boss.y, targetHero.x, targetHero.y);
-      if (dTarget > boss.attackRange - 4) {
+      if (boss.rootTimer <= 0 && dTarget > boss.attackRange - 4) {
         const effSpeed =
           boss.baseSpeed *
           (boss.phase2 ? bossProfile.phase2SpeedMult : 1) *
           (boss.enraged ? 1.4 : 1) *
-          (1 - (boss.debuffTimer > 0 ? boss.debuffSpeedPct : 0));
+          (1 - totalBossMoveSlow);
         const stepPx = Math.min(dTarget - (boss.attackRange - 6), effSpeed * AUTOBATTLE_DT);
         const nx = (targetHero.x - boss.x) / dTarget;
         const ny = (targetHero.y - boss.y) / dTarget;
@@ -2006,8 +3278,8 @@ export function runAutobattleSimulation(input: AutobattleInput): AutobattleResul
         const speedMult =
           (boss.phase2 ? bossProfile.phase2SpeedMult : 1) *
           (boss.enraged ? 1.45 : 1) *
-          (1 - (boss.debuffTimer > 0 ? boss.debuffSpeedPct : 0));
-        boss.attackCd = Math.max(0.55, boss.basicCooldown / Math.max(0.5, speedMult));
+          (1 - totalBossAtkSlow);
+        boss.attackCd = Math.max(0.55, boss.basicCooldown / Math.max(0.45, speedMult));
         boss.facing = targetHero.x >= boss.x ? 1 : -1;
 
         events.push({
@@ -2023,7 +3295,14 @@ export function runAutobattleSimulation(input: AutobattleInput): AutobattleResul
           ranged: boss.attackRange >= 54,
           projectileStyle: boss.attackRange >= 54 ? bossProfile.projectileStyle : undefined,
         });
-        applyDamageToHero(tick, timeSec, targetHero, boss.baseAtk, bossDef.skills[0]?.stunChance ? 0.5 : 0);
+        applyDamageToHero(
+          tick,
+          timeSec,
+          targetHero,
+          boss.baseAtk,
+          bossDef.skills[0]?.stunChance ? 0.5 : 0,
+          true,
+        );
       }
     }
   }

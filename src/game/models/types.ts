@@ -125,7 +125,10 @@ export type AbilityEffectType =
   | 'team_failure_sacrifice'
   | 'sonic_flank_construct'
   | 'shift_start_team_shield'
-  | 'never_incapacitated';
+  | 'never_incapacitated'
+  | 'high_risk_stat_with_rest_penalty'
+  | 'portal_solo_min_travel_and_reinforce'
+  | 'solo_risk_bonus_ignore_cap';
 
 export interface AbilityCondition {
   slotIndex?: number;
@@ -246,6 +249,8 @@ export interface AgentState extends AgentDefinition {
   eddieShiftShieldUsed?: boolean;
   /** Reaver: alterna entre forma Contida ('human') e Bestial ('beast' — apenas solo!) entre missões */
   reaverForm?: 'human' | 'beast';
+  /** Shinigami Girl Nv.05 (Travessia Fúnebre): reforço por portal usado neste turno (máx. 1x/turno) */
+  sofiaPortalReinforceUsed?: boolean;
 }
 
 export interface ShiftChatterEntry {
@@ -1092,6 +1097,8 @@ export interface TeamEvaluation {
   overriddenInsubordinationIds: string[];
   /** Requisitos efetivos da missão após penalidades inimigas (ex.: Supressão Telecinética da Spectra) */
   effectiveRequirements?: StatVector;
+  /** Multiplicador de descanso multiplicativo por agente (ex.: Sofia 0.75 * 1.30 = 0.975) */
+  restMultiplierByAgent?: Record<string, number>;
 }
 
 export interface DispatchRecord {

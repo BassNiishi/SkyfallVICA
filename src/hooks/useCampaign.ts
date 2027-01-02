@@ -16,6 +16,7 @@ import {
   injectPairTestDialogueAction,
   recruitHeroAction,
   recruitRandomHeroAction,
+  reinforceDispatchWithSofiaPortalAction,
   resolveComplicationChoice,
   resolveSocialSceneAction,
   selectShiftRosterAction,
@@ -281,6 +282,21 @@ export function useCampaign(isInGame: boolean) {
         showFeedback('Equipe despachada! Acompanhe o deslocamento no mapa tático.');
       }
       return { ok: true, errors: [] };
+    },
+    [persistNow, showFeedback],
+  );
+
+  const reinforceWithSofiaPortal = useCallback(
+    (callId: string): { ok: boolean; error?: string } => {
+      const res = reinforceDispatchWithSofiaPortalAction(stateRef.current, callId, VICA_SYNERGIES);
+      if (!res.ok) {
+        if (res.error) showFeedback(res.error);
+        return { ok: false, error: res.error };
+      }
+      setState(res.state);
+      void persistNow(res.state);
+      showFeedback('🌀 Travessia Fúnebre! Shinigami Girl entrou imediatamente pelo portal!');
+      return { ok: true };
     },
     [persistNow, showFeedback],
   );
@@ -670,6 +686,7 @@ export function useCampaign(isInGame: boolean) {
     deleteSavedCampaign,
     refreshSaveSlots,
     dispatchTeam,
+    reinforceWithSofiaPortal,
     togglePause,
     setSpeed,
     stepForwardSeconds,

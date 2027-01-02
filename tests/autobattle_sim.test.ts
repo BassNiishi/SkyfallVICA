@@ -4,10 +4,15 @@ import { VICA_CALLS } from '../src/data/calls';
 import { ALL_VICA_HEROES, getHeroById } from '../src/data/heroes';
 import { VICA_SYNERGIES } from '../src/data/synergies';
 import { evaluateAgentAbilities, getInjuryAdjustedStats } from '../src/game/calculations/AgentStatsService';
+import { evaluateTeamForCall } from '../src/game/calculations/CompatibilityCalculator';
 import { validateTeamAssignments } from '../src/game/calculations/TeamBuilder';
 import { BOSS_BATTLE_PROFILES, getBossBattleProfile } from '../src/game/autobattle/data/bossBattleProfiles';
 import { getHeroBattleProfile, HERO_BATTLE_PROFILES } from '../src/game/autobattle/data/heroBattleProfiles';
 import { buildPlaybackIndex, samplePlaybackFrame } from '../src/game/autobattle/render/AutobattlePlayback';
+import {
+  parseSpriteSheetManifest,
+  resolveSpriteFrameRect,
+} from '../src/game/autobattle/render/SpriteSheetLoader';
 import { runAutobattleSimulation } from '../src/game/autobattle/sim/AutobattleSimulator';
 import type { AgentState, CallInstance } from '../src/game/models/types';
 import {
@@ -16,6 +21,7 @@ import {
   createInitialCampaign,
   dispatchTeamToCall,
   enterIntermissionAction,
+  reinforceDispatchWithSofiaPortalAction,
   startNextShiftAction,
 } from '../src/game/systems/CampaignEngine';
 import { applyFailureInjury } from '../src/game/systems/InjuryService';
@@ -392,5 +398,269 @@ describe('Autobattle Animado (Etapa 1 — Simulação Pura 20 ticks/s)', () => {
     const toughSim = runAutobattleSimulation({ heroes: soloDuo, boss: hardBoss, seed: 3030 });
     expect(toughSim.events.some((e) => e.type === 'status' && e.status === 'revive' && e.targetId === 'agent_zumbi')).toBe(true);
     expect(toughSim.events.some((e) => e.type === 'status' && e.status === 'transform' && e.targetId === 'agent_reaver')).toBe(true);
+  });
+
+  it('Balanceamento v1 — Teto de alcance (<= 150px, Mist Shot = 200px), Headshot melee e determinismo dos sorteios (Remix, Zumbi, Foco Total, Vladimpala)', () => {
+    for (const hero of ALL_VICA_HEROES) {
+      const prof = getHeroBattleProfile(hero.id);
+      expect(prof.basicAttack).toBeDefined();
+      expect(prof.basicAttack.name.length).toBeGreaterThan(2);
+      if (hero.id === 'agent_mistshot') {
+        expect(prof.range).toBe(200);
+        expect(prof.basicAttack.range).toBe(200);
+      } else {
+        expect(prof.range, `${hero.id} excedeu teto de 150px`).toBeLessThanOrEqual(150);
+        expect(prof.basicAttack.range, `${hero.id} basicAttack excedeu 150px`).toBeLessThanOrEqual(150);
+      }
+    }
+
+    expect(getHeroBattleProfile('agent_headshot').papel).toBe('melee');
+
+    // Mesma seed produz exatamente os mesmos sorteios para Remix, Zumbi, Foco Total e Vladimpala
+    const boss = getBossById('boss_jake')!;
+    const rngSquad = makeSquad(['agent_remix', 'agent_zumbi', 'agent_focototal', 'agent_vladimpala'], 4);
+    const sim1 = runAutobattleSimulation({ heroes: rngSquad, boss, seed: 77777 });
+    const sim2 = runAutobattleSimulation({ heroes: rngSquad, boss, seed: 77777 });
+    expect(sim1.events).toEqual(sim2.events);
+    expect(sim1.bossFinalHp).toBe(sim2.bossFinalHp);
+  });
+
+  it('Balanceamento v1 — Shinigami Girl Boss Fight (Marca da Morte máx 5, Getsuga zera, Suprema consome e cancela AoE, Tyler aplica marca, mimetismo sem marca)', () => {
+    const boss = {
+      ...getBossById('boss_marshall')!,
+      maxHp: 900,
+    };
+    const sofiaAndTyler = makeSquad(['agent_sofia', 'agent_tyler', 'agent_nick'], 10);
+    const sim = runAutobattleSimulation({ heroes: sofiaAndTyler, boss, seed: 5511 });
+
+    const markEvents = sim.events.filter(
+      (e): e is Extract<(typeof sim.events)[number], { type: 'status' }> =>
+        e.type === 'status' && e.status === 'death_marks',
+    );
+    expect(markEvents.length).toBeGreaterThan(0);
+    for (const ev of markEvents) {
+      expect(ev.stacks ?? 0).toBeLessThanOrEqual(5);
+    }
+
+    // Getsuga dispara e zera marcas (stacks === 0 após consumo)
+    const getsugaAttacks = sim.events.filter((e) => e.type === 'attack' && e.actorId === 'agent_sofia' && e.isGetsuga);
+    expect(getsugaAttacks.length).toBeGreaterThan(0);
+    expect(markEvents.some((e) => e.stacks === 0 && e.sourceId === 'agent_sofia')).toBe(true);
+
+    // Tyler aplica Marca da Morte ao acertar habilidade
+    expect(markEvents.some((e) => e.sourceId === 'agent_tyler' && (e.stacks ?? 0) >= 1)).toBe(true);
+
+    // Suprema Decreto do Quarto Cavaleiro dispara e emite shove_arm (sem roubo de vida)
+    expect(sim.events.some((e) => e.type === 'ultimate' && e.actorId === 'agent_sofia')).toBe(true);
+    expect(sim.events.some((e) => e.type === 'status' && e.status === 'shove_arm' && e.sourceId === 'agent_sofia')).toBe(true);
+
+    // Testar especificamente interrupção de AoE carregando do Boss pela suprema da Sofia
+    const aoeBoss = {
+      ...getBossById('boss_jake')!,
+      maxHp: 450,
+    };
+    let sawCancel = false;
+    for (let s = 1; s <= 15; s++) {
+      const sq = makeSquad(['agent_sofia', 'agent_tyler', 'agent_trevor'], 10);
+      const r = runAutobattleSimulation({ heroes: sq, boss: aoeBoss, seed: 900 + s });
+      if (r.events.some((e) => e.type === 'status' && e.status === 'aoe_cancelled' && e.sourceId === 'agent_sofia')) {
+        sawCancel = true;
+        break;
+      }
+    }
+    expect(sawCancel).toBe(true);
+
+    // Mimetismo (Wildcard copiando Sofia SEM Sofia ativa no time / ou Touchdown sozinho com Sofia Nv.0):
+    // Touchdown copiando Sofia Nv.0 NÃO pode aplicar Marca da Morte!
+    const sofiaLv0 = makeSquad(['agent_sofia'], 0)[0];
+    const nickHighAff = { ...makeSquad(['agent_nick'], 5)[0], affinity: { agent_sofia: 90 } };
+    const mimicSim = runAutobattleSimulation({ heroes: [nickHighAff, sofiaLv0], boss, seed: 12345 });
+    const nickMarks = mimicSim.events.filter(
+      (e) => e.type === 'status' && e.status === 'death_marks' && e.sourceId === 'agent_nick',
+    );
+    expect(nickMarks).toHaveLength(0);
+  });
+
+  it('Balanceamento v1 — Despacho: Shinigami solo (risco + ignora riskCap, mantém 94% se incompleto, descanso 0.975, portal 1x/turno), Tyler (+25% XP e 1º ferimento) e Wildcard Nv.0', () => {
+    const critCall: CallInstance = {
+      id: 'call_sofia_crit',
+      code: 'SOF-01',
+      title: 'Calamidade Crítica',
+      description: 'Teste Sofia',
+      category: 'calamity',
+      tags: ['combat'],
+      sector: { name: 'Centro', x: 50, y: 50 },
+      requirements: { combat: 6, vigor: 3, agility: 2, charisma: 0, intellect: 0 },
+      maxSlots: 3,
+      deadlineSec: 300,
+      travelSec: 18,
+      workSec: 10,
+      risk: 'critical',
+      rewards: { credits: 100, xp: 100, reputation: 5 },
+      spawnAtSec: 0,
+      status: 'open',
+      spawnedAtMs: 0,
+      expiresAtMs: 300_000,
+      activeDispatchId: null,
+    };
+
+    const sofiaLv10 = {
+      ...makeSquad(['agent_sofia'], 10)[0],
+      stats: { combat: 4, vigor: 3, agility: 2, charisma: 0, intellect: 0 },
+      satisfaction: 50,
+    };
+    const eddie = makeSquad(['agent_eddie'], 1)[0];
+
+    // 1. Sofia SOZINHA em Crítico (com Forma do Cavaleiro +3 CMB -> CMB 7 >= 6, requisitos completos!):
+    // - Travel = minTravelSec (3s)
+    // - Descanso multiplicativo: 0.75 * 1.30 = 0.975
+    // - Chance pode chegar a 100% (ignora riskCap 92%!)
+    const soloFull = evaluateTeamForCall(critCall, [{ agentId: sofiaLv10.id, slot: 0 }], [sofiaLv10], VICA_SYNERGIES, 0);
+    expect(soloFull.allRequirementsMet).toBe(true);
+    expect(soloFull.travelDurationMs).toBe(3000);
+    expect(soloFull.restMultiplierByAgent?.[sofiaLv10.id]).toBeCloseTo(0.975, 3);
+    expect(soloFull.abilityBonusChance).toBeCloseTo(0.2, 3);
+    expect(soloFull.displayedChance).toBe(1);
+
+    // 2. Sofia SOZINHA com requisitos INCOMPLETOS: teto de 94% continua valendo!
+    const incompleteCall: CallInstance = {
+      ...critCall,
+      requirements: { combat: 6, vigor: 3, agility: 2, charisma: 0, intellect: 3 },
+    };
+    const soloIncomplete = evaluateTeamForCall(incompleteCall, [{ agentId: sofiaLv10.id, slot: 0 }], [sofiaLv10], VICA_SYNERGIES, 0);
+    expect(soloIncomplete.allRequirementsMet).toBe(false);
+    expect(soloIncomplete.displayedChance).toBeLessThanOrEqual(0.94);
+
+    // 3. Sofia COM EQUIPE: NÃO recebe bônus solo do Decreto nem travel mínimo de 3s!
+    const duoEval = evaluateTeamForCall(
+      critCall,
+      [
+        { agentId: sofiaLv10.id, slot: 0 },
+        { agentId: eddie.id, slot: 1 },
+      ],
+      [sofiaLv10, eddie],
+      VICA_SYNERGIES,
+      0,
+    );
+    expect(duoEval.abilityBonusChance).toBe(0);
+    expect(duoEval.travelDurationMs).toBeGreaterThan(3000);
+
+    // 4. Reforço pelo portal (Travessia Fúnebre): funciona 1x por turno e só com vaga livre!
+    let camp = createInitialCampaign(1000, VICA_CALLS, { mode: 'skyfall' });
+    const openCall: CallInstance = { ...critCall, id: 'call_portal_1', maxSlots: 2, travelSec: 12, workSec: 12 };
+    const fullCall: CallInstance = { ...critCall, id: 'call_portal_full', maxSlots: 1, travelSec: 12, workSec: 12 };
+    camp = {
+      ...camp,
+      calls: [openCall, fullCall],
+      agents: camp.agents.map((a) => (a.id === 'agent_sofia' ? { ...a, level: 5, satisfaction: 70 } : { ...a, satisfaction: 70 })),
+    };
+
+    const dispFull = dispatchTeamToCall(camp, fullCall.id, [{ agentId: 'agent_nick', slot: 0 }], VICA_SYNERGIES, () => 0.99);
+    const portalNoSlot = reinforceDispatchWithSofiaPortalAction(dispFull.state, fullCall.id, VICA_SYNERGIES);
+    expect(portalNoSlot.ok).toBe(false);
+
+    const dispOpen = dispatchTeamToCall(dispFull.state, openCall.id, [{ agentId: 'agent_eddie', slot: 0 }], VICA_SYNERGIES, () => 0.99);
+    const beforeChance = dispOpen.dispatch!.displayedChance;
+    const portalOk = reinforceDispatchWithSofiaPortalAction(dispOpen.state, openCall.id, VICA_SYNERGIES);
+    expect(portalOk.ok).toBe(true);
+    const updatedDisp = portalOk.state.dispatches.find((d) => d.id === dispOpen.dispatch!.id)!;
+    expect(updatedDisp.assignments.some((a) => a.agentId === 'agent_sofia')).toBe(true);
+    expect(updatedDisp.displayedChance).toBeGreaterThanOrEqual(beforeChance);
+    expect(portalOk.state.agents.find((a) => a.id === 'agent_sofia')?.sofiaPortalReinforceUsed).toBe(true);
+
+    // Tentar usar portal 2ª vez no mesmo turno (mesmo disponível): bloqueado!
+    const retryState = {
+      ...portalOk.state,
+      agents: portalOk.state.agents.map((a) =>
+        a.id === 'agent_sofia' ? { ...a, availabilityStatus: 'available' as const } : a,
+      ),
+    };
+    const portalSecond = reinforceDispatchWithSofiaPortalAction(retryState, openCall.id, VICA_SYNERGIES);
+    expect(portalSecond.ok).toBe(false);
+
+    // 5. Sinergia Inata Mestra & Discípulo (Sofia + Tyler): Tyler ignora 1º ferimento e ganha +25% XP!
+    let customCamp = createInitialCampaign(1000, VICA_CALLS, {
+      mode: 'custom',
+      customHeroIds: ['agent_sofia', 'agent_tyler', 'agent_wildcard', 'agent_nick', 'agent_eddie'],
+    });
+    const tylerCall: CallInstance = { ...critCall, id: 'call_st_xp', travelSec: 2, workSec: 2, rewards: { credits: 100, xp: 100, reputation: 5 } };
+    customCamp = {
+      ...customCamp,
+      rngAssistanceEnabled: false,
+      calls: [tylerCall],
+      agents: customCamp.agents.map((a) => ({ ...a, satisfaction: 70 })),
+    };
+    const evalST = evaluateTeamForCall(
+      tylerCall,
+      [
+        { agentId: 'agent_sofia', slot: 0 },
+        { agentId: 'agent_tyler', slot: 1 },
+      ],
+      customCamp.agents,
+      VICA_SYNERGIES,
+      0,
+    );
+    expect(evalST.injuryImmuneAgentIds).toContain('agent_tyler');
+
+    const dispST = dispatchTeamToCall(
+      customCamp,
+      tylerCall.id,
+      [
+        { agentId: 'agent_sofia', slot: 0 },
+        { agentId: 'agent_tyler', slot: 1 },
+      ],
+      VICA_SYNERGIES,
+      () => 0.99,
+    );
+    const doneST = advanceCampaignTime(dispST.state, 15_000, { synergies: VICA_SYNERGIES, randomFn: () => 0.01 });
+    const repST = doneST.reports[0]!;
+    const tylerEntry = repST.agentEntries.find((e) => e.agentId === 'agent_tyler')!;
+    const sofiaEntry = repST.agentEntries.find((e) => e.agentId === 'agent_sofia')!;
+    expect(tylerEntry.xpGained).toBe(Math.round(sofiaEntry.xpGained * 1.25));
+
+    // 6. Wildcard Nv.0: passiva Assinatura Curinga ativa desde o Nível 0!
+    const wcCall: CallInstance = { ...critCall, id: 'call_wc_lv0', travelSec: 2, workSec: 2 };
+    const campWc0 = {
+      ...customCamp,
+      calls: [wcCall],
+      agents: customCamp.agents.map((a) => (a.id === 'agent_wildcard' ? { ...a, level: 0 } : a)),
+    };
+    const dispWc0 = dispatchTeamToCall(
+      campWc0,
+      wcCall.id,
+      [
+        { agentId: 'agent_wildcard', slot: 0 },
+        { agentId: 'agent_nick', slot: 1 },
+      ],
+      VICA_SYNERGIES,
+      () => 0.99,
+    );
+    const doneWc0 = advanceCampaignTime(dispWc0.state, 15_000, { synergies: VICA_SYNERGIES, randomFn: () => 0.01 });
+    const wcAfter0 = doneWc0.agents.find((a) => a.id === 'agent_wildcard')!;
+    expect(wcAfter0.wildcardCopiedFromId).toBe('agent_nick');
+    expect(wcAfter0.wildcardCopiedStats).not.toBeNull();
+  });
+
+  it('Etapa 4: SpriteSheetLoader valida JSON PNG+JSON (48x48 e 96x96) e calcula retângulos de frames por estado', () => {
+    const manifest = parseSpriteSheetManifest({
+      frameWidth: 48,
+      frameHeight: 48,
+      fps: 8,
+      states: {
+        idle: { row: 0, frames: 4, loop: true },
+        walk: { row: 1, frames: 6, loop: true, fps: 10 },
+        death: { row: 6, frames: 4, loop: false, fps: 8 },
+      },
+    });
+    expect(manifest).not.toBeNull();
+
+    // Idle faz loop (0.625s * 8fps = frame 5 -> 5 % 4 = 1 -> x=48, y=0)
+    expect(resolveSpriteFrameRect(manifest!, 'idle', 0.625)).toEqual({ x: 48, y: 0, w: 48, h: 48 });
+    // Death NÃO faz loop (trava no último frame idx 3 -> x=144, y=288)
+    expect(resolveSpriteFrameRect(manifest!, 'death', 10)).toEqual({ x: 144, y: 288, w: 48, h: 48 });
+    // Estado ausente faz fallback seguro para idle
+    expect(resolveSpriteFrameRect(manifest!, 'ultimate', 0)).toEqual({ x: 0, y: 0, w: 48, h: 48 });
+    // JSON inválido retorna null (ativando fallback para placeholder sem erro!)
+    expect(parseSpriteSheetManifest({ frameWidth: 0, states: {} })).toBeNull();
   });
 });
